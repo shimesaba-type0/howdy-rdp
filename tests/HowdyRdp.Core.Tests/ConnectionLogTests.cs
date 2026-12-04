@@ -17,22 +17,24 @@ public class ConnectionLogTests
     public void Write_AppendsOneJsonLinePerEvent()
     {
         using var dir = new TempDir();
-        var log = new ConnectionLog(dir.Paths, "0.1.0-test");
+        var log = new ConnectionLog(dir.Paths, appVersion: "0.1.0-test");
         var host = Host();
         var id = Guid.NewGuid();
 
-        log.Write(ConnectionLogEntry.For(ConnectionEvents.Connecting, host, id));
+        var first = ConnectionLogEntry.For(ConnectionEvents.Connecting, host, id);
+        log.Write(first);
         var end = ConnectionLogEntry.For(ConnectionEvents.Disconnected, host, id);
         end.Reason = 2;
         end.DurationSeconds = 125;
         log.Write(end);
 
-        var lines = File.ReadAllLines(log.FileFor(DateTimeOffset.Now));
+        var path = log.FileFor(first);
+        var lines = File.ReadAllLines(path);
         Assert.Equal(2, lines.Length);
         Assert.Contains("\"event\":\"connecting\"", lines[0]);
         Assert.Contains("検証用", lines[0]);
 
-        var entries = log.Read(DateTimeOffset.Now);
+        var entries = ConnectionLog.Read(path);
         Assert.Equal(id, entries[1].ConnectionId);
         Assert.Equal(125, entries[1].DurationSeconds);
         Assert.Equal("0.1.0-test", entries[1].AppVersion);
@@ -44,18 +46,78 @@ public class ConnectionLogTests
     {
         using var dir = new TempDir();
         var log = new ConnectionLog(dir.Paths);
-        log.Write(ConnectionLogEntry.For(ConnectionEvents.Connected, Host(), Guid.NewGuid()));
+        var entry = ConnectionLogEntry.For(ConnectionEvents.Connected, Host(), Guid.NewGuid());
+        log.Write(entry);
 
-        var text = File.ReadAllText(log.FileFor(DateTimeOffset.Now));
+        var text = File.ReadAllText(log.FileFor(entry));
         Assert.DoesNotContain("password", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void Files_AreSplitByMonth()
+    public void DefaultFile_IsMonthlyInAppDataLogs()
     {
         using var dir = new TempDir();
         var log = new ConnectionLog(dir.Paths);
+        var entry = ConnectionLogEntry.For(ConnectionEvents.Connected, Host());
+        entry.Time = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.FromHours(9));
 
-        Assert.EndsWith("connections-2026-12.jsonl", log.FileFor(new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.FromHours(9))));
+        Assert.Equal(Path.Combine(dir.Paths.LogsDirectory, "connections-2026-12.jsonl"), log.FileFor(entry));
+    }
+
+    [Fact]
+    public void FileName_UsesConnectionStartTime_ForEveryLineOfThatConnection()
+    {
+        using var dir = new TempDir();
+        var custom = Path.Combine(dir.Path, "mylogs");
+        var log = new ConnectionLog(dir.Paths, new LogSettings { Directory = custom, FileNameFormat = "&h-%Y-%m-%d_%H%M%S.jsonl" });
+        var id = Guid.NewGuid();
+
+        var start = ConnectionLogEntry.For(ConnectionEvents.Connecting, Host(), id);
+        start.Time = new DateTimeOffset(2026, 12, 4, 23, 59, 58, TimeSpan.FromHours(9));
+        var end = ConnectionLogEntry.For(ConnectionEvents.Closed, Host(), id);
+        end.Time = new DateTimeOffset(2026, 12, 5, 0, 30, 0, TimeSpan.FromHours(9));
+        log.Write(start);
+        log.Write(end);
+
+        var path = Path.Combine(custom, "host.example.invalid-2026-12-04_235958.jsonl");
+        Assert.True(File.Exists(path));
+        Assert.Equal(2, ConnectionLog.Read(path).Count);
+    }
+
+    [Fact]
+    public void Disabled_WritesNothing()
+    {
+        using var dir = new TempDir();
+        var log = new ConnectionLog(dir.Paths, new LogSettings { Enabled = false });
+        log.Write(ConnectionLogEntry.For(ConnectionEvents.Connected, Host(), Guid.NewGuid()));
+
+        Assert.False(Directory.Exists(dir.Paths.LogsDirectory));
+    }
+
+    [Theory]
+    [InlineData("&u_%Y.jsonl", "EXAMPLE_user_2026.jsonl")]
+    [InlineData("&n &p.log", "検証用 3390.log")]
+    [InlineData("a:b*c?.jsonl", "a_b_c_.jsonl")]
+    [InlineData("..\\..\\evil.jsonl", ".._.._evil.jsonl")]
+    [InlineData("100%%&&x.log", "100%&x.log")]
+    [InlineData("con.log", "_con.log")]
+    [InlineData("%Q-&z.log", "%Q-&z.log")]
+    public void Expand_ReplacesTokensAndUnsafeCharacters(string format, string expected)
+    {
+        var time = new DateTimeOffset(2026, 12, 4, 9, 5, 7, TimeSpan.FromHours(9));
+        Assert.Equal(expected, LogFileName.Expand(format, time, "host.example.invalid", "検証用", @"EXAMPLE\user", 3390));
+    }
+
+    [Theory]
+    [InlineData("connections-%Y-%m.jsonl", false)]
+    [InlineData("&h-%Y-%m-%d_%H%M%S.log", true)]
+    public void HasTimeOfDay_TellsPerConnectionFiles(string format, bool expected) =>
+        Assert.Equal(expected, LogFileName.HasTimeOfDay(format));
+
+    [Fact]
+    public void Settings_NormalizeEmptyFormatToDefault()
+    {
+        var s = new LogSettings { FileNameFormat = "  " }.Normalize();
+        Assert.Equal(LogSettings.DefaultFileNameFormat, s.FileNameFormat);
     }
 }

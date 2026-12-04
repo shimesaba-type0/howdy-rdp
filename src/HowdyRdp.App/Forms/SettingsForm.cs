@@ -1,19 +1,67 @@
 using HowdyRdp.Core.Models;
+using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>設定。Hello の省略時間と、内蔵の鍵の作り直し。</summary>
+/// <summary>全体の設定。タブで「全般」「接続」「ログ」に分ける。</summary>
 internal sealed class SettingsForm : Form
 {
+    private static readonly string[] FormatPresets =
+    [
+        LogSettings.DefaultFileNameFormat,
+        "connections-%Y-%m-%d.jsonl",
+        "&h-%Y-%m-%d_%H%M%S.jsonl",
+        "&n-%Y-%m.jsonl",
+    ];
+
     private readonly RadioButton _everyTime = new() { Text = "接続のたびに確認する", AutoSize = true };
     private readonly RadioButton _skip = new() { Text = "一度確認したら", AutoSize = true };
     private readonly ComboBox _minutes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
 
-    public SettingsForm(AppSettings current, int builtInCount, string logsDirectory)
+    private readonly CheckBox _logEnabled = new() { Text = "接続ログを自動で取る", AutoSize = true };
+    private readonly TextBox _logDirectory = new() { Width = 330 };
+    private readonly ComboBox _logFormat = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 330 };
+    private readonly Label _logPreview = new() { AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(0, 4, 0, 4) };
+    private readonly string _defaultLogsDirectory;
+
+    public SettingsForm(AppSettings current, int builtInCount, string defaultLogsDirectory)
     {
+        _defaultLogsDirectory = defaultLogsDirectory;
         DefaultRdp = current.DefaultRdp.Clone();
+        Log = current.Log.Clone().Normalize();
         Ui.SetupDialog(this, "設定");
 
+        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
+        tabs.TabPages.Add(GeneralPage(current, builtInCount));
+        tabs.TabPages.Add(ConnectionPage());
+        tabs.TabPages.Add(LogPage());
+
+        AutoSize = false;
+        ClientSize = new Size(520, 560);
+        Controls.Add(tabs);
+        Controls.Add(Ui.DialogButtons(this));
+    }
+
+    public bool ResetRequested { get; private set; }
+
+    public RdpOptions DefaultRdp { get; private set; }
+
+    public LogSettings Log { get; private set; }
+
+    public int HelloSkipMinutes => _skip.Checked && _minutes.SelectedItem is int m ? m : 0;
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (DialogResult == DialogResult.OK)
+        {
+            Log = ReadLog();
+        }
+
+        base.OnFormClosing(e);
+    }
+
+    private TabPage GeneralPage(AppSettings current, int builtInCount)
+    {
         foreach (var m in AppSettings.AllowedHelloSkipMinutes.Where(m => m > 0))
         {
             _minutes.Items.Add(m);
@@ -25,20 +73,38 @@ internal sealed class SettingsForm : Form
         _minutes.Enabled = _skip.Checked;
         _skip.CheckedChanged += (_, _) => _minutes.Enabled = _skip.Checked;
 
-        var layout = Ui.Stack();
-        layout.Controls.Add(Ui.Caption("本人確認 (Windows Hello)"));
-        layout.Controls.Add(_everyTime);
+        // ラジオボタンは同じ入れ物に入れる
+        var hello = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
+        hello.Controls.Add(_everyTime);
         var skipRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
         skipRow.Controls.Add(_skip);
         skipRow.Controls.Add(_minutes);
         skipRow.Controls.Add(new Label { Text = "分は省略する", AutoSize = true, Padding = new Padding(0, 4, 0, 0) });
-        layout.Controls.Add(skipRow);
-        layout.Controls.Add(Ui.Note("省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。"));
+        hello.Controls.Add(skipRow);
 
-        layout.Controls.Add(Ui.Caption("接続の既定の設定"));
+        var reset = new Button { Text = "鍵を作り直す…", AutoSize = true };
+        reset.Click += (_, _) =>
+        {
+            ResetRequested = true;
+            DialogResult = DialogResult.OK;
+        };
+
+        return Ui.Page("全般",
+            Ui.Caption("本人確認 (Windows Hello)"),
+            hello,
+            Ui.Note("省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。", 440),
+            Ui.Caption("内蔵の保管先"),
+            new Label { Text = $"保存済み {builtInCount} 件", AutoSize = true },
+            reset,
+            Ui.Note("Windows の再インストールや Hello・PIN のリセットで鍵が消えたときに使います。内蔵に保存したパスワードはすべて消え、入れ直しになります。", 440),
+            Ui.Note("内蔵の保存はこの PC 専用です。元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。", 440));
+    }
+
+    private TabPage ConnectionPage()
+    {
         var rdpSummary = new Label { AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
         var rdpButton = new Button { Text = "接続の設定…", AutoSize = true };
-        void UpdateRdpSummary() => rdpSummary.Text = $"{DefaultRdp.DesktopWidth} × {DefaultRdp.DesktopHeight}、{DefaultRdp.ColorDepth} ビット";
+        void UpdateRdpSummary() => rdpSummary.Text = $"最初の大きさ {DefaultRdp.DesktopWidth} × {DefaultRdp.DesktopHeight}、{DefaultRdp.ColorDepth} ビット";
         rdpButton.Click += (_, _) =>
         {
             using var form = new RdpOptionsForm("接続の既定の設定", DefaultRdp);
@@ -52,37 +118,132 @@ internal sealed class SettingsForm : Form
         var rdpRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
         rdpRow.Controls.Add(rdpButton);
         rdpRow.Controls.Add(rdpSummary);
-        layout.Controls.Add(rdpRow);
-        layout.Controls.Add(Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。ホストの編集で、そのホストだけの設定にもできます。"));
 
-        layout.Controls.Add(Ui.Caption("接続ログ"));
-        var openLogs = new Button { Text = "ログのフォルダーを開く", AutoSize = true };
-        openLogs.Click += (_, _) =>
-        {
-            Directory.CreateDirectory(logsDirectory);
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{logsDirectory}\"") { UseShellExecute = true });
-        };
-        layout.Controls.Add(openLogs);
-        layout.Controls.Add(Ui.Note("いつ、どこに接続し、いつ切断したかを、月ごとのファイル (connections-年-月.jsonl) に自動で記録しています。パスワードは書きません。"));
-
-        layout.Controls.Add(Ui.Caption("内蔵の保管先"));
-        layout.Controls.Add(new Label { Text = $"保存済み {builtInCount} 件", AutoSize = true });
-        var reset = new Button { Text = "鍵を作り直す…", AutoSize = true };
-        reset.Click += (_, _) =>
-        {
-            ResetRequested = true;
-            DialogResult = DialogResult.OK;
-        };
-        layout.Controls.Add(reset);
-        layout.Controls.Add(Ui.Note("Windows の再インストールや Hello・PIN のリセットで鍵が消えたときに使います。内蔵に保存したパスワードはすべて消え、入れ直しになります。"));
-
-        Controls.Add(layout);
-        Controls.Add(Ui.DialogButtons(this));
+        return Ui.Page("接続",
+            Ui.Caption("接続の既定の設定"),
+            rdpRow,
+            Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。ホストの編集で、そのホストだけの設定にもできます。", 440));
     }
 
-    public bool ResetRequested { get; private set; }
+    private TabPage LogPage()
+    {
+        _logEnabled.Checked = Log.Enabled;
+        _logDirectory.Text = Log.Directory;
+        _logDirectory.PlaceholderText = _defaultLogsDirectory;
+        foreach (var preset in FormatPresets)
+        {
+            _logFormat.Items.Add(preset);
+        }
 
-    public RdpOptions DefaultRdp { get; private set; }
+        _logFormat.Text = Log.FileNameFormat;
 
-    public int HelloSkipMinutes => _skip.Checked && _minutes.SelectedItem is int m ? m : 0;
+        var browse = new Button { Text = "参照…", AutoSize = true };
+        browse.Click += (_, _) =>
+        {
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = "接続ログの保存先",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true,
+                InitialDirectory = ConnectionLog.DirectoryFor(ReadLog(), _defaultLogsDirectory),
+            };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                _logDirectory.Text = dialog.SelectedPath;
+            }
+        };
+        var resetDir = new Button { Text = "既定に戻す", AutoSize = true };
+        resetDir.Click += (_, _) => _logDirectory.Text = "";
+        var dirRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        dirRow.Controls.Add(_logDirectory);
+        dirRow.Controls.Add(browse);
+
+        var open = new Button { Text = "フォルダーを開く", AutoSize = true };
+        open.Click += (_, _) =>
+        {
+            var dir = ConnectionLog.DirectoryFor(ReadLog(), _defaultLogsDirectory);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                Ui.Error(this, $"フォルダーを開けませんでした。\n{dir}");
+            }
+        };
+        var dirButtons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        dirButtons.Controls.Add(resetDir);
+        dirButtons.Controls.Add(open);
+
+        _logDirectory.TextChanged += (_, _) => UpdatePreview();
+        _logFormat.TextChanged += (_, _) => UpdatePreview();
+        _logEnabled.CheckedChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
+
+        return Ui.Page("ログ",
+            _logEnabled,
+            Ui.Note("いつ、どこに接続し、いつ切断したかを JSON Lines (1 行 1 件) で記録します。パスワードは書きません。", 440),
+            Ui.Caption("保存先のフォルダー"),
+            dirRow,
+            dirButtons,
+            Ui.Note("空欄なら既定の場所です。%USERPROFILE% などの環境変数も使えます。", 440),
+            Ui.Caption("ファイル名 (記号で日時や接続先を入れられます)"),
+            _logFormat,
+            _logPreview,
+            TokenTable(),
+            Ui.Note(
+                "日時は、その接続を始めた時刻です。1 回の接続の記録は、日付をまたいでも同じファイルに入ります。\n" +
+                "時・分・秒 (%H %M %S) を入れると接続ごとに 1 ファイル、入れなければ同じファイルに追記していきます (既定は月ごとに 1 ファイル)。\n" +
+                "ファイル名に使えない文字 (\\ / : * ? \" < > |) は _ に置き換えます。",
+                440));
+    }
+
+    private static TableLayoutPanel TokenTable()
+    {
+        var table = new TableLayoutPanel
+        {
+            ColumnCount = 4,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(0, 2, 0, 4),
+        };
+        var mono = new Font(FontFamily.GenericMonospace, SystemFonts.MessageBoxFont!.SizeInPoints);
+        var half = (LogFileName.Tokens.Count + 1) / 2;
+        for (var row = 0; row < half; row++)
+        {
+            for (var col = 0; col < 2; col++)
+            {
+                var i = row + (col * half);
+                if (i >= LogFileName.Tokens.Count)
+                {
+                    continue;
+                }
+
+                var (token, meaning) = LogFileName.Tokens[i];
+                table.Controls.Add(new Label { Text = token, AutoSize = true, Font = mono, Margin = new Padding(0, 1, 6, 1) }, col * 2, row);
+                table.Controls.Add(new Label { Text = meaning, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 1, 18, 1) }, (col * 2) + 1, row);
+            }
+        }
+
+        return table;
+    }
+
+    private LogSettings ReadLog() => new LogSettings
+    {
+        Enabled = _logEnabled.Checked,
+        Directory = _logDirectory.Text,
+        FileNameFormat = _logFormat.Text,
+    }.Normalize();
+
+    private void UpdatePreview()
+    {
+        var log = ReadLog();
+        var name = LogFileName.Expand(log.FileNameFormat, DateTimeOffset.Now, "server01.example.local", "検証用", @"EXAMPLE\user", 3389);
+        var kind = LogFileName.HasTimeOfDay(log.FileNameFormat) ? "接続ごとに 1 ファイル" : "同じファイルに追記";
+        _logPreview.Text = log.Enabled
+            ? $"例: {name}  ({kind})"
+            : "ログを取りません。";
+        _logDirectory.Enabled = _logFormat.Enabled = log.Enabled;
+    }
 }

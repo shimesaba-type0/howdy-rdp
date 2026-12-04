@@ -135,19 +135,7 @@ internal sealed class RdpOptionsForm : Form
         }.Normalize();
     }
 
-    private static TabPage Page(string title, params Control[] controls)
-    {
-        var page = new TabPage(title) { UseVisualStyleBackColor = true };
-        var stack = Ui.Stack();
-        stack.AutoScroll = true;
-        foreach (var control in controls)
-        {
-            stack.Controls.Add(control);
-        }
-
-        page.Controls.Add(stack);
-        return page;
-    }
+    private static TabPage Page(string title, params Control[] controls) => Ui.Page(title, controls);
 
     private static ComboBox Combo(int width) => new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = width };
 

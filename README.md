@@ -49,7 +49,7 @@
 | `hosts.json` | ホスト一覧 (パスワードは含まない) |
 | `settings.json` | 設定 (Hello の省略、接続の既定の設定、ホスト一覧の位置) |
 | `vault.json` | 内蔵の保管庫。ホストごとに AES-256-GCM で暗号化したパスワード |
-| `logs\connections-YYYY-MM.jsonl` | 接続ログ。1 行 1 件、月ごとに 1 ファイル。パスワードは書かない |
+| `logs\connections-YYYY-MM.jsonl` | 接続ログ。1 行 1 件、月ごとに 1 ファイル。パスワードは書かない。保存先とファイル名は設定で変えられる ([docs/connection-log.md](docs/connection-log.md)) |
 
 Windows Hello の鍵は `howdy-rdp-vault-v1` という名前で、ユーザーと PC ごとに作られます。Windows の再インストールや Hello・PIN のリセットで鍵が消えると、内蔵のパスワードは戻せません (設定の「鍵を作り直す」で入れ直します)。
 

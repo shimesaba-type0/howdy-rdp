@@ -74,7 +74,9 @@ public sealed class ConnectionLogEntry
 
 /// <summary>
 /// 接続ログ。いつ、どこに接続し、いつ切断したかを JSON Lines で追記する。
-/// 置き場所は %APPDATA%\howdy-rdp\logs\connections-YYYY-MM.jsonl (月ごとに 1 ファイル)。
+/// 置き場所とファイル名は設定で変えられる。既定は %APPDATA%\howdy-rdp\logs\connections-YYYY-MM.jsonl (月ごとに 1 ファイル)。
+/// ファイル名の日時は接続を始めた時刻なので、1 回の接続の行は必ず同じファイルに入る。
+/// 書式に時・分・秒が入っていれば接続ごとのファイル、入っていなければ同じファイルに追記していく。
 /// 書けなくても接続は止めない。
 /// </summary>
 public sealed class ConnectionLog
@@ -87,18 +89,78 @@ public sealed class ConnectionLog
     };
 
     private readonly object _gate = new();
+    private readonly Dictionary<Guid, DateTimeOffset> _starts = [];
+    private LogSettings _settings;
 
-    public ConnectionLog(AppPaths paths, string? appVersion = null)
+    public ConnectionLog(AppPaths paths, LogSettings? settings = null, string? appVersion = null)
     {
-        Directory = paths.LogsDirectory;
+        DefaultDirectory = paths.LogsDirectory;
+        _settings = (settings ?? new LogSettings()).Clone().Normalize();
         AppVersion = appVersion;
     }
 
-    public string Directory { get; }
+    /// <summary>既定の保存先 (%APPDATA%\howdy-rdp\logs)。</summary>
+    public string DefaultDirectory { get; }
 
     public string? AppVersion { get; }
 
-    public string FileFor(DateTimeOffset time) => Path.Combine(Directory, $"connections-{time:yyyy-MM}.jsonl");
+    public LogSettings Settings
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _settings.Clone();
+            }
+        }
+    }
+
+    /// <summary>今の保存先。</summary>
+    public string Directory => DirectoryFor(Settings, DefaultDirectory);
+
+    /// <summary>設定の保存先を、実際のフォルダーにする (空なら既定、環境変数を展開)。</summary>
+    public static string DirectoryFor(LogSettings settings, string defaultDirectory)
+    {
+        var dir = settings.Directory.Trim();
+        return dir.Length == 0 ? defaultDirectory : Environment.ExpandEnvironmentVariables(dir);
+    }
+
+    /// <summary>設定を変える。次に書く行から新しい設定になる。</summary>
+    public void Configure(LogSettings settings)
+    {
+        lock (_gate)
+        {
+            _settings = settings.Clone().Normalize();
+        }
+    }
+
+    /// <summary>この行を書くファイル。</summary>
+    public string FileFor(ConnectionLogEntry entry)
+    {
+        lock (_gate)
+        {
+            return FileForLocked(entry, _settings);
+        }
+    }
+
+    private string FileForLocked(ConnectionLogEntry entry, LogSettings settings)
+    {
+        var start = entry.Time;
+        if (entry.ConnectionId is { } id)
+        {
+            if (_starts.TryGetValue(id, out var known))
+            {
+                start = known;
+            }
+            else
+            {
+                _starts[id] = start;
+            }
+        }
+
+        var name = LogFileName.Expand(settings.FileNameFormat, start, entry.HostName, entry.Host, entry.UserName, entry.Port);
+        return Path.Combine(DirectoryFor(settings, DefaultDirectory), name);
+    }
 
     public void Write(ConnectionLogEntry entry)
     {
@@ -108,20 +170,30 @@ public sealed class ConnectionLog
         {
             lock (_gate)
             {
-                System.IO.Directory.CreateDirectory(Directory);
-                File.AppendAllText(FileFor(entry.Time), line);
+                if (!_settings.Enabled)
+                {
+                    return;
+                }
+
+                var path = FileForLocked(entry, _settings);
+                if (entry.Event == ConnectionEvents.Closed && entry.ConnectionId is { } id)
+                {
+                    _starts.Remove(id);
+                }
+
+                System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.AppendAllText(path, line);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             // ログが書けなくても、接続は続ける
         }
     }
 
-    /// <summary>指定した月のログを読む (テストと、あとで一覧を出すとき用)。</summary>
-    public IReadOnlyList<ConnectionLogEntry> Read(DateTimeOffset month)
+    /// <summary>ログのファイルを読む (テストと、あとで一覧を出すとき用)。</summary>
+    public static IReadOnlyList<ConnectionLogEntry> Read(string path)
     {
-        var path = FileFor(month);
         if (!File.Exists(path))
         {
             return [];

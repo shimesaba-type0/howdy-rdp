@@ -89,6 +89,21 @@ internal static class Ui
         form.AutoScaleMode = AutoScaleMode.Dpi;
     }
 
+    /// <summary>設定画面のタブ 1 枚。中身は上から順に並べ、はみ出したらスクロールする。</summary>
+    public static TabPage Page(string title, params Control[] controls)
+    {
+        var page = new TabPage(title) { UseVisualStyleBackColor = true };
+        var stack = Stack();
+        stack.AutoScroll = true;
+        foreach (var control in controls)
+        {
+            stack.Controls.Add(control);
+        }
+
+        page.Controls.Add(stack);
+        return page;
+    }
+
     public static TableLayoutPanel Stack() => new()
     {
         ColumnCount = 1,

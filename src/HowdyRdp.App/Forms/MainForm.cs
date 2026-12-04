@@ -224,7 +224,7 @@ internal sealed class MainForm : Form
 
     private async Task OpenSettingsAsync()
     {
-        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.Directory);
+        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.DefaultDirectory);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -239,7 +239,9 @@ internal sealed class MainForm : Form
         var settings = _settings.Current;
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
+        settings.Log = form.Log;
         _settings.Save(settings);
+        _log.Configure(_settings.Current.Log);
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
         UpdateStatus();

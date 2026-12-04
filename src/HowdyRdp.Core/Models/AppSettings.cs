@@ -11,12 +11,16 @@ public sealed class AppSettings
     /// <summary>RDP の接続設定の既定値。ホストごとに上書きできる。</summary>
     public RdpOptions DefaultRdp { get; set; } = new();
 
+    /// <summary>接続ログの設定。</summary>
+    public LogSettings Log { get; set; } = new();
+
     /// <summary>ホスト一覧のウィンドウの位置と大きさ (前回閉じたとき)。</summary>
     public WindowPlacement? MainWindow { get; set; }
 
     public AppSettings Normalize()
     {
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();
+        Log = (Log ?? new LogSettings()).Normalize();
 
         if (!AllowedHelloSkipMinutes.Contains(HelloSkipMinutes))
         {
