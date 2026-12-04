@@ -9,6 +9,8 @@ internal sealed class HostEditForm : Form
     private readonly TextBox _displayName = new() { Width = 340 };
     private readonly TextBox _hostName = new() { Width = 250 };
     private readonly NumericUpDown _port = new() { Minimum = 1, Maximum = 65535, Value = 3389, Width = 80 };
+    private readonly ErrorProvider _errors = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
+    private readonly Label _hostError = new() { AutoSize = true, MaximumSize = new Size(360, 0), ForeColor = Color.Firebrick, Visible = false, Margin = new Padding(0, 2, 0, 0) };
     private readonly TextBox _userName = new() { Width = 340, PlaceholderText = @"DOMAIN\user または user" };
     private readonly ComboBox _source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly TextBox _password = new() { Width = 340, UseSystemPasswordChar = true };
@@ -70,7 +72,11 @@ internal sealed class HostEditForm : Form
             "元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。";
 
         _showPassword.CheckedChanged += (_, _) => _password.UseSystemPasswordChar = !_showPassword.Checked;
-        _hostName.TextChanged += (_, _) => UpdateKeePassUrl();
+        _hostName.TextChanged += (_, _) =>
+        {
+            UpdateKeePassUrl();
+            ShowHostError(_hostName.TextLength == 0 ? null : HostAddress.Parse(_hostName.Text).Error);
+        };
         _source.SelectedIndexChanged += (_, _) => UpdateSourcePanels();
 
         var layout = Ui.Stack();
@@ -79,7 +85,7 @@ internal sealed class HostEditForm : Form
 
         var hostRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
         var hostCol = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty };
-        hostCol.Controls.Add(Ui.Caption("ホスト名 (IP アドレスも可)"));
+        hostCol.Controls.Add(Ui.Caption("ホスト名 (IPv4・IPv6 も可。「:ポート」をつけるとポートの欄に移します)"));
         hostCol.Controls.Add(_hostName);
         var portCol = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty };
         portCol.Controls.Add(Ui.Caption("ポート"));
@@ -87,6 +93,7 @@ internal sealed class HostEditForm : Form
         hostRow.Controls.Add(hostCol);
         hostRow.Controls.Add(portCol);
         layout.Controls.Add(hostRow);
+        layout.Controls.Add(_hostError);
 
         layout.Controls.Add(Ui.Caption("ユーザー名"));
         layout.Controls.Add(_userName);
@@ -163,19 +170,21 @@ internal sealed class HostEditForm : Form
 
     private bool ValidateAndApply()
     {
-        var host = _hostName.Text.Trim();
-        if (host.Length == 0)
+        var address = HostAddress.Parse(_hostName.Text);
+        if (!address.IsValid)
         {
-            Ui.Error(this, "ホスト名を入れてください。");
+            ShowHostError(address.Error);
             _hostName.Focus();
+            _hostName.SelectAll();
             return false;
         }
 
-        if (host.Any(char.IsWhiteSpace) || host.Contains("://", StringComparison.Ordinal))
+        // 「ホスト:ポート」と入れたら、ポートの欄に移す (RDP コントロールにはホストとポートを分けて渡す)
+        var host = address.Host;
+        if (address.Port is { } port)
         {
-            Ui.Error(this, "ホスト名には空白や「rdp://」などを入れないでください。");
-            _hostName.Focus();
-            return false;
+            _port.Value = port;
+            _hostName.Text = host;
         }
 
         Host.DisplayName = _displayName.Text.Trim();
@@ -227,6 +236,24 @@ internal sealed class HostEditForm : Form
         _customButton.Enabled = _useCustom.Checked;
         var o = _useCustom.Checked ? (_custom ?? _defaults) : _defaults;
         _rdpSummary.Text = $"{o.DesktopWidth} × {o.DesktopHeight}、{o.ColorDepth} ビット";
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _errors.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    /// <summary>接続先の欄の横 (アイコン) と下 (文字) にエラーを出す。null なら消す。</summary>
+    private void ShowHostError(string? error)
+    {
+        _errors.SetError(_hostName, error ?? "");
+        _hostError.Text = error ?? "";
+        _hostError.Visible = error is not null;
     }
 
     private void UpdateKeePassUrl() => _keePassUrl.Text = $"rdp://{_hostName.Text.Trim()}";
