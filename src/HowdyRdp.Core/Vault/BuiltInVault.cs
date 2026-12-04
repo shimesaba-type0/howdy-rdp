@@ -67,7 +67,7 @@ public sealed class BuiltInVault
         }
     }
 
-    /// <summary>パスワードを暗号化して保存する。初回は鍵の作成と保管庫の初期化も行う。</summary>
+    /// <summary>パスワードを暗号化して保存する。初回は鍵の作成と保管庫の初期化も行う。省略時間の中でも、毎回 Hello で確認する。</summary>
     public async Task SetPasswordAsync(Guid hostId, string password)
     {
         var doc = Load();
@@ -78,7 +78,7 @@ public sealed class BuiltInVault
         }
         else
         {
-            key = await GetKeyAsync(doc).ConfigureAwait(true);
+            key = await GetKeyAsync(doc, alwaysAsk: true).ConfigureAwait(true);
         }
 
         var plain = Encoding.UTF8.GetBytes(password);
@@ -145,7 +145,7 @@ public sealed class BuiltInVault
             return result;
         }
 
-        var key = await GetKeyAsync(doc).ConfigureAwait(true);
+        var key = await GetKeyAsync(doc, alwaysAsk: true).ConfigureAwait(true);
         try
         {
             foreach (var id in ids)
@@ -196,7 +196,7 @@ public sealed class BuiltInVault
         }
         else
         {
-            key = await GetKeyAsync(doc).ConfigureAwait(true);
+            key = await GetKeyAsync(doc, alwaysAsk: true).ConfigureAwait(true);
         }
 
         try
@@ -249,7 +249,7 @@ public sealed class BuiltInVault
         var sameVault = local is not null && local.Salt.Length > 0 && local.Salt.AsSpan().SequenceEqual(exported.Salt);
 
         // エクスポートした保管庫の鍵 (同じ保管庫なら、いつもの鍵と同じ)
-        var exportKey = sameVault ? await GetKeyAsync(local!).ConfigureAwait(true) : await DeriveVerifiedAsync(exported).ConfigureAwait(true);
+        var exportKey = sameVault ? await GetKeyAsync(local!, alwaysAsk: true).ConfigureAwait(true) : await DeriveVerifiedAsync(exported).ConfigureAwait(true);
         byte[]? localKey = null;
         try
         {
@@ -261,7 +261,7 @@ public sealed class BuiltInVault
             }
             else
             {
-                localKey = sameVault ? (byte[])exportKey.Clone() : await GetKeyAsync(local).ConfigureAwait(true);
+                localKey = sameVault ? (byte[])exportKey.Clone() : await GetKeyAsync(local, alwaysAsk: true).ConfigureAwait(true);
             }
 
             foreach (var (from, to) in pairs)
@@ -371,11 +371,16 @@ public sealed class BuiltInVault
         return (doc, key);
     }
 
-    private async Task<byte[]> GetKeyAsync(VaultDocument doc)
+    /// <summary>
+    /// 保管庫の鍵を作る (Hello の確認)。省略時間の中なら、覚えている鍵を使う。
+    /// alwaysAsk が true なら省略時間の中でも Hello を聞く (パスワードの保存・変更、取り込み、中身のエクスポート)。
+    /// 省略を使ってよいのは、接続のためにパスワードを読むときだけ。
+    /// </summary>
+    private async Task<byte[]> GetKeyAsync(VaultDocument doc, bool alwaysAsk = false)
     {
         lock (_gate)
         {
-            if (_cachedKey is not null && _now() < _cachedUntil)
+            if (!alwaysAsk && _cachedKey is not null && _now() < _cachedUntil)
             {
                 return (byte[])_cachedKey.Clone();
             }

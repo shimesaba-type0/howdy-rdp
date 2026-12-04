@@ -73,6 +73,31 @@ public class BuiltInVaultTests
     }
 
     [Fact]
+    public async Task SavingAPassword_AsksForHello_EvenWithinTheSkip()
+    {
+        using var dir = new TempDir();
+        var keys = new FakeKeyProvider();
+        var vault = new BuiltInVault(dir.Paths, keys) { SkipDuration = TimeSpan.FromMinutes(15) };
+        var id = Guid.NewGuid();
+        await vault.SetPasswordAsync(id, SamplePassword);
+
+        // 読むのは省略できる
+        var before = keys.SignCount;
+        await vault.GetPasswordAsync(id);
+        Assert.Equal(before, keys.SignCount);
+
+        // 保存し直す・変えるのは、毎回聞く
+        await vault.SetPasswordAsync(id, SamplePassword + "2");
+        Assert.Equal(before + 1, keys.SignCount);
+        await vault.SetPasswordAsync(Guid.NewGuid(), SamplePassword);
+        Assert.Equal(before + 2, keys.SignCount);
+
+        // 中身のエクスポートも毎回聞く
+        await vault.ExportPlainAsync([id]);
+        Assert.Equal(before + 3, keys.SignCount);
+    }
+
+    [Fact]
     public async Task ClearCache_ForcesHelloAgain()
     {
         using var dir = new TempDir();

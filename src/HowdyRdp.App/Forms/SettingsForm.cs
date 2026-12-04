@@ -71,7 +71,22 @@ internal sealed class SettingsForm : Form
         _skip.Checked = current.HelloSkipMinutes > 0;
         _minutes.SelectedItem = current.HelloSkipMinutes > 0 ? current.HelloSkipMinutes : 5;
         _minutes.Enabled = _skip.Checked;
-        _skip.CheckedChanged += (_, _) => _minutes.Enabled = _skip.Checked;
+        // 2 つのラジオ ボタンは別のパネルに入っているので、WinForms は同じ組と見なさない。自分で片方だけにする
+        _skip.CheckedChanged += (_, _) =>
+        {
+            _minutes.Enabled = _skip.Checked;
+            if (_skip.Checked)
+            {
+                _everyTime.Checked = false;
+            }
+        };
+        _everyTime.CheckedChanged += (_, _) =>
+        {
+            if (_everyTime.Checked)
+            {
+                _skip.Checked = false;
+            }
+        };
 
         // ラジオボタンは同じ入れ物に入れる
         var hello = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
@@ -92,7 +107,7 @@ internal sealed class SettingsForm : Form
         return Ui.Page("全般",
             Ui.Caption("本人確認 (Windows Hello)"),
             hello,
-            Ui.Note("省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。", 440),
+            Ui.Note("省略するのは、接続のためにパスワードを取り出すときだけです。パスワードの保存や変更、エクスポートは毎回 Hello で確認します。省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。", 440),
             Ui.Caption("内蔵の保管先"),
             new Label { Text = $"保存済み {builtInCount} 件", AutoSize = true },
             reset,
