@@ -1,5 +1,6 @@
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Models;
+using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
 
@@ -13,11 +14,13 @@ internal sealed class SessionWindows
     private readonly List<SessionForm> _forms = [];
     private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
     private readonly Action<string> _status;
+    private readonly ConnectionLog _log;
 
-    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status)
+    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status, ConnectionLog log)
     {
         _reconnect = reconnect;
         _status = status;
+        _log = log;
     }
 
     public IEnumerable<RdpSessionControl> Sessions =>
@@ -34,15 +37,33 @@ internal sealed class SessionWindows
     public RdpSessionControl NewSession(HostEntry host, RdpOptions options)
     {
         var session = new RdpSessionControl(host, options);
+        session.Connecting += (_, _) =>
+            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connecting, session.Host, session.ConnectionId));
         session.LoggedIn += (_, _) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: false);
             _status($"{session.Host.Title} にログオンしました。");
+            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connected, session.Host, session.ConnectionId));
         };
         session.Disconnected += (_, message) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: true);
             _status($"{session.Host.Title}: {message.Replace('\n', ' ')}");
+            var entry = ConnectionLogEntry.For(
+                session.LoggedInAt is null ? ConnectionEvents.Failed : ConnectionEvents.Disconnected,
+                session.Host,
+                session.ConnectionId);
+            entry.Reason = session.LastDisconnectReason;
+            entry.Message = message.Replace('\n', ' ');
+            entry.DurationSeconds = DurationOf(session);
+            _log.Write(entry);
+        };
+        session.Closed += (_, _) =>
+        {
+            var entry = ConnectionLogEntry.For(ConnectionEvents.Closed, session.Host, session.ConnectionId);
+            entry.Message = session.LoggedInAt is null ? "接続の途中でタブやウィンドウを閉じました。" : "タブやウィンドウを閉じて切断しました。";
+            entry.DurationSeconds = DurationOf(session);
+            _log.Write(entry);
         };
         session.ReconnectRequested += async (_, _) =>
         {
@@ -94,6 +115,9 @@ internal sealed class SessionWindows
         _forms.Add(form);
         return form;
     }
+
+    private static long? DurationOf(RdpSessionControl session) =>
+        session.LoggedInAt is { } at ? (long)(DateTimeOffset.Now - at).TotalSeconds : null;
 
     private static SessionForm? FormOf(RdpSessionControl session) =>
         session.IsDisposed ? null : session.FindForm() as SessionForm;

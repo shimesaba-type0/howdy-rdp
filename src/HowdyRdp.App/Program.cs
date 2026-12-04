@@ -31,7 +31,9 @@ internal static class Program
             new KeePassXcCredentialSource(),
         ]);
 
-        Application.Run(new MainForm(hosts, settings, vault, sources));
+        var log = new ConnectionLog(paths, Ui.AppVersion);
+
+        Application.Run(new MainForm(hosts, settings, vault, sources, log));
     }
 
     private static void ShowError(Exception ex)

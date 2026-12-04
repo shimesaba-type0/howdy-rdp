@@ -58,6 +58,24 @@ internal sealed class RdpSessionControl : UserControl
 
     public bool IsConnected { get; private set; }
 
+    /// <summary>今の接続の ID (接続ログで同じ接続の行を結ぶ)。Connect のたびに新しくなる。</summary>
+    public Guid ConnectionId { get; private set; }
+
+    /// <summary>ログオンした時刻。まだなら null。</summary>
+    public DateTimeOffset? LoggedInAt { get; private set; }
+
+    /// <summary>最後の切断の理由コード。</summary>
+    public int LastDisconnectReason { get; private set; }
+
+    /// <summary>接続を始めてから、まだ切断も閉じもしていない。</summary>
+    public bool IsActive { get; private set; }
+
+    /// <summary>接続を始めた (ConnectionId が決まったところ)。</summary>
+    public event EventHandler? Connecting;
+
+    /// <summary>タブやウィンドウを閉じてセッションを終えた (接続中または接続しかけだったとき)。</summary>
+    public event EventHandler? Closed;
+
     /// <summary>ログオンまで終わった。</summary>
     public event EventHandler? LoggedIn;
 
@@ -76,7 +94,10 @@ internal sealed class RdpSessionControl : UserControl
 
         Host = host;
         Options = options;
-
+        ConnectionId = Guid.NewGuid();
+        LoggedInAt = null;
+        IsActive = true;
+        Connecting?.Invoke(this, EventArgs.Empty);
         HideOverlay();
 #if NO_RDP_COM
         ShowOverlay("このビルドには RDP コントロールが入っていません (Windows 以外でビルドしたため)。", showReconnect: false);
@@ -90,7 +111,11 @@ internal sealed class RdpSessionControl : UserControl
         catch (Exception ex) when (IsComFailure(ex))
         {
             DisposeRdp();
-            ShowOverlay($"RDP コントロールを準備できませんでした。\n{ex.Message}", showReconnect: true);
+            var message = $"RDP コントロールを準備できませんでした。\n{ex.Message}";
+            ShowOverlay(message, showReconnect: true);
+            LastDisconnectReason = -1;
+            IsActive = false;
+            Disconnected?.Invoke(this, message);
         }
 #endif
     }
@@ -109,6 +134,12 @@ internal sealed class RdpSessionControl : UserControl
 
         _closed = true;
         IsConnected = false;
+        if (IsActive)
+        {
+            IsActive = false;
+            Closed?.Invoke(this, EventArgs.Empty);
+        }
+
 #if !NO_RDP_COM
         DisposeRdp();
 #endif
@@ -189,6 +220,7 @@ internal sealed class RdpSessionControl : UserControl
             }
 
             IsConnected = true;
+            LoggedInAt = DateTimeOffset.Now;
             LoggedIn?.Invoke(this, EventArgs.Empty);
         };
         rdp.OnDisconnected += (_, e) => OnRdpDisconnected(rdp, e.discReason);
@@ -254,6 +286,7 @@ internal sealed class RdpSessionControl : UserControl
 
         var wasConnected = IsConnected;
         IsConnected = false;
+        LastDisconnectReason = reason;
         message ??= DescribeDisconnect(rdp, reason, wasConnected);
 
         if (!IsHandleCreated)
@@ -269,6 +302,7 @@ internal sealed class RdpSessionControl : UserControl
             }
 
             DisposeRdp();
+            IsActive = false;
             ShowOverlay(message, showReconnect: true);
             Disconnected?.Invoke(this, message);
         });

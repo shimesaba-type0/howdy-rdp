@@ -14,6 +14,7 @@ internal sealed class MainForm : Form
     private readonly SettingsRepository _settings;
     private readonly BuiltInVault _vault;
     private readonly CredentialSourceRegistry _sources;
+    private readonly ConnectionLog _log;
 
     private readonly ListView _list = new()
     {
@@ -28,14 +29,15 @@ internal sealed class MainForm : Form
     private readonly SessionWindows _windows;
     private bool _busy;
 
-    public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources)
+    public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log)
     {
+        _log = log;
         _hosts = hosts;
         _settings = settings;
         _vault = vault;
         _sources = sources;
 
-        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message));
+        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message), log);
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(900, 520);
@@ -222,7 +224,7 @@ internal sealed class MainForm : Form
 
     private async Task OpenSettingsAsync()
     {
-        using var form = new SettingsForm(_settings.Current, _vault.Count);
+        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.Directory);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -344,6 +346,7 @@ internal sealed class MainForm : Form
                     password = AskPassword(host, out var save);
                     if (password is null)
                     {
+                        LogCredentialNotUsed(host, "パスワードの入力をキャンセルしました。");
                         UpdateStatus();
                         return;
                     }
@@ -360,10 +363,12 @@ internal sealed class MainForm : Form
                     break;
 
                 case CredentialStatus.Cancelled:
+                    LogCredentialNotUsed(host, "本人確認がキャンセルされました。");
                     UpdateStatus("本人確認がキャンセルされました。パスワードは取り出していません。");
                     return;
 
                 default:
+                    LogCredentialNotUsed(host, result.Message ?? "パスワードを取り出せませんでした。");
                     Ui.Error(this, result.Message ?? "パスワードを取り出せませんでした。");
                     UpdateStatus();
                     return;
@@ -425,6 +430,13 @@ internal sealed class MainForm : Form
         {
             Ui.Error(form, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
         }
+    }
+
+    private void LogCredentialNotUsed(HostEntry host, string message)
+    {
+        var entry = ConnectionLogEntry.For(ConnectionEvents.CredentialNotUsed, host);
+        entry.Message = message;
+        _log.Write(entry);
     }
 
     /// <summary>前回閉じたときの位置と大きさに戻す。画面の外になるときは中央のまま。</summary>

@@ -9,7 +9,7 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _skip = new() { Text = "一度確認したら", AutoSize = true };
     private readonly ComboBox _minutes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
 
-    public SettingsForm(AppSettings current, int builtInCount)
+    public SettingsForm(AppSettings current, int builtInCount, string logsDirectory)
     {
         DefaultRdp = current.DefaultRdp.Clone();
         Ui.SetupDialog(this, "設定");
@@ -54,6 +54,16 @@ internal sealed class SettingsForm : Form
         rdpRow.Controls.Add(rdpSummary);
         layout.Controls.Add(rdpRow);
         layout.Controls.Add(Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。ホストの編集で、そのホストだけの設定にもできます。"));
+
+        layout.Controls.Add(Ui.Caption("接続ログ"));
+        var openLogs = new Button { Text = "ログのフォルダーを開く", AutoSize = true };
+        openLogs.Click += (_, _) =>
+        {
+            Directory.CreateDirectory(logsDirectory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{logsDirectory}\"") { UseShellExecute = true });
+        };
+        layout.Controls.Add(openLogs);
+        layout.Controls.Add(Ui.Note("いつ、どこに接続し、いつ切断したかを、月ごとのファイル (connections-年-月.jsonl) に自動で記録しています。パスワードは書きません。"));
 
         layout.Controls.Add(Ui.Caption("内蔵の保管先"));
         layout.Controls.Add(new Label { Text = $"保存済み {builtInCount} 件", AutoSize = true });
