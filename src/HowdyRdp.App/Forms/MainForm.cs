@@ -160,7 +160,7 @@ internal sealed class MainForm : Form
     {
         var minutes = _settings.Current.HelloSkipMinutes;
         var hello = minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
-        var baseText = $"内蔵: Hello 鍵で暗号化 ({_vault.Count} 件)   KeePassXC: 未実装   {hello}";
+        var baseText = $"内蔵: Hello 鍵で暗号化 ({_vault.Count} 件)   {hello}";
         _status.Text = message is null ? baseText : $"{message}   |   {baseText}";
     }
 
@@ -283,7 +283,10 @@ internal sealed class MainForm : Form
         "・鍵は TPM の中に作られ、PC の外には出せません。\n" +
         "・Windows の再インストールや Hello・PIN のリセットで\n" +
         "　鍵は消え、内蔵のパスワードは戻せません。\n" +
-        "・元のパスワードは別の場所にも控えておいてください。",
+        "・PC が壊れたり替わったりしたときも取り出せません。\n" +
+        "・元のパスワードは KeePassXC などのパスワード マネージャーにも\n" +
+        "　必ず保管してください。内蔵は、毎回の接続を Hello で守るための\n" +
+        "　この PC 用の控えです。",
         MessageBoxIcon.Information);
 
     private async Task<bool> RunVaultOperationAsync(Func<Task> operation, string doneMessage)

@@ -32,21 +32,27 @@ internal sealed class HostEditForm : Form
         IsNew = existing is null;
         Ui.SetupDialog(this, IsNew ? "ホストの追加" : "ホストの編集");
 
+        // KeePassXC 連携は v1 の後に作る。それまでは、すでに KeePassXC にしてあるホストのときだけ選択肢に出す
         foreach (var kind in Enum.GetValues<CredentialSourceKind>())
         {
-            _source.Items.Add(new SourceItem(kind));
+            if (kind == CredentialSourceKind.BuiltIn || kind == Host.Source)
+            {
+                _source.Items.Add(new SourceItem(kind));
+            }
         }
 
         _displayName.Text = Host.DisplayName;
         _hostName.Text = Host.HostName;
         _port.Value = Math.Clamp(Host.Port, 1, 65535);
         _userName.Text = Host.UserName;
-        _source.SelectedIndex = (int)Host.Source;
+        _source.SelectedItem = _source.Items.Cast<SourceItem>().First(i => i.Kind == Host.Source);
 
         _password.PlaceholderText = hasStoredPassword ? "保存済み (変えるときだけ入力)" : "";
         _passwordNote = Ui.Note(hasStoredPassword
             ? "入力して「保存」を押すと Windows Hello で確認し、暗号化して保存し直します。空欄なら今のパスワードのままです。"
             : "「保存」を押すと Windows Hello で確認し、暗号化してから保存します。空欄なら接続するときに聞きます。");
+        _passwordNote.Text += "\n内蔵の保存はこの PC 専用です。PC が壊れたり替わったりすると取り出せないので、" +
+            "元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。";
 
         _showPassword.CheckedChanged += (_, _) => _password.UseSystemPasswordChar = !_showPassword.Checked;
         _hostName.TextChanged += (_, _) => UpdateKeePassUrl();
@@ -84,7 +90,7 @@ internal sealed class HostEditForm : Form
         var keePass = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         keePass.Controls.Add(Ui.Caption("KeePassXC のエントリ (URL で照合)"));
         keePass.Controls.Add(_keePassUrl);
-        keePass.Controls.Add(Ui.Note("KeePassXC 側で、このホストのエントリの URL をこの値にしておきます。KeePassXC との連携はまだ作っていません (次の段階)。"));
+        keePass.Controls.Add(Ui.Note("KeePassXC 側で、このホストのエントリの URL をこの値にしておきます。KeePassXC との連携は v1 の後に作ります。今は内蔵に切り替えてください。"));
         _keePassPanel.Controls.Add(keePass);
 
         layout.Controls.Add(_builtInPanel);
