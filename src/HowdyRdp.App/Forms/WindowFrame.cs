@@ -27,7 +27,7 @@ internal static class WindowFrame
 
         var rgb = HostColors.ToRgb(hex);
         var caption = rgb is { } c ? ColorRef(c.R, c.G, c.B) : DwmwaColorDefault;
-        var text = rgb is null ? DwmwaColorDefault : HostColors.PrefersWhiteText(hex) ? ColorRef(255, 255, 255) : ColorRef(0, 0, 0);
+        var text = rgb is null ? DwmwaColorDefault : HostColors.PrefersWhiteText(hex) ? ColorRef(255, 255, 255) : ColorRef(0x20, 0x21, 0x24);
         try
         {
             DwmSetWindowAttribute(form.Handle, DwmwaCaptionColor, ref caption, sizeof(uint));

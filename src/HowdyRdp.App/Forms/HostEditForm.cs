@@ -27,6 +27,16 @@ internal sealed class HostEditForm : Form
     private readonly PictureBox _colorSwatch = new() { Size = new Size(20, 20), Margin = new Padding(0, 5, 4, 0) };
     private readonly Label _colorText = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
     private readonly Button _colorButton = new() { Text = "色…", AutoSize = true };
+    private readonly TextBox _notes = new()
+    {
+        Width = 360,
+        Height = 72,
+        Multiline = true,
+        AcceptsReturn = true,
+        ScrollBars = ScrollBars.Vertical,
+        MaxLength = HostEntry.MaxNotesLength,
+        PlaceholderText = "用途、担当、注意点など (ホスト一覧ではマウスを載せると出ます)",
+    };
     private readonly RdpOptions _defaults;
     private RdpOptions? _custom;
     private string? _color;
@@ -62,6 +72,7 @@ internal sealed class HostEditForm : Form
         _hostName.Text = Host.HostName;
         _port.Value = Math.Clamp(Host.Port, 1, 65535);
         _userName.Text = Host.UserName;
+        _notes.Text = Host.Notes ?? "";
         _source.SelectedItem = _source.Items.Cast<SourceItem>().First(i => i.Kind == Host.Source);
 
         _password.PlaceholderText = hasStoredPassword ? "保存済み (変えるときだけ入力)" : "";
@@ -143,6 +154,9 @@ internal sealed class HostEditForm : Form
         layout.Controls.Add(rdpChoice);
         layout.Controls.Add(_rdpSummary);
 
+        layout.Controls.Add(Ui.Caption("メモ"));
+        layout.Controls.Add(_notes);
+
         Controls.Add(layout);
         Controls.Add(Ui.DialogButtons(this));
 
@@ -195,6 +209,7 @@ internal sealed class HostEditForm : Form
         Host.Rdp = _useCustom.Checked ? (_custom ?? _defaults).Clone() : null;
         Host.GroupId = ((GroupItem?)_group.SelectedItem)?.Group?.Id;
         Host.Color = _color;
+        Host.Notes = _notes.Text;
         return true;
     }
 

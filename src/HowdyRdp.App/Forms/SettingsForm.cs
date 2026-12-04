@@ -24,8 +24,11 @@ internal sealed class SettingsForm : Form
     private readonly Label _logPreview = new() { AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(0, 4, 0, 4) };
     private readonly string _defaultLogsDirectory;
 
-    public SettingsForm(AppSettings current, int builtInCount, string defaultLogsDirectory)
+    private readonly HostListLockKind _lock;
+
+    public SettingsForm(AppSettings current, int builtInCount, string defaultLogsDirectory, HostListLockKind lockKind = HostListLockKind.None)
     {
+        _lock = lockKind;
         _defaultLogsDirectory = defaultLogsDirectory;
         DefaultRdp = current.DefaultRdp.Clone();
         Log = current.Log.Clone().Normalize();
@@ -43,6 +46,9 @@ internal sealed class SettingsForm : Form
     }
 
     public bool ResetRequested { get; private set; }
+
+    /// <summary>「起動時のロック…」が押されたか (設定を保存したあとで、ロックの画面を開く)。</summary>
+    public bool LockRequested { get; private set; }
 
     public RdpOptions DefaultRdp { get; private set; }
 
@@ -104,7 +110,31 @@ internal sealed class SettingsForm : Form
             DialogResult = DialogResult.OK;
         };
 
+        var lockButton = new Button { Text = "起動時のロック…", AutoSize = true };
+        lockButton.Click += (_, _) =>
+        {
+            LockRequested = true;
+            DialogResult = DialogResult.OK;
+        };
+        var lockState = new Label
+        {
+            Text = _lock switch
+            {
+                HostListLockKind.WindowsHello => "今: Windows Hello で開く (ホスト一覧は暗号化済み)",
+                HostListLockKind.MasterPassword => "今: マスターパスワードで開く (ホスト一覧は暗号化済み)",
+                _ => "今: ロックしない (ホスト一覧は暗号化していません)",
+            },
+            AutoSize = true,
+            Padding = new Padding(4, 6, 0, 0),
+        };
+        var lockRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        lockRow.Controls.Add(lockButton);
+        lockRow.Controls.Add(lockState);
+
         return Ui.Page("全般",
+            Ui.Caption("起動時のロック"),
+            lockRow,
+            Ui.Note("オンにすると、ホスト一覧 (ホスト名・IP アドレス・ユーザー名など) を暗号化し、起動のたびに Windows Hello かマスターパスワードで開きます。", 440),
             Ui.Caption("本人確認 (Windows Hello)"),
             hello,
             Ui.Note("省略するのは、接続のためにパスワードを取り出すときだけです。パスワードの保存や変更、エクスポートは毎回 Hello で確認します。省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。", 440),

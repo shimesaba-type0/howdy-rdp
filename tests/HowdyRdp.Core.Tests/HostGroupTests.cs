@@ -109,6 +109,20 @@ public class HostGroupTests
         Assert.All(HostColors.Palette, p => Assert.Equal(p.Hex, HostColors.Normalize(p.Hex)));
     }
 
+    [Fact]
+    public void Palette_IsSoft_AndDarkTextIsReadable()
+    {
+        foreach (var (name, hex) in HostColors.Palette)
+        {
+            Assert.False(HostColors.PrefersWhiteText(hex), name);
+            Assert.True(HostColors.ContrastRatio(hex, HostColors.DarkText) >= 4.5, name);
+
+            // やわらかい色: 明るめ (相対輝度 0.3 以上)
+            var c = HostColors.ToRgb(hex)!.Value;
+            Assert.True(HostColors.RelativeLuminance(c.R, c.G, c.B) >= 0.3, name);
+        }
+    }
+
     [Theory]
     [InlineData("#212121", true)]
     [InlineData("#FDD835", false)]

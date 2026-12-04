@@ -107,33 +107,11 @@ internal sealed class ExportForm : Form
         _pass1.SelectAll();
     }
 
-    /// <summary>入れている途中のパスフレーズの文字数と、使えない文字があればその位置を、すぐ下に出す。</summary>
-    private void ShowPassphraseState()
-    {
-        var text = _pass1.Text;
-        var invalid = HostExportFile.FindInvalidPassphraseChar(text);
-        if (invalid >= 0)
-        {
-            _passLength.ForeColor = Color.Firebrick;
-            _passLength.Text = $"{invalid + 1} 文字目に使えない文字があります。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです (スペースや、ほかの記号、全角の文字は使えません)。";
-        }
-        else if (text.Length > 0 && (text.Length < HostExportFile.MinPassphraseLength || text.Length > HostExportFile.MaxPassphraseLength))
-        {
-            _passLength.ForeColor = Color.Firebrick;
-            _passLength.Text = $"{text.Length} 文字 ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字にしてください)";
-        }
-        else
-        {
-            _passLength.ForeColor = SystemColors.GrayText;
-            _passLength.Text = $"{text.Length} 文字";
-        }
-    }
-
     private void UpdateState()
     {
         _pass1.Enabled = _pass2.Enabled = _generate.Enabled = _show.Enabled = _passphrase.Checked;
         _copy.Enabled = _passphrase.Checked && _pass1.TextLength > 0;
-        ShowPassphraseState();
+        Ui.ShowPassphraseState(_passLength, _pass1.Text);
 
         if (_passwordCount == 0)
         {

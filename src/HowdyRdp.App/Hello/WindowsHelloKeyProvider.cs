@@ -11,8 +11,21 @@ namespace HowdyRdp.App.Hello;
 /// </summary>
 internal sealed class WindowsHelloKeyProvider : IVaultKeyProvider
 {
-    // このツール専用の鍵の名前。ユーザーごと・PC ごとに 1 つ。
-    private const string KeyName = "howdy-rdp-vault-v1";
+    /// <summary>パスワードの保管庫の鍵の名前。ユーザーごと・PC ごとに 1 つ。</summary>
+    public const string VaultKeyName = "howdy-rdp-vault-v1";
+
+    /// <summary>
+    /// 起動時のロック (ホスト一覧の暗号化) の鍵の名前。保管庫とは別の鍵にして、
+    /// 「鍵を作り直す」(保管庫) でホスト一覧が開けなくなることがないようにする。
+    /// </summary>
+    public const string HostListKeyName = "howdy-rdp-hosts-v1";
+
+    private readonly string _keyName;
+
+    public WindowsHelloKeyProvider(string keyName = VaultKeyName)
+    {
+        _keyName = keyName;
+    }
 
     public async Task<VaultKeyStatus> GetStatusAsync()
     {
@@ -21,7 +34,7 @@ internal sealed class WindowsHelloKeyProvider : IVaultKeyProvider
             return VaultKeyStatus.Unsupported;
         }
 
-        var result = await KeyCredentialManager.OpenAsync(KeyName);
+        var result = await KeyCredentialManager.OpenAsync(_keyName);
         return result.Status switch
         {
             KeyCredentialStatus.Success => VaultKeyStatus.Ready,
@@ -33,13 +46,13 @@ internal sealed class WindowsHelloKeyProvider : IVaultKeyProvider
     public async Task CreateAsync()
     {
         using var _ = HelloDialogFocus.Start();
-        var result = await KeyCredentialManager.RequestCreateAsync(KeyName, KeyCredentialCreationOption.ReplaceExisting);
+        var result = await KeyCredentialManager.RequestCreateAsync(_keyName, KeyCredentialCreationOption.ReplaceExisting);
         ThrowIfFailed(result.Status, "鍵を作れませんでした");
     }
 
     public async Task<byte[]> SignAsync(byte[] data)
     {
-        var open = await KeyCredentialManager.OpenAsync(KeyName);
+        var open = await KeyCredentialManager.OpenAsync(_keyName);
         ThrowIfFailed(open.Status, "鍵を開けませんでした");
 
         using var _ = HelloDialogFocus.Start();
@@ -54,7 +67,7 @@ internal sealed class WindowsHelloKeyProvider : IVaultKeyProvider
     {
         try
         {
-            await KeyCredentialManager.DeleteAsync(KeyName);
+            await KeyCredentialManager.DeleteAsync(_keyName);
         }
         catch (Exception ex) when (ex is COMException or FileNotFoundException)
         {

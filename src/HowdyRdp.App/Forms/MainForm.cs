@@ -16,6 +16,7 @@ internal sealed class MainForm : Form
     private readonly BuiltInVault _vault;
     private readonly CredentialSourceRegistry _sources;
     private readonly ConnectionLog _log;
+    private readonly IVaultKeyProvider _hostLockKeys;
 
     private readonly ListView _list = new()
     {
@@ -32,9 +33,10 @@ internal sealed class MainForm : Form
     private readonly SessionWindows _windows;
     private bool _busy;
 
-    public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log)
+    public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log, IVaultKeyProvider hostLockKeys)
     {
         _log = log;
+        _hostLockKeys = hostLockKeys;
         _hosts = hosts;
         _settings = settings;
         _vault = vault;
@@ -80,6 +82,7 @@ internal sealed class MainForm : Form
         _windows.CloseAll();
 
         _vault.ClearCache();
+        _hosts.Dispose();
         base.OnFormClosed(e);
     }
 
@@ -91,6 +94,7 @@ internal sealed class MainForm : Form
         _list.Columns.Add("保管先", 110);
         _list.Columns.Add("最終接続", 140);
         _list.SmallImageList = _swatches;
+        _list.ShowItemToolTips = true;
         _list.GroupCollapsedStateChanged += OnGroupCollapsedStateChanged;
         _list.ItemActivate += async (_, _) => await ConnectSelectedAsync();
         _list.KeyDown += async (_, e) =>
@@ -183,6 +187,11 @@ internal sealed class MainForm : Form
             item.SubItems.Add(host.UserName);
             item.SubItems.Add(CredentialSourceRegistry.DisplayNameOf(host.Source));
             item.SubItems.Add(host.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "");
+            if (!string.IsNullOrWhiteSpace(host.Notes))
+            {
+                item.ToolTipText = host.Notes;
+            }
+
             item.Group = host.GroupId is { } gid && listGroups.TryGetValue(gid, out var lvg) ? lvg : ungrouped;
             item.Selected = host.Id == selectedId;
             _list.Items.Add(item);
@@ -288,7 +297,13 @@ internal sealed class MainForm : Form
     {
         var minutes = _settings.Current.HelloSkipMinutes;
         var hello = minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
-        var baseText = $"内蔵: Hello 鍵で暗号化 ({_vault.Count} 件)   {hello}";
+        var locked = _hosts.Lock switch
+        {
+            HostListLockKind.WindowsHello => "起動時のロック: Hello",
+            HostListLockKind.MasterPassword => "起動時のロック: マスターパスワード",
+            _ => "起動時のロック: なし",
+        };
+        var baseText = $"内蔵: Hello 鍵で暗号化 ({_vault.Count} 件)   {hello}   {locked}";
         _status.Text = message is null ? baseText : $"{message}   |   {baseText}";
     }
 
@@ -372,15 +387,9 @@ internal sealed class MainForm : Form
 
     private async Task OpenSettingsAsync()
     {
-        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.DefaultDirectory);
+        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.DefaultDirectory, _hosts.Lock);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
-            return;
-        }
-
-        if (form.ResetRequested)
-        {
-            await ResetVaultAsync();
             return;
         }
 
@@ -393,6 +402,102 @@ internal sealed class MainForm : Form
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
         UpdateStatus();
+
+        if (form.ResetRequested)
+        {
+            await ResetVaultAsync();
+        }
+        else if (form.LockRequested)
+        {
+            await ChangeLockAsync();
+        }
+    }
+
+    /// <summary>起動時のロックを変える。今のロックがあれば、先にそのロックで本人を確かめる。</summary>
+    private async Task ChangeLockAsync()
+    {
+        using var form = new LockForm(_hosts.Lock);
+        if (form.ShowDialog(this) != DialogResult.OK || !form.HasChange)
+        {
+            return;
+        }
+
+        var current = _hosts.Lock;
+        var next = form.Selected;
+        var newPassword = form.NewPassword;
+        if (next == HostListLockKind.None
+            && !Ui.Confirm(this, "ロックを外すと、ホスト一覧 (ホスト名・IP アドレス・ユーザー名・メモ) は暗号化しないファイルに戻り、起動しただけで見られるようになります。続けますか?", MessageBoxIcon.Warning))
+        {
+            return;
+        }
+
+        HostListKey? key = null;
+        try
+        {
+            UseWaitCursor = true;
+
+            // 今のロックで本人を確かめる (ロックを外す・変えるのは、開けた本人だけ)
+            if (current == HostListLockKind.MasterPassword)
+            {
+                UseWaitCursor = false;
+                var typed = Ui.Prompt(this, "起動時のロックの変更", "今のマスターパスワード", secret: true);
+                if (typed is null)
+                {
+                    return;
+                }
+
+                UseWaitCursor = true;
+                if (!await Task.Run(() => _hosts.ConfirmCurrentLockAsync(typed, null)))
+                {
+                    Ui.Error(this, "今のマスターパスワードが違います。ロックは変えていません。");
+                    return;
+                }
+            }
+            else if (current == HostListLockKind.WindowsHello && !await _hosts.ConfirmCurrentLockAsync(null, _hostLockKeys))
+            {
+                Ui.Error(this, "Windows Hello の鍵が、ホスト一覧をロックしたときの鍵と違います。ロックは変えていません。");
+                return;
+            }
+
+            key = next switch
+            {
+                HostListLockKind.WindowsHello => await HostListLock.CreateWithHelloAsync(_hostLockKeys),
+                HostListLockKind.MasterPassword => await Task.Run(() => HostListLock.CreateWithPassword(newPassword)),
+                _ => null,
+            };
+            _hosts.SetLock(key);
+            key = null;
+        }
+        catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
+        {
+            UpdateStatus("本人確認がキャンセルされたので、ロックは変えていません。");
+            return;
+        }
+        catch (Exception ex) when (ex is VaultKeyException or HostListUnlockException or IOException or UnauthorizedAccessException)
+        {
+            Ui.Error(this, $"ロックを変えられませんでした。\n{ex.Message}");
+            return;
+        }
+        finally
+        {
+            key?.Dispose();
+            UseWaitCursor = false;
+        }
+
+        UpdateStatus(next switch
+        {
+            HostListLockKind.WindowsHello => "ホスト一覧を暗号化しました。次の起動から Windows Hello で開きます。",
+            HostListLockKind.MasterPassword => current == HostListLockKind.MasterPassword
+                ? "マスターパスワードを変えました。"
+                : "ホスト一覧を暗号化しました。次の起動からマスターパスワードで開きます。",
+            _ => "ロックを外しました。ホスト一覧は暗号化していません。",
+        });
+
+        if (next != HostListLockKind.None
+            && Ui.Confirm(this, "マスターパスワードを忘れたり Hello の鍵が消えたりすると、ロックしたホスト一覧は開けなくなります。戻せるのはバックアップからだけです。\n\n今、バックアップ (エクスポート) を取りますか?"))
+        {
+            await ExportAsync();
+        }
     }
 
     private async Task ResetVaultAsync()

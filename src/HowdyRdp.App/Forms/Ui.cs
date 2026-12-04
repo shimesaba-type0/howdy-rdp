@@ -95,9 +95,9 @@ internal static class Ui
 
     public static string ToHex(Color color) => HowdyRdp.Core.Models.HostColors.FromRgb(color.R, color.G, color.B);
 
-    /// <summary>色の上に載せる文字の色 (白か黒)。</summary>
+    /// <summary>色の上に載せる文字の色 (白か、少しやわらかい黒)。</summary>
     public static Color TextOn(string? hex) =>
-        HowdyRdp.Core.Models.HostColors.PrefersWhiteText(hex) ? Color.White : Color.Black;
+        HowdyRdp.Core.Models.HostColors.PrefersWhiteText(hex) ? Color.White : ToColor(HowdyRdp.Core.Models.HostColors.DarkText)!.Value;
 
     /// <summary>色見本の四角。色がなければ枠だけ。</summary>
     public static Bitmap Swatch(string? hex, int size)
@@ -201,6 +201,29 @@ internal static class Ui
             }
         };
         _clipboardTimer.Start();
+    }
+
+    /// <summary>入れている途中のパスフレーズ (マスターパスワード) の文字数と、使えない文字があればその位置を label に出す。</summary>
+    public static void ShowPassphraseState(Label label, string text)
+    {
+        var min = HowdyRdp.Core.Transfer.HostExportFile.MinPassphraseLength;
+        var max = HowdyRdp.Core.Transfer.HostExportFile.MaxPassphraseLength;
+        var invalid = HowdyRdp.Core.Transfer.HostExportFile.FindInvalidPassphraseChar(text);
+        if (invalid >= 0)
+        {
+            label.ForeColor = Color.Firebrick;
+            label.Text = $"{invalid + 1} 文字目に使えない文字があります。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです (スペースや、ほかの記号、全角の文字は使えません)。";
+        }
+        else if (text.Length > 0 && (text.Length < min || text.Length > max))
+        {
+            label.ForeColor = Color.Firebrick;
+            label.Text = $"{text.Length} 文字 ({min} - {max} 文字にしてください)";
+        }
+        else
+        {
+            label.ForeColor = SystemColors.GrayText;
+            label.Text = $"{text.Length} 文字";
+        }
     }
 
     public static TableLayoutPanel Stack() => new()

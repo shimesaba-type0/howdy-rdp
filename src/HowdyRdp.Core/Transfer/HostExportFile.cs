@@ -72,22 +72,22 @@ public static class HostExportFile
     }
 
     /// <summary>使えるパスフレーズなら null、だめならその理由。</summary>
-    public static string? ValidatePassphrase(string passphrase)
+    public static string? ValidatePassphrase(string passphrase, string label = "パスフレーズ")
     {
         var invalid = FindInvalidPassphraseChar(passphrase);
         if (invalid >= 0)
         {
-            return $"パスフレーズに使えない文字があります ({invalid + 1} 文字目)。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです。";
+            return $"{label}に使えない文字があります ({invalid + 1} 文字目)。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです。";
         }
 
         if (passphrase.Length < MinPassphraseLength)
         {
-            return $"パスフレーズは {MinPassphraseLength} 文字以上にしてください (今は {passphrase.Length} 文字)。";
+            return $"{label}は {MinPassphraseLength} 文字以上にしてください (今は {passphrase.Length} 文字)。";
         }
 
         if (passphrase.Length > MaxPassphraseLength)
         {
-            return $"パスフレーズは {MaxPassphraseLength} 文字以内にしてください (今は {passphrase.Length} 文字)。";
+            return $"{label}は {MaxPassphraseLength} 文字以内にしてください (今は {passphrase.Length} 文字)。";
         }
 
         return null;

@@ -1,21 +1,84 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using HowdyRdp.Core.Models;
 
 namespace HowdyRdp.Core.Storage;
 
-/// <summary>ホスト一覧とグループ (hosts.json)。パスワードは含まない。</summary>
-public sealed class HostRepository
+/// <summary>
+/// ホスト一覧とグループ (hosts.json)。パスワードは含まない。
+/// 起動時のロックがオンなら、ファイルはまるごと暗号化してある (<see cref="HostListLock"/>)。開いている間は鍵をメモリに置き、保存のたびに暗号化する。
+/// </summary>
+public sealed class HostRepository : IDisposable
 {
     private readonly string _path;
     private readonly List<HostEntry> _hosts;
     private readonly List<HostGroup> _groups;
+    private HostListKey? _key;
 
-    public HostRepository(AppPaths paths)
+    /// <summary>ホスト一覧を開く。ロックされたファイルなら key が要る (なければ、鍵が違えば <see cref="HostListUnlockException"/>)。</summary>
+    public HostRepository(AppPaths paths, HostListKey? key = null)
     {
         _path = paths.HostsFile;
-        var doc = JsonFile.Read<HostFileDocument>(_path);
+        var doc = Load(_path, key);
+        _key = key;
         _hosts = doc?.Hosts ?? [];
         _groups = doc?.Groups ?? [];
         Repair();
+    }
+
+    /// <summary>今のロックの種類。</summary>
+    public HostListLockKind Lock => _key?.Kind ?? HostListLockKind.None;
+
+    /// <summary>
+    /// ロックを変えて、すぐ保存し直す。null でロックなし (平文に戻す)。
+    /// 渡した鍵はこのリポジトリが持ち、次に変えるときか閉じるときに消す。
+    /// </summary>
+    public void SetLock(HostListKey? key)
+    {
+        var old = _key;
+        _key = key;
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            _key = old;
+            throw;
+        }
+
+        if (old is not null && !ReferenceEquals(old, key))
+        {
+            old.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// 今のロックで本人を確かめる (ロックを外したり変えたりする前)。
+    /// マスターパスワードなら password を確かめ (重いので UI スレッドの外で)、Hello なら Hello の確認を出す。ロックなしなら true。
+    /// </summary>
+    public async Task<bool> ConfirmCurrentLockAsync(string? password, Vault.IVaultKeyProvider? hello)
+    {
+        if (_key is null)
+        {
+            return true;
+        }
+
+        var header = HostListLock.HeaderOf(_key);
+        using var candidate = _key.Kind switch
+        {
+            HostListLockKind.MasterPassword when password is not null => HostListLock.UnlockWithPassword(header, password),
+            HostListLockKind.WindowsHello when hello is not null => await HostListLock.UnlockWithHelloAsync(header, hello).ConfigureAwait(true),
+            _ => null,
+        };
+        return candidate is not null && HostListLock.SameKey(_key, candidate);
+    }
+
+    /// <summary>メモリの鍵を消す。終了時に呼ぶ。</summary>
+    public void Dispose()
+    {
+        _key?.Dispose();
+        _key = null;
     }
 
     public IReadOnlyList<HostEntry> All => _hosts;
@@ -41,6 +104,7 @@ public sealed class HostRepository
         }
 
         host.Color = HostColors.Normalize(host.Color);
+        host.Notes = CleanNotes(host.Notes);
         var index = _hosts.FindIndex(h => h.Id == host.Id);
         if (index >= 0)
         {
@@ -147,7 +211,61 @@ public sealed class HostRepository
         Save();
     }
 
-    public void Save() => JsonFile.Write(_path, new HostFileDocument { Groups = _groups, Hosts = _hosts });
+    public void Save()
+    {
+        var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts };
+        if (_key is null)
+        {
+            JsonFile.Write(_path, doc);
+            return;
+        }
+
+        var plain = JsonSerializer.SerializeToUtf8Bytes(doc, JsonFile.Options);
+        try
+        {
+            JsonFile.Write(_path, HostListLock.Seal(_key, plain));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plain);
+        }
+    }
+
+    private static HostFileDocument? Load(string path, HostListKey? key)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var bytes = File.ReadAllBytes(path);
+        var locked = HostListLock.ParseHeader(bytes);
+        if (locked is null)
+        {
+            // 平文のファイル。鍵を渡されていれば、次の保存で暗号化する
+            return JsonSerializer.Deserialize<HostFileDocument>(bytes, JsonFile.Options);
+        }
+
+        if (key is null)
+        {
+            throw new HostListUnlockException("ホスト一覧はロックされています。");
+        }
+
+        var plain = HostListLock.Open(key, locked);
+        try
+        {
+            return JsonSerializer.Deserialize<HostFileDocument>(plain, JsonFile.Options)
+                ?? throw new HostListUnlockException("ホスト一覧のファイルが壊れています。");
+        }
+        catch (JsonException ex)
+        {
+            throw new HostListUnlockException("ホスト一覧のファイルが壊れています。", ex);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plain);
+        }
+    }
 
     private static string CleanName(string name)
     {
@@ -172,7 +290,16 @@ public sealed class HostRepository
             }
 
             host.Color = HostColors.Normalize(host.Color);
+            host.Notes = CleanNotes(host.Notes);
         }
+    }
+
+    /// <summary>メモの改行を CRLF にそろえ、長すぎれば切る。</summary>
+    public static string CleanNotes(string? notes)
+    {
+        var text = (notes ?? "").Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
+        text = text.Replace("\n", "\r\n");
+        return text.Length > HostEntry.MaxNotesLength ? text[..HostEntry.MaxNotesLength] : text;
     }
 
     private sealed class HostFileDocument

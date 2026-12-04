@@ -36,6 +36,12 @@ public sealed class HostEntry
     /// <summary>このホストの色 ("#RRGGBB")。null ならグループの色を使う。</summary>
     public string? Color { get; set; }
 
+    /// <summary>メモ (複数行)。ホスト一覧ではツールチップで見られる。空なら "" 。</summary>
+    public string Notes { get; set; } = "";
+
+    /// <summary>メモの最大の文字数。</summary>
+    public const int MaxNotesLength = 2000;
+
     /// <summary>このホストだけの接続設定。null なら設定画面の既定値を使う。</summary>
     public RdpOptions? Rdp { get; set; }
 
