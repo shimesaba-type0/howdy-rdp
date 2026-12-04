@@ -25,6 +25,29 @@ internal static class RdpKeys
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int SendKeysFn(IntPtr self, int numKeys, short[] keyUp, int[] keyData);
 
+    /// <summary>
+    /// メソッドの vtable 上の位置。型ライブラリから作ったインターフェイスは、継承元のメソッドも含めて
+    /// vtable の順にメソッドを並べるので、宣言順 (MetadataToken 順) の位置に IUnknown の 3 つ
+    /// (IDispatch 系なら 7 つ) を足せばよい。
+    /// </summary>
+    private static int VtableSlot(Type type, string name)
+    {
+        var methods = type
+            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+            .OrderBy(m => m.MetadataToken)
+            .ToList();
+        var index = methods.FindIndex(m => m.Name == name);
+        if (index < 0)
+        {
+            return -1;
+        }
+
+        var kind = type.GetCustomAttributes(typeof(InterfaceTypeAttribute), false)
+            .OfType<InterfaceTypeAttribute>()
+            .FirstOrDefault()?.Value ?? ComInterfaceType.InterfaceIsDual;
+        return (kind == ComInterfaceType.InterfaceIsIUnknown ? 3 : 7) + index;
+    }
+
     public static bool Send(object? ocx, int[] keyData, short[] keyUp)
     {
         if (ocx is null)
@@ -33,13 +56,12 @@ internal static class RdpKeys
         }
 
         var type = typeof(IMsRdpClientNonScriptable);
-        var method = type.GetMethod(nameof(IMsRdpClientNonScriptable.SendKeys));
-        if (method is null)
+        var slot = VtableSlot(type, nameof(IMsRdpClientNonScriptable.SendKeys));
+        if (slot < 0)
         {
             return false;
         }
 
-        var slot = Marshal.GetComSlotForMethodInfo(method);
         var unknown = Marshal.GetIUnknownForObject(ocx);
         try
         {
