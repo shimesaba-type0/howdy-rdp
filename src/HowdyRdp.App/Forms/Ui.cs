@@ -118,18 +118,25 @@ internal static class Ui
     }
 
     /// <summary>1 行の文字を入れてもらう小さなダイアログ。キャンセルなら null。</summary>
-    public static string? Prompt(IWin32Window owner, string title, string caption, string initial = "")
+    public static string? Prompt(IWin32Window owner, string title, string caption, string initial = "", bool secret = false)
     {
         using var form = new Form();
         SetupDialog(form, title);
-        var box = new TextBox { Width = 300, Text = initial };
+        var box = new TextBox { Width = 300, Text = initial, UseSystemPasswordChar = secret };
         var stack = Stack();
         stack.Controls.Add(Caption(caption));
         stack.Controls.Add(box);
         form.Controls.Add(stack);
         form.Controls.Add(DialogButtons(form, "OK"));
         form.Shown += (_, _) => box.SelectAll();
-        return form.ShowDialog(owner) == DialogResult.OK && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+        if (form.ShowDialog(owner) != DialogResult.OK)
+        {
+            return null;
+        }
+
+        // パスフレーズは前後の空白も含めてそのまま
+        var text = secret ? box.Text : box.Text.Trim();
+        return text.Length > 0 ? text : null;
     }
 
     /// <summary>設定画面のタブ 1 枚。中身は上から順に並べ、はみ出したらスクロールする。</summary>

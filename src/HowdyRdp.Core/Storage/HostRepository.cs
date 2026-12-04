@@ -86,6 +86,20 @@ public sealed class HostRepository
         return group;
     }
 
+    /// <summary>Id ごとグループを足す (インポート用)。同じ Id があれば足さない。</summary>
+    public void AddGroup(HostGroup group)
+    {
+        if (FindGroup(group.Id) is not null)
+        {
+            return;
+        }
+
+        group.Name = CleanName(group.Name);
+        group.Color = HostColors.Normalize(group.Color);
+        _groups.Add(group);
+        Save();
+    }
+
     /// <summary>名前・色・開閉を変える。</summary>
     public void UpdateGroup(HostGroup group)
     {

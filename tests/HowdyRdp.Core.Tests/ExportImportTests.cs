@@ -1,0 +1,214 @@
+using System.Security.Cryptography;
+using HowdyRdp.Core.Models;
+using HowdyRdp.Core.Storage;
+using HowdyRdp.Core.Transfer;
+using HowdyRdp.Core.Vault;
+
+namespace HowdyRdp.Core.Tests;
+
+public class ExportImportTests
+{
+    private const string Secret = "example-password-1";
+
+    private static (HostRepository Repo, HostEntry Host, HostGroup Group) Seed(TempDir dir)
+    {
+        var repo = new HostRepository(dir.Paths);
+        var group = repo.AddGroup("本番", "#E53935");
+        var host = new HostEntry
+        {
+            DisplayName = "検証用",
+            HostName = "host.example.invalid",
+            UserName = @"EXAMPLE\user",
+            GroupId = group.Id,
+            Color = "#1E88E5",
+            Rdp = new RdpOptions { DesktopWidth = 1280, DesktopHeight = 720 },
+        };
+        repo.Upsert(host);
+        return (repo, host, group);
+    }
+
+    [Fact]
+    public async Task PlainExport_HasHostsGroupsColors_AndNoPassword()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var keys = new FakeKeyProvider();
+        var vault = new BuiltInVault(dir.Paths, keys);
+        await vault.SetPasswordAsync(host.Id, Secret);
+
+        var path = Path.Combine(dir.Path, "export.json");
+        var doc = HostImporter.CreateExport(repo, vault.ExportEncrypted(repo.All.Select(h => h.Id)), "test");
+        await HostExportFile.WriteAsync(path, doc, ExportProtection.None);
+
+        var text = File.ReadAllText(path);
+        Assert.DoesNotContain(Secret, text);
+        Assert.Contains("本番", text);
+        Assert.Contains("#1E88E5", text);
+        Assert.Contains("1280", text);
+
+        var read = HostExportFile.Read(path);
+        Assert.NotNull(read.Document);
+        Assert.Single(read.Document.Hosts);
+        Assert.Single(read.Document.Passwords!.Items);
+    }
+
+    [Fact]
+    public async Task SamePc_RestoresPasswordsAfterLosingHostsAndVault()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var keys = new FakeKeyProvider();
+        var vault = new BuiltInVault(dir.Paths, keys);
+        await vault.SetPasswordAsync(host.Id, Secret);
+        var doc = HostImporter.CreateExport(repo, vault.ExportEncrypted([host.Id]), null);
+
+        // ホスト一覧と保管庫のファイルが消えた (Hello の鍵は残っている)
+        File.Delete(dir.Paths.HostsFile);
+        File.Delete(dir.Paths.VaultFile);
+        var repo2 = new HostRepository(dir.Paths);
+        var vault2 = new BuiltInVault(dir.Paths, keys);
+
+        var result = HostImporter.Apply(repo2, doc, ImportConflictMode.Overwrite);
+        var count = await vault2.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(1, result.GroupsAdded);
+        Assert.Equal(1, count);
+        Assert.Equal(Secret, await vault2.GetPasswordAsync(host.Id));
+        Assert.Equal("#E53935", repo2.ColorOf(new HostEntry { GroupId = repo2.Find(host.Id)!.GroupId }));
+    }
+
+    [Fact]
+    public async Task AddAsNew_ReencryptsPasswordUnderTheNewId()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var vault = new BuiltInVault(dir.Paths, new FakeKeyProvider());
+        await vault.SetPasswordAsync(host.Id, Secret);
+        var doc = HostImporter.CreateExport(repo, vault.ExportEncrypted([host.Id]), null);
+
+        var result = HostImporter.Apply(repo, doc, ImportConflictMode.AddAsNew);
+        await vault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap);
+
+        Assert.Equal(2, repo.All.Count);
+        Assert.Single(repo.Groups); // 同じグループを使う
+        var copy = repo.All.Single(h => h.Id != host.Id);
+        Assert.Equal(Secret, await vault.GetPasswordAsync(copy.Id));
+    }
+
+    [Fact]
+    public async Task Skip_KeepsExistingHost()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var doc = HostImporter.CreateExport(repo, null, null);
+        var current = repo.Find(host.Id)!.Clone();
+        current.DisplayName = "変えた名前";
+        repo.Upsert(current);
+
+        var result = HostImporter.Apply(repo, doc, ImportConflictMode.Skip);
+
+        Assert.Equal(1, result.Skipped);
+        Assert.Equal("変えた名前", repo.Find(host.Id)!.DisplayName);
+        Assert.Empty(result.PasswordMap);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Conflict_IsFoundByHostPortAndUser_WhenIdsDiffer()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var other = host.Clone();
+        other.Id = Guid.NewGuid();
+        other.HostName = "HOST.example.invalid";
+
+        Assert.Equal(host.Id, HostImporter.FindExisting(repo, other)!.Id);
+        var doc = new HostExportDocument { Hosts = [other] };
+        Assert.Equal(1, HostImporter.Preview(repo, doc).Conflicts);
+    }
+
+    [Fact]
+    public async Task OtherPc_CannotOpenExportedPasswords()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var vault = new BuiltInVault(dir.Paths, new FakeKeyProvider());
+        await vault.SetPasswordAsync(host.Id, Secret);
+        var doc = HostImporter.CreateExport(repo, vault.ExportEncrypted([host.Id]), null);
+
+        using var other = new TempDir();
+        var otherKeys = new FakeKeyProvider();
+        await otherKeys.CreateAsync();
+        var otherRepo = new HostRepository(other.Paths);
+        var otherVault = new BuiltInVault(other.Paths, otherKeys);
+        var result = HostImporter.Apply(otherRepo, doc, ImportConflictMode.Overwrite);
+
+        var ex = await Assert.ThrowsAsync<VaultKeyException>(() => otherVault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap));
+        Assert.Equal(VaultKeyError.KeyMismatch, ex.Error);
+        Assert.Single(otherRepo.All); // ホストは取り込めている
+        Assert.False(otherVault.HasPassword(host.Id));
+    }
+
+    [Fact]
+    public async Task Passphrase_RoundTrip_AndWrongPassphraseFails()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _) = Seed(dir);
+        var path = Path.Combine(dir.Path, "export.json");
+        await HostExportFile.WriteAsync(path, HostImporter.CreateExport(repo, null, null), ExportProtection.Passphrase, "correct horse battery");
+
+        var text = File.ReadAllText(path);
+        Assert.DoesNotContain("host.example.invalid", text);
+        Assert.Contains("PBKDF2-SHA256", text);
+
+        var read = HostExportFile.Read(path);
+        Assert.NotNull(read.Encrypted);
+        var doc = HostExportFile.DecryptWithPassphrase(read.Encrypted, "correct horse battery");
+        Assert.Equal("host.example.invalid", doc.Hosts[0].HostName);
+        Assert.ThrowsAny<CryptographicException>(() => HostExportFile.DecryptWithPassphrase(read.Encrypted, "wrong passphrase"));
+    }
+
+    [Fact]
+    public async Task Passphrase_TamperedHeaderFails()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _) = Seed(dir);
+        var env = HostExportFile.EncryptWithPassphrase(HostExportFile.Serialize(HostImporter.CreateExport(repo, null, null)), "correct horse battery");
+        env.Iterations = 100_000;
+
+        Assert.ThrowsAny<CryptographicException>(() => HostExportFile.DecryptWithPassphrase(env, "correct horse battery"));
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Passphrase_TooShortIsRejected() =>
+        Assert.Throws<ArgumentException>(() => HostExportFile.EncryptWithPassphrase([1, 2, 3], "short"));
+
+    [Fact]
+    public async Task Hello_RoundTripOnSamePc_FailsAfterKeyReset()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _) = Seed(dir);
+        var keys = new FakeKeyProvider();
+        var path = Path.Combine(dir.Path, "export.json");
+        await HostExportFile.WriteAsync(path, HostImporter.CreateExport(repo, null, null), ExportProtection.Hello, keyProvider: keys);
+
+        var env = HostExportFile.Read(path).Encrypted!;
+        var doc = await HostExportFile.DecryptWithHelloAsync(env, keys);
+        Assert.Single(doc.Hosts);
+
+        keys.ReplaceSecret();
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => HostExportFile.DecryptWithHelloAsync(env, keys));
+    }
+
+    [Fact]
+    public void NotAnExport_IsRejected()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "other.json");
+        File.WriteAllText(path, """{"Format":"something-else"}""");
+
+        Assert.Throws<InvalidDataException>(() => HostExportFile.Read(path));
+    }
+}

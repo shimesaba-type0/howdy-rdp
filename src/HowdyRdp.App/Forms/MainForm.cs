@@ -2,6 +2,7 @@ using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
+using HowdyRdp.Core.Transfer;
 using HowdyRdp.Core.Vault;
 using Microsoft.Win32;
 
@@ -128,6 +129,10 @@ internal sealed class MainForm : Form
         tools.Items.Add(new ToolStripButton("削除", null, (_, _) => DeleteSelected()));
         tools.Items.Add(new ToolStripSeparator());
         tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
+        var backup = new ToolStripDropDownButton("バックアップ");
+        backup.DropDownItems.Add("エクスポート…", null, async (_, _) => await ExportAsync());
+        backup.DropDownItems.Add("インポート…", null, async (_, _) => await ImportAsync());
+        tools.Items.Add(backup);
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
         tools.Items.Add(new ToolStripLabel("検索") { Alignment = ToolStripItemAlignment.Right });
         _search.Alignment = ToolStripItemAlignment.Right;
@@ -414,6 +419,148 @@ internal sealed class MainForm : Form
         "　必ず保管してください。内蔵は、毎回の接続を Hello で守るための\n" +
         "　この PC 用の控えです。",
         MessageBoxIcon.Information);
+
+    private async Task ExportAsync()
+    {
+        var passwords = _vault.ExportEncrypted(_hosts.All.Select(h => h.Id));
+        using var form = new ExportForm(_hosts.All.Count, _hosts.Groups.Count, passwords?.Items.Count ?? 0);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        using var save = new SaveFileDialog
+        {
+            Title = "エクスポート先",
+            Filter = "howdy-rdp のエクスポート (*.json)|*.json|すべてのファイル (*.*)|*.*",
+            FileName = $"howdy-rdp-hosts-{DateTime.Now:yyyyMMdd}{(form.Protection == ExportProtection.None ? "" : "-encrypted")}.json",
+            OverwritePrompt = true,
+        };
+        if (save.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var doc = HostImporter.CreateExport(_hosts, form.IncludePasswords ? passwords : null, Ui.BuildVersion);
+        try
+        {
+            UseWaitCursor = true;
+            await HostExportFile.WriteAsync(save.FileName, doc, form.Protection, form.Passphrase, _vault.KeyProvider);
+            var what = form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {doc.Passwords?.Items.Count ?? 0} 件" : $"ホスト {doc.Hosts.Count} 件";
+            UpdateStatus($"{what}をエクスポートしました。");
+            Ui.Info(this, $"{what}をエクスポートしました。\n{save.FileName}");
+        }
+        catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
+        {
+            UpdateStatus("本人確認がキャンセルされたので、エクスポートしていません。");
+        }
+        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Ui.Error(this, $"エクスポートできませんでした。\n{ex.Message}");
+        }
+        finally
+        {
+            UseWaitCursor = false;
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        using var open = new OpenFileDialog
+        {
+            Title = "インポートするファイル",
+            Filter = "howdy-rdp のエクスポート (*.json)|*.json|すべてのファイル (*.*)|*.*",
+        };
+        if (open.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        HostExportDocument doc;
+        try
+        {
+            var content = HostExportFile.Read(open.FileName);
+            if (content.Document is not null)
+            {
+                doc = content.Document;
+            }
+            else if (content.Encrypted is { Protection: ExportProtection.Passphrase } env)
+            {
+                var pass = Ui.Prompt(this, "ホスト一覧のインポート", "このファイルのパスフレーズ", secret: true);
+                if (pass is null)
+                {
+                    return;
+                }
+
+                UseWaitCursor = true;
+                doc = await Task.Run(() => HostExportFile.DecryptWithPassphrase(env, pass));
+            }
+            else
+            {
+                UseWaitCursor = true;
+                doc = await HostExportFile.DecryptWithHelloAsync(content.Encrypted!, _vault.KeyProvider);
+            }
+        }
+        catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
+        {
+            UpdateStatus("本人確認がキャンセルされたので、インポートしていません。");
+            return;
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            Ui.Error(this, "ファイルを開けませんでした。パスフレーズが違うか、この PC の鍵では開けないファイルです (Hello で暗号化したものは、暗号化した PC でしか開けません)。");
+            return;
+        }
+        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            Ui.Error(this, $"ファイルを読めませんでした。\n{ex.Message}");
+            return;
+        }
+        finally
+        {
+            UseWaitCursor = false;
+        }
+
+        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var result = HostImporter.Apply(_hosts, doc, form.Mode);
+        var message = $"ホストを {result.Added} 件追加、{result.Replaced} 件上書き、{result.Skipped} 件そのままにしました。";
+        if (result.GroupsAdded > 0)
+        {
+            message += $"\nグループを {result.GroupsAdded} 件追加しました。";
+        }
+
+        if (form.RestorePasswords && doc.Passwords is not null && result.PasswordMap.Count > 0)
+        {
+            try
+            {
+                UseWaitCursor = true;
+                var count = await _vault.ImportEncryptedAsync(doc.Passwords, result.PasswordMap);
+                message += $"\nパスワードを {count} 件戻しました。";
+            }
+            catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
+            {
+                message += "\n本人確認がキャンセルされたので、パスワードは戻していません。接続するときに入れ直してください。";
+            }
+            catch (VaultKeyException ex)
+            {
+                message += $"\nパスワードは戻せませんでした。接続するときに入れ直してください。\n({ex.Message})";
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
+        }
+
+        RefreshList();
+        _windows.RefreshAppearance();
+        UpdateStatus();
+        Ui.Info(this, message);
+    }
 
     private async Task<bool> RunVaultOperationAsync(Func<Task> operation, string doneMessage)
     {

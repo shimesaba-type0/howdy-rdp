@@ -104,6 +104,125 @@ public sealed class BuiltInVault
         }
     }
 
+    /// <summary>鍵の提供元 (Windows Hello)。エクスポートを Hello で暗号化するときにも使う。</summary>
+    public IVaultKeyProvider KeyProvider => _keyProvider;
+
+    /// <summary>
+    /// 指定したホストの暗号化済みデータを、暗号化したまま取り出す (エクスポート用)。Hello は不要。
+    /// 1 件もなければ null。復号にはこの PC の Hello の鍵が要る。
+    /// </summary>
+    public VaultDocument? ExportEncrypted(IEnumerable<Guid> hostIds)
+    {
+        var doc = Load();
+        if (doc is null || doc.Salt.Length == 0)
+        {
+            return null;
+        }
+
+        var items = new Dictionary<string, VaultItem>();
+        foreach (var id in hostIds)
+        {
+            if (doc.Items.TryGetValue(Key(id), out var item))
+            {
+                items[Key(id)] = item;
+            }
+        }
+
+        return items.Count == 0 ? null : new VaultDocument { Version = doc.Version, Salt = doc.Salt, Check = doc.Check, Items = items };
+    }
+
+    /// <summary>
+    /// エクスポートした暗号化済みデータを取り込む。map は (エクスポートしたときの Id, 取り込んだ先の Id)。
+    /// エクスポートした保管庫の鍵をこの PC の Hello で作れたときだけ戻せる (同じ PC で、鍵を作り直していないとき)。
+    /// 戻せないときは <see cref="VaultKeyException"/> (KeyMismatch / KeyMissing / Unsupported)。
+    /// </summary>
+    /// <returns>取り込んだ件数。</returns>
+    public async Task<int> ImportEncryptedAsync(VaultDocument exported, IReadOnlyList<(Guid From, Guid To)> map)
+    {
+        var pairs = map.Where(m => exported.Items.ContainsKey(Key(m.From))).ToList();
+        if (pairs.Count == 0)
+        {
+            return 0;
+        }
+
+        var status = await _keyProvider.GetStatusAsync().ConfigureAwait(true);
+        if (status != VaultKeyStatus.Ready)
+        {
+            throw new VaultKeyException(
+                status == VaultKeyStatus.Unsupported ? VaultKeyError.Unsupported : VaultKeyError.KeyMissing,
+                "この PC には、パスワードをエクスポートしたときの鍵がありません。");
+        }
+
+        var local = Load();
+        var sameVault = local is not null && local.Salt.Length > 0 && local.Salt.AsSpan().SequenceEqual(exported.Salt);
+
+        // エクスポートした保管庫の鍵 (同じ保管庫なら、いつもの鍵と同じ)
+        var exportKey = sameVault ? await GetKeyAsync(local!).ConfigureAwait(true) : await DeriveVerifiedAsync(exported).ConfigureAwait(true);
+        byte[]? localKey = null;
+        try
+        {
+            if (local is null || local.Salt.Length == 0)
+            {
+                // この PC の保管庫がまだない: エクスポートした保管庫をそのまま使う (同じ鍵)
+                local = new VaultDocument { Salt = exported.Salt, Check = exported.Check };
+                localKey = (byte[])exportKey.Clone();
+            }
+            else
+            {
+                localKey = sameVault ? (byte[])exportKey.Clone() : await GetKeyAsync(local).ConfigureAwait(true);
+            }
+
+            foreach (var (from, to) in pairs)
+            {
+                byte[]? plain = null;
+                try
+                {
+                    plain = VaultCrypto.Decrypt(exportKey, exported.Items[Key(from)], VaultCrypto.ItemAad(from));
+                    local.Items[Key(to)] = VaultCrypto.Encrypt(localKey, plain, VaultCrypto.ItemAad(to));
+                }
+                catch (CryptographicException ex)
+                {
+                    throw new VaultKeyException(VaultKeyError.Other, "エクスポートしたパスワードのデータが壊れています。", ex);
+                }
+                finally
+                {
+                    if (plain is not null)
+                    {
+                        CryptographicOperations.ZeroMemory(plain);
+                    }
+                }
+            }
+
+            JsonFile.Write(_path, local);
+            return pairs.Count;
+        }
+        finally
+        {
+            ReleaseKey(exportKey);
+            if (localKey is not null)
+            {
+                ReleaseKey(localKey);
+            }
+        }
+    }
+
+    /// <summary>別の保管庫 (エクスポートしたもの) の鍵を、この PC の Hello で作って確かめる。</summary>
+    private async Task<byte[]> DeriveVerifiedAsync(VaultDocument doc)
+    {
+        var signature = await _keyProvider.SignAsync(VaultCrypto.BuildChallenge(doc.Salt)).ConfigureAwait(true);
+        var key = VaultCrypto.DeriveKey(signature, doc.Salt);
+        CryptographicOperations.ZeroMemory(signature);
+        if (!VaultCrypto.VerifyCheck(key, doc.Check))
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw new VaultKeyException(
+                VaultKeyError.KeyMismatch,
+                "エクスポートしたパスワードは、この PC の今の鍵では開けません (別の PC か、鍵を作り直した後)。");
+        }
+
+        return key;
+    }
+
     /// <summary>
     /// 鍵を作り直す。保存済みのパスワードはすべて消える (古い鍵がないと復号できないため)。
     /// </summary>
