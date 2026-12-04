@@ -13,6 +13,7 @@ internal sealed class SessionForm : Form
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
     private bool _sized;
+    private bool _closeWithoutAsking;
 
     public SessionForm(Func<HostEntry, RdpSessionControl, Task> reconnect)
     {
@@ -77,6 +78,13 @@ internal sealed class SessionForm : Form
         Activate();
     }
 
+    /// <summary>確認なしで全セッションを閉じる (ホスト一覧で確認済みのとき)。</summary>
+    public void CloseAll()
+    {
+        _closeWithoutAsking = true;
+        Close();
+    }
+
     public void SelectSession(RdpSessionControl session)
     {
         if (session.Parent is TabPage page)
@@ -88,7 +96,7 @@ internal sealed class SessionForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         var active = Sessions.Count(s => s.IsConnected);
-        if (e.CloseReason == CloseReason.UserClosing && active > 0
+        if (!_closeWithoutAsking && e.CloseReason == CloseReason.UserClosing && active > 0
             && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断してウィンドウを閉じますか?"))
         {
             e.Cancel = true;
@@ -100,6 +108,12 @@ internal sealed class SessionForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        // RDP コントロールを先に切断・破棄してから、タブを破棄する
+        foreach (var session in Sessions.ToList())
+        {
+            session.Shutdown();
+        }
+
         foreach (var page in _tabs.TabPages.Cast<TabPage>().ToList())
         {
             page.Dispose();
@@ -172,6 +186,8 @@ internal sealed class SessionForm : Form
             return;
         }
 
+        // RDP コントロールを先に切断・破棄してから、タブを破棄する
+        session?.Shutdown();
         _tabs.TabPages.Remove(page);
         page.Dispose();
 

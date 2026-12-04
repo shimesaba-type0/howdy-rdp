@@ -1,5 +1,6 @@
 using HowdyRdp.App.Forms;
 using HowdyRdp.App.Hello;
+using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Storage;
 using HowdyRdp.Core.Vault;
@@ -12,6 +13,10 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+
+        // 想定外の例外でも「ハンドルされない例外」の画面ではなく、ふつうのエラーとして出す
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ShowError(e.Exception);
 
         var paths = AppPaths.Default();
         var settings = new SettingsRepository(paths);
@@ -27,5 +32,20 @@ internal static class Program
         ]);
 
         Application.Run(new MainForm(hosts, settings, vault, sources));
+    }
+
+    private static void ShowError(Exception ex)
+    {
+        var message = RdpSessionControl.IsComFailure(ex)
+            ? $"RDP コントロールでエラーが起きました。\nこのセッションは閉じて、もう一度接続してください。\n\n{ex.Message}"
+            : $"想定外のエラーが起きました。\n\n{ex.GetType().Name}: {ex.Message}";
+        try
+        {
+            Ui.Error(Form.ActiveForm, message);
+        }
+        catch (Exception)
+        {
+            // エラー表示に失敗しても、アプリは止めない
+        }
     }
 }

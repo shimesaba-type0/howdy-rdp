@@ -68,7 +68,7 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
-        _sessionForm?.Close();
+        _sessionForm?.CloseAll();
 
         _vault.ClearCache();
         base.OnFormClosed(e);
@@ -391,7 +391,7 @@ internal sealed class MainForm : Form
         {
             session.Connect(password);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or InvalidOperationException)
+        catch (Exception ex) when (RdpSessionControl.IsComFailure(ex))
         {
             Ui.Error(_sessionForm, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
         }

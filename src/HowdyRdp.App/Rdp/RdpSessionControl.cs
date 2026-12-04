@@ -19,6 +19,7 @@ internal sealed class RdpSessionControl : UserControl
 
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
+    private bool _closed;
 
 #if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
@@ -65,25 +66,96 @@ internal sealed class RdpSessionControl : UserControl
 
     public void Connect(string password)
     {
+        if (_closed)
+        {
+            return;
+        }
+
         HideOverlay();
 #if NO_RDP_COM
         ShowOverlay("このビルドには RDP コントロールが入っていません (Windows 以外でビルドしたため)。", showReconnect: false);
 #else
         DisposeRdp();
 
+        try
+        {
+            StartRdp(password);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            DisposeRdp();
+            ShowOverlay($"RDP コントロールを準備できませんでした。\n{ex.Message}", showReconnect: true);
+        }
+#endif
+    }
+
+    /// <summary>
+    /// セッションを閉じる。タブやウィンドウを破棄する前に必ず呼ぶ。
+    /// 親を Dispose すると、WinForms は中の ActiveX を子のコントロールより先に解放する。
+    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して片づける。
+    /// </summary>
+    public void Shutdown()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        IsConnected = false;
+#if !NO_RDP_COM
+        DisposeRdp();
+#endif
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, (Height / 2) + 40);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Shutdown();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    /// <summary>RDP コントロールが壊れている・解放済みのときに出る例外か。</summary>
+    internal static bool IsComFailure(Exception ex) =>
+        ex is System.Runtime.InteropServices.COMException
+            or System.Runtime.InteropServices.InvalidComObjectException
+            or AxHost.InvalidActiveXStateException
+            or InvalidCastException
+            or InvalidOperationException
+            or ObjectDisposedException
+            or ArgumentException;
+
+#if !NO_RDP_COM
+    private void StartRdp(string password)
+    {
         var rdp = new AxMsRdpClient9NotSafeForScripting { Dock = DockStyle.Fill };
         Controls.Add(rdp);
         rdp.BringToFront();
         rdp.CreateControl();
         _rdp = rdp;
 
+        // 古いコントロールや閉じたあとのイベントは無視する
         rdp.OnLoginComplete += (_, _) =>
         {
+            if (_closed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
             IsConnected = true;
             LoggedIn?.Invoke(this, EventArgs.Empty);
         };
-        rdp.OnDisconnected += (_, e) => OnRdpDisconnected(e.discReason);
-        rdp.OnFatalError += (_, e) => OnRdpDisconnected(-1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
+        rdp.OnDisconnected += (_, e) => OnRdpDisconnected(rdp, e.discReason);
+        rdp.OnFatalError += (_, e) => OnRdpDisconnected(rdp, -1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
 
         rdp.Server = Host.HostName;
         var (domain, user) = Host.SplitUserName();
@@ -115,70 +187,39 @@ internal sealed class RdpSessionControl : UserControl
         ((IMsTscNonScriptable)ocx).ClearTextPassword = password;
 
         rdp.Connect();
-#endif
     }
 
-    public void Disconnect()
+    private void OnRdpDisconnected(AxMsRdpClient9NotSafeForScripting rdp, int reason, string? message = null)
     {
-#if !NO_RDP_COM
-        if (_rdp is { Connected: not 0 })
+        // 自分で閉じた・作り直したあとのイベントは扱わない (解放済みのコントロールに触らない)
+        if (_closed || !ReferenceEquals(rdp, _rdp) || IsDisposed)
         {
-            try
-            {
-                _rdp.Disconnect();
-            }
-            catch (System.Runtime.InteropServices.COMException)
-            {
-            }
-        }
-#endif
-        IsConnected = false;
-    }
-
-    protected override void OnResize(EventArgs e)
-    {
-        base.OnResize(e);
-        _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, (Height / 2) + 40);
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Disconnect();
-#if !NO_RDP_COM
-            DisposeRdp();
-#endif
+            return;
         }
 
-        base.Dispose(disposing);
-    }
-
-#if !NO_RDP_COM
-    private void OnRdpDisconnected(int reason, string? message = null)
-    {
         var wasConnected = IsConnected;
         IsConnected = false;
+        message ??= DescribeDisconnect(rdp, reason, wasConnected);
 
-        if (message is null)
-        {
-            message = DescribeDisconnect(reason, wasConnected);
-        }
-
-        if (IsDisposed || !IsHandleCreated)
+        if (!IsHandleCreated)
         {
             return;
         }
 
         BeginInvoke(() =>
         {
+            if (_closed || IsDisposed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
             DisposeRdp();
             ShowOverlay(message, showReconnect: true);
             Disconnected?.Invoke(this, message);
         });
     }
 
-    private string DescribeDisconnect(int reason, bool wasConnected)
+    private static string DescribeDisconnect(AxMsRdpClient9NotSafeForScripting rdp, int reason, bool wasConnected)
     {
         // 1: こちらから切断、2: 接続先でログオフや切断、3: 接続先から切断
         if (reason is 1 or 2 or 3 && wasConnected)
@@ -189,12 +230,9 @@ internal sealed class RdpSessionControl : UserControl
         string? detail = null;
         try
         {
-            if (_rdp is not null)
-            {
-                detail = _rdp.GetErrorDescription((uint)reason, (uint)_rdp.ExtendedDisconnectReason);
-            }
+            detail = rdp.GetErrorDescription((uint)reason, (uint)rdp.ExtendedDisconnectReason);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException)
+        catch (Exception ex) when (IsComFailure(ex))
         {
         }
 
@@ -203,6 +241,10 @@ internal sealed class RdpSessionControl : UserControl
             : $"接続できませんでした。\n{detail}";
     }
 
+    /// <summary>
+    /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
+    /// すでに解放されていても例外は外に出さない。
+    /// </summary>
     private void DisposeRdp()
     {
         if (_rdp is null)
@@ -212,12 +254,27 @@ internal sealed class RdpSessionControl : UserControl
 
         var rdp = _rdp;
         _rdp = null;
-        Controls.Remove(rdp);
+
+        if (!rdp.IsDisposed)
+        {
+            try
+            {
+                if (rdp.Connected != 0)
+                {
+                    rdp.Disconnect();
+                }
+            }
+            catch (Exception ex) when (IsComFailure(ex))
+            {
+            }
+        }
+
         try
         {
+            Controls.Remove(rdp);
             rdp.Dispose();
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (IsComFailure(ex))
         {
         }
     }
@@ -225,6 +282,11 @@ internal sealed class RdpSessionControl : UserControl
 
     private void ShowOverlay(string message, bool showReconnect)
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         _overlay.Text = message;
         _overlay.Visible = true;
         _overlay.BringToFront();
