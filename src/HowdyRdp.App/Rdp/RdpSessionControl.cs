@@ -12,9 +12,13 @@ namespace HowdyRdp.App.Rdp;
 /// </summary>
 internal sealed class RdpSessionControl : UserControl
 {
+    /// <summary>リモートの画面の大きさ (フル HD)。ウィンドウがこれより小さいときは縮小して表示する。</summary>
+    public const int RemoteWidth = 1920;
+
+    public const int RemoteHeight = 1080;
+
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
-    private readonly System.Windows.Forms.Timer _resizeTimer;
 
 #if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
@@ -44,13 +48,6 @@ internal sealed class RdpSessionControl : UserControl
         _reconnectButton.Click += (_, _) => ReconnectRequested?.Invoke(this, EventArgs.Empty);
         Controls.Add(_reconnectButton);
         Controls.Add(_overlay);
-
-        _resizeTimer = new System.Windows.Forms.Timer { Interval = 500 };
-        _resizeTimer.Tick += (_, _) =>
-        {
-            _resizeTimer.Stop();
-            UpdateRemoteSize();
-        };
     }
 
     public HostEntry Host { get; }
@@ -96,9 +93,8 @@ internal sealed class RdpSessionControl : UserControl
             rdp.Domain = domain;
         }
 
-        var size = RemoteSize();
-        rdp.DesktopWidth = size.Width;
-        rdp.DesktopHeight = size.Height;
+        rdp.DesktopWidth = RemoteWidth;
+        rdp.DesktopHeight = RemoteHeight;
         rdp.ColorDepth = 32;
 
         var advanced = rdp.AdvancedSettings9;
@@ -106,7 +102,7 @@ internal sealed class RdpSessionControl : UserControl
         advanced.EnableCredSspSupport = true; // NLA
         advanced.AuthenticationLevel = 2;     // サーバーの認証に失敗したら警告を出す (mstsc の既定と同じ)
         advanced.RedirectClipboard = true;
-        advanced.SmartSizing = false;
+        advanced.SmartSizing = true;          // ウィンドウが小さいときは縮小して全体を見せる
 
         var ocx = rdp.GetOcx() ?? throw new InvalidOperationException("RDP コントロールを作れませんでした。");
 
@@ -143,18 +139,12 @@ internal sealed class RdpSessionControl : UserControl
     {
         base.OnResize(e);
         _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, (Height / 2) + 40);
-        if (IsConnected)
-        {
-            _resizeTimer.Stop();
-            _resizeTimer.Start();
-        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            _resizeTimer.Dispose();
             Disconnect();
 #if !NO_RDP_COM
             DisposeRdp();
@@ -162,35 +152,6 @@ internal sealed class RdpSessionControl : UserControl
         }
 
         base.Dispose(disposing);
-    }
-
-    private Size RemoteSize()
-    {
-        // RDP の画面サイズは 200〜8192。幅は 4 の倍数にしておく
-        var w = Math.Clamp(ClientSize.Width, 640, 8192) & ~3;
-        var h = Math.Clamp(ClientSize.Height, 480, 8192);
-        return new Size(w, h);
-    }
-
-    private void UpdateRemoteSize()
-    {
-#if !NO_RDP_COM
-        if (_rdp is null || !IsConnected)
-        {
-            return;
-        }
-
-        var size = RemoteSize();
-        try
-        {
-            // 接続先が対応していれば、窓の大きさに合わせて解像度を変える (Windows 8.1 / Server 2012 R2 以降)
-            _rdp.UpdateSessionDisplaySettings((uint)size.Width, (uint)size.Height, (uint)size.Width, (uint)size.Height, 0, 100, 100);
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException)
-        {
-            // 対応していない接続先では何もしない
-        }
-#endif
     }
 
 #if !NO_RDP_COM

@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>メイン画面。最初のタブがホスト一覧、接続したセッションは右にタブで並ぶ。</summary>
+/// <summary>メイン画面 (ホスト一覧)。接続したセッションは別のウィンドウ (<see cref="SessionForm"/>) にタブで開く。</summary>
 internal sealed class MainForm : Form
 {
     private readonly HostRepository _hosts;
@@ -15,8 +15,6 @@ internal sealed class MainForm : Form
     private readonly BuiltInVault _vault;
     private readonly CredentialSourceRegistry _sources;
 
-    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
-    private readonly TabPage _listPage = new("ホスト一覧");
     private readonly ListView _list = new()
     {
         Dock = DockStyle.Fill,
@@ -27,7 +25,7 @@ internal sealed class MainForm : Form
     };
     private readonly ToolStripTextBox _search = new() { Width = 200 };
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly ContextMenuStrip _tabMenu = new();
+    private SessionForm? _sessionForm;
     private bool _busy;
 
     public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources)
@@ -37,20 +35,15 @@ internal sealed class MainForm : Form
         _vault = vault;
         _sources = sources;
 
-        Text = Ui.AppName;
-        Size = new Size(1100, 720);
+        Text = $"{Ui.AppName} - ホスト一覧";
+        Size = new Size(900, 520);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
 
-        BuildListPage();
-        _tabs.TabPages.Add(_listPage);
-        _tabs.MouseUp += OnTabsMouseUp;
-        _tabMenu.Items.Add("タブを閉じる", null, (_, _) => CloseTab(_tabs.SelectedTab));
+        BuildList();
 
         var statusStrip = new StatusStrip();
         statusStrip.Items.Add(_status);
-
-        Controls.Add(_tabs);
         Controls.Add(statusStrip);
 
         RefreshList();
@@ -62,8 +55,8 @@ internal sealed class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var active = Sessions().Count(s => s.IsConnected);
-        if (active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。切断して終了しますか?"))
+        var active = _sessionForm?.Sessions.Count(s => s.IsConnected) ?? 0;
+        if (active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
         {
             e.Cancel = true;
             return;
@@ -75,16 +68,13 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
-        foreach (var session in Sessions().ToList())
-        {
-            session.Dispose();
-        }
+        _sessionForm?.Close();
 
         _vault.ClearCache();
         base.OnFormClosed(e);
     }
 
-    private void BuildListPage()
+    private void BuildList()
     {
         _list.Columns.Add("名前", 200);
         _list.Columns.Add("ホスト", 240);
@@ -112,8 +102,8 @@ internal sealed class MainForm : Form
         _search.TextChanged += (_, _) => RefreshList();
         tools.Items.Insert(tools.Items.Count - 1, _search);
 
-        _listPage.Controls.Add(_list);
-        _listPage.Controls.Add(tools);
+        Controls.Add(_list);
+        Controls.Add(tools);
     }
 
     private void RefreshList()
@@ -158,9 +148,6 @@ internal sealed class MainForm : Form
 
     private HostEntry? SelectedHost() =>
         _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as HostEntry : null;
-
-    private IEnumerable<RdpSessionControl> Sessions() =>
-        _tabs.TabPages.Cast<TabPage>().SelectMany(p => p.Controls.OfType<RdpSessionControl>());
 
     private async Task AddHostAsync()
     {
@@ -270,9 +257,12 @@ internal sealed class MainForm : Form
     private bool ConfirmFirstKey() => Ui.Confirm(
         this,
         "はじめて内蔵に保存するので、このPC専用の鍵を作ります。\n\n" +
-        "・Windows Hello の確認が 2 回出ます (鍵の作成と、保存のための確認)。\n" +
+        "・Windows Hello の確認が 2 回出ます。\n" +
+        "　(鍵を作るときと、保存するとき)\n" +
         "・鍵は TPM の中に作られ、PC の外には出せません。\n" +
-        "・Windows の再インストールや Hello・PIN のリセットで鍵は消え、内蔵のパスワードは戻せません。元のパスワードは別の場所にも控えておいてください。",
+        "・Windows の再インストールや Hello・PIN のリセットで\n" +
+        "　鍵は消え、内蔵のパスワードは戻せません。\n" +
+        "・元のパスワードは別の場所にも控えておいてください。",
         MessageBoxIcon.Information);
 
     private async Task<bool> RunVaultOperationAsync(Func<Task> operation, string doneMessage)
@@ -387,26 +377,15 @@ internal sealed class MainForm : Form
 
     private void OpenSession(HostEntry host, string password, RdpSessionControl? existing)
     {
-        var session = existing;
-        if (session is null)
+        if (_sessionForm is null || _sessionForm.IsDisposed)
         {
-            var page = new TabPage(host.Title) { ToolTipText = host.HostName };
-            session = new RdpSessionControl(host);
-            session.LoggedIn += (_, _) => UpdateStatus($"{host.Title} にログオンしました。");
-            session.Disconnected += (_, message) =>
-            {
-                page.Text = host.Title + " (切断)";
-                UpdateStatus($"{host.Title}: {message.Replace('\n', ' ')}");
-            };
-            session.ReconnectRequested += async (s, _) =>
-            {
-                page.Text = host.Title;
-                await ConnectAsync(host, (RdpSessionControl)s!);
-            };
-            page.Controls.Add(session);
-            _tabs.TabPages.Add(page);
-            _tabs.SelectedTab = page;
+            _sessionForm = new SessionForm((h, session) => ConnectAsync(h, session));
+            _sessionForm.FormClosed += (_, _) => _sessionForm = null;
         }
+
+        var session = existing ?? _sessionForm.AddSession(host, message => UpdateStatus(message));
+        _sessionForm.SelectSession(session);
+        _sessionForm.ShowAndActivate();
 
         try
         {
@@ -414,49 +393,8 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or InvalidOperationException)
         {
-            Ui.Error(this, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
+            Ui.Error(_sessionForm, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
         }
-    }
-
-    private void OnTabsMouseUp(object? sender, MouseEventArgs e)
-    {
-        for (var i = 1; i < _tabs.TabCount; i++)
-        {
-            if (!_tabs.GetTabRect(i).Contains(e.Location))
-            {
-                continue;
-            }
-
-            if (e.Button == MouseButtons.Middle)
-            {
-                CloseTab(_tabs.TabPages[i]);
-            }
-            else if (e.Button == MouseButtons.Right)
-            {
-                _tabs.SelectedIndex = i;
-                _tabMenu.Show(_tabs, e.Location);
-            }
-
-            return;
-        }
-    }
-
-    private void CloseTab(TabPage? page)
-    {
-        if (page is null || page == _listPage)
-        {
-            return;
-        }
-
-        var session = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
-        if (session is { IsConnected: true } && !Ui.Confirm(this, $"「{page.Text}」を切断してタブを閉じますか?"))
-        {
-            return;
-        }
-
-        _tabs.TabPages.Remove(page);
-        page.Dispose();
-        _tabs.SelectedTab = _listPage;
     }
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
