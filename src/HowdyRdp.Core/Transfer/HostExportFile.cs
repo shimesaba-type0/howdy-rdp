@@ -49,13 +49,13 @@ public static class HostExportFile
     /// <summary>PBKDF2-SHA256 の回数 (OWASP の 2023 年の推奨値)。</summary>
     public const int PassphraseIterations = 600_000;
 
-    /// <summary>パスフレーズの長さ。使えるのは半角の印字可能な ASCII 文字 (スペースから ~ まで) だけ。</summary>
+    /// <summary>パスフレーズの長さ。使えるのは半角の英大文字・英小文字・数字・ハイフン・アンダーバーだけ。</summary>
     public const int MinPassphraseLength = 32;
 
     public const int MaxPassphraseLength = 128;
 
-    /// <summary>パスフレーズに使える文字か (半角のスペースから ~ まで)。</summary>
-    public static bool IsPassphraseChar(char c) => c >= ' ' && c <= '~';
+    /// <summary>パスフレーズに使える文字か (A-Z、a-z、0-9、-、_)。</summary>
+    public static bool IsPassphraseChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     /// <summary>使えない文字がはじめて出てくる位置 (0 から)。なければ -1。</summary>
     public static int FindInvalidPassphraseChar(string passphrase)
@@ -77,7 +77,7 @@ public static class HostExportFile
         var invalid = FindInvalidPassphraseChar(passphrase);
         if (invalid >= 0)
         {
-            return $"パスフレーズに使えない文字があります ({invalid + 1} 文字目)。使えるのは半角の英数字・記号・スペースだけです (全角や日本語、絵文字は使えません)。";
+            return $"パスフレーズに使えない文字があります ({invalid + 1} 文字目)。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです。";
         }
 
         if (passphrase.Length < MinPassphraseLength)
@@ -247,7 +247,7 @@ public static class HostExportFile
         }
     }
 
-    /// <summary>パスフレーズは UTF-8 のバイト列にしてから鍵を作る (使える文字は ASCII だけなので、1 文字 1 バイト)。</summary>
+    /// <summary>パスフレーズは UTF-8 のバイト列にしてから鍵を作る (使える文字は ASCII の英数字と - _ だけなので、1 文字 1 バイト)。</summary>
     private static byte[] PassphraseKey(string passphrase, byte[] salt, int iterations)
     {
         var pass = Encoding.UTF8.GetBytes(passphrase);

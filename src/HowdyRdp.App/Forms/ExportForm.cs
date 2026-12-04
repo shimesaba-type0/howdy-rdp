@@ -13,6 +13,9 @@ internal sealed class ExportForm : Form
     private readonly TextBox _pass2 = new() { Width = 300, UseSystemPasswordChar = true };
     private readonly Label _passLength = new() { AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = SystemColors.GrayText };
     private readonly Label _passwordNote = Ui.Note("", 440);
+    private readonly Button _generate = new() { Text = "自動で作る", AutoSize = true };
+    private readonly Button _copy = new() { Text = "コピー", AutoSize = true };
+    private readonly CheckBox _show = new() { Text = "パスフレーズを表示する", AutoSize = true };
     private readonly int _passwordCount;
 
     public ExportForm(int hostCount, int groupCount, int passwordCount)
@@ -40,12 +43,25 @@ internal sealed class ExportForm : Form
         stack.Controls.Add(Ui.Caption("パスワード"));
         stack.Controls.Add(_passwords);
         stack.Controls.Add(_passwordNote);
-        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字。半角の英数字・記号・スペース)"));
-        stack.Controls.Add(_pass1);
+        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字。半角の英字・数字と - _)"));
+        _generate.Click += (_, _) => Generate();
+        _copy.Click += (_, _) => Ui.CopySecret(_pass1.Text);
+        _show.CheckedChanged += (_, _) => _pass1.UseSystemPasswordChar = _pass2.UseSystemPasswordChar = !_show.Checked;
+        var passRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        _pass1.Margin = new Padding(0, 4, 6, 0);
+        passRow.Controls.Add(_pass1);
+        passRow.Controls.Add(_generate);
+        passRow.Controls.Add(_copy);
+        stack.Controls.Add(passRow);
         stack.Controls.Add(_passLength);
+        stack.Controls.Add(_show);
         stack.Controls.Add(Ui.Caption("パスフレーズ (確認)"));
         stack.Controls.Add(_pass2);
-        stack.Controls.Add(Ui.Note("パスフレーズを忘れると開けません。パスワード マネージャーに控えておいてください。ホスト名やユーザー名を人に見られたくないときは、暗号化してください。", 440));
+        stack.Controls.Add(Ui.Note(
+            "パスフレーズは自分で決めて入れてください。思いつかないときは「自動で作る」で、英字と数字を 6 文字ずつ 6 組、アンダーバーでつないだもの (41 文字) を作れます。作ったあとに書き換えてもかまいません。" +
+            "パスフレーズを忘れると開けません。コピーしてパスワード マネージャーに控えておいてください (コピーは Windows のクリップボード履歴に残らず、1 分で消えます)。" +
+            "ホスト名やユーザー名を人に見られたくないときは、暗号化してください。",
+            440));
         Controls.Add(stack);
         Controls.Add(Ui.DialogButtons(this, "エクスポート…"));
         UpdateState();
@@ -76,6 +92,21 @@ internal sealed class ExportForm : Form
         base.OnFormClosing(e);
     }
 
+    private void Generate()
+    {
+        if (_pass1.TextLength > 0 && !Ui.Confirm(this, "入れたパスフレーズを、自動で作ったものに置き換えますか?"))
+        {
+            return;
+        }
+
+        var passphrase = PassphraseGenerator.Generate();
+        _pass1.Text = passphrase;
+        _pass2.Text = passphrase;
+        _show.Checked = true;
+        _pass1.Focus();
+        _pass1.SelectAll();
+    }
+
     /// <summary>入れている途中のパスフレーズの文字数と、使えない文字があればその位置を、すぐ下に出す。</summary>
     private void ShowPassphraseState()
     {
@@ -84,7 +115,7 @@ internal sealed class ExportForm : Form
         if (invalid >= 0)
         {
             _passLength.ForeColor = Color.Firebrick;
-            _passLength.Text = $"{invalid + 1} 文字目に使えない文字があります。全角や日本語、絵文字は使えません (半角の英数字・記号・スペースだけ)。";
+            _passLength.Text = $"{invalid + 1} 文字目に使えない文字があります。使えるのは半角の英字 (大文字・小文字)、数字、ハイフン (-)、アンダーバー (_) だけです (スペースや、ほかの記号、全角の文字は使えません)。";
         }
         else if (text.Length > 0 && (text.Length < HostExportFile.MinPassphraseLength || text.Length > HostExportFile.MaxPassphraseLength))
         {
@@ -100,7 +131,8 @@ internal sealed class ExportForm : Form
 
     private void UpdateState()
     {
-        _pass1.Enabled = _pass2.Enabled = _passphrase.Checked;
+        _pass1.Enabled = _pass2.Enabled = _generate.Enabled = _show.Enabled = _passphrase.Checked;
+        _copy.Enabled = _passphrase.Checked && _pass1.TextLength > 0;
         ShowPassphraseState();
 
         if (_passwordCount == 0)

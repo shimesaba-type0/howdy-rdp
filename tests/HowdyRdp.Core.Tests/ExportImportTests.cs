@@ -11,7 +11,7 @@ public class ExportImportTests
     private const string Secret = "example-password-1";
 
     /// <summary>32 文字以上のパスフレーズ。</summary>
-    private const string LongPass = "correct horse battery staple, example only";
+    private const string LongPass = "correct-horse-battery-staple_example-only";
 
     private static (HostRepository Repo, HostEntry Host, HostGroup Group) Seed(TempDir dir)
     {
@@ -202,6 +202,10 @@ public class ExportImportTests
     [InlineData("\U0001F600")]
     [InlineData("\t")]
     [InlineData("é")]
+    [InlineData(" ")]
+    [InlineData("!")]
+    [InlineData(".")]
+    [InlineData("~")]
     public void Passphrase_OnlyPrintableAsciiIsAllowed(string bad)
     {
         var pass = LongPass[..20] + bad + LongPass[20..];
@@ -211,11 +215,8 @@ public class ExportImportTests
     }
 
     [Fact]
-    public void Passphrase_AllPrintableAsciiIsAllowed()
-    {
-        var all = new string(Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).ToArray());
-        Assert.Null(HostExportFile.ValidatePassphrase(all));
-    }
+    public void Passphrase_LettersDigitsHyphenUnderscoreAreAllowed() =>
+        Assert.Null(HostExportFile.ValidatePassphrase("ABCDEFGHIJKLMNOPQRSTUVWXYZ-abcdefghijklmnopqrstuvwxyz_0123456789"));
 
     [Fact]
     public async Task PassphraseExport_CarriesPasswords_ToAnotherPc()
@@ -283,4 +284,36 @@ public class ExportImportTests
 
         Assert.Throws<InvalidDataException>(() => HostExportFile.Read(path));
     }
+}
+
+public class PassphraseGeneratorTests
+{
+    [Fact]
+    public void Generated_IsValid_AndHasTheExpectedShape()
+    {
+        var pass = PassphraseGenerator.Generate();
+        Assert.Null(HostExportFile.ValidatePassphrase(pass));
+        Assert.Equal(41, pass.Length);
+        Assert.Matches("^[A-Za-z0-9]{6}(_[A-Za-z0-9]{6}){5}$", pass);
+        Assert.True(PassphraseGenerator.EntropyBits() > 200);
+    }
+
+    [Fact]
+    public void Generated_DiffersEachTime_AndUsesTheWholeAlphabet()
+    {
+        var seen = new HashSet<char>();
+        var all = new HashSet<string>();
+        for (var i = 0; i < 200; i++)
+        {
+            var pass = PassphraseGenerator.Generate();
+            Assert.True(all.Add(pass));
+            seen.UnionWith(pass.Replace("_", ""));
+        }
+
+        Assert.Equal(PassphraseGenerator.Alphabet.Length, seen.Count);
+    }
+
+    [Fact]
+    public void TooShortForTheRules_IsRefused() =>
+        Assert.Throws<ArgumentException>(() => PassphraseGenerator.Generate(2, 4));
 }

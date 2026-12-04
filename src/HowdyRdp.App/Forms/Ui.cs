@@ -154,6 +154,55 @@ internal static class Ui
         return page;
     }
 
+    private static System.Windows.Forms.Timer? _clipboardTimer;
+
+    /// <summary>
+    /// パスフレーズなどの秘密をクリップボードに入れる。Windows のクリップボード履歴とクラウドの同期には載せず、
+    /// 1 分たってもそのまま残っていれば消す。
+    /// </summary>
+    public static void CopySecret(string text, int clearAfterSeconds = 60)
+    {
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        var data = new DataObject();
+        data.SetText(text);
+        data.SetData("ExcludeClipboardContentFromMonitorProcessing", new MemoryStream(new byte[4]));
+        data.SetData("CanIncludeInClipboardHistory", new MemoryStream(BitConverter.GetBytes(0)));
+        data.SetData("CanUploadToCloudClipboard", new MemoryStream(BitConverter.GetBytes(0)));
+        try
+        {
+            Clipboard.SetDataObject(data, copy: true, retryTimes: 5, retryDelay: 100);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            Error(null, "クリップボードに入れられませんでした。もう一度試してください。");
+            return;
+        }
+
+        _clipboardTimer?.Dispose();
+        _clipboardTimer = new System.Windows.Forms.Timer { Interval = clearAfterSeconds * 1000 };
+        _clipboardTimer.Tick += (_, _) =>
+        {
+            _clipboardTimer?.Dispose();
+            _clipboardTimer = null;
+            try
+            {
+                if (Clipboard.ContainsText() && Clipboard.GetText() == text)
+                {
+                    Clipboard.Clear();
+                }
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                // ほかのアプリがクリップボードを使っているときは、そのままにする
+            }
+        };
+        _clipboardTimer.Start();
+    }
+
     public static TableLayoutPanel Stack() => new()
     {
         ColumnCount = 1,
