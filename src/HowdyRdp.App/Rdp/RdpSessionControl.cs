@@ -14,7 +14,7 @@ internal sealed class RdpSessionControl : UserControl
 {
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
-    private readonly Button _reenterButton;
+    private readonly Button _editButton;
     private readonly Button _closeButton;
     private bool _closed;
 
@@ -49,14 +49,14 @@ internal sealed class RdpSessionControl : UserControl
             BackColor = SystemColors.Control,
         };
         _reconnectButton.Click += (_, _) => ReconnectRequested?.Invoke(this, EventArgs.Empty);
-        _reenterButton = new Button
+        _editButton = new Button
         {
-            Text = "パスワードを入れ直す",
+            Text = "ホストの設定を編集",
             AutoSize = true,
             Visible = false,
             BackColor = SystemColors.Control,
         };
-        _reenterButton.Click += (_, _) => ReenterPasswordRequested?.Invoke(this, EventArgs.Empty);
+        _editButton.Click += (_, _) => EditHostRequested?.Invoke(this, EventArgs.Empty);
         _closeButton = new Button
         {
             Text = "閉じる",
@@ -75,7 +75,7 @@ internal sealed class RdpSessionControl : UserControl
 #endif
         };
         Controls.Add(_reconnectButton);
-        Controls.Add(_reenterButton);
+        Controls.Add(_editButton);
         Controls.Add(_closeButton);
         Controls.Add(_overlay);
     }
@@ -121,8 +121,19 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>切断後に「再接続」が押された。パスワードは取り出し直す。</summary>
     public event EventHandler? ReconnectRequested;
 
-    /// <summary>ログオンに失敗したあと「パスワードを入れ直す」が押された。</summary>
-    public event EventHandler? ReenterPasswordRequested;
+    /// <summary>ログオンに失敗したあと「ホストの設定を編集」が押された。</summary>
+    public event EventHandler? EditHostRequested;
+
+    /// <summary>失敗の画面から開いたホストの設定が保存された。接続はせず、再接続を待つ。</summary>
+    public void ShowHostEdited()
+    {
+        if (IsActive || _closed || IsDisposed)
+        {
+            return;
+        }
+
+        ShowOverlay("ホストの設定を保存しました。\n「再接続」で、新しい設定とパスワードで接続します。", showReconnect: true);
+    }
 
     /// <summary>切断後の画面で「閉じる」が押された (タブを閉じる)。</summary>
     public event EventHandler? CloseRequested;
@@ -193,7 +204,7 @@ internal sealed class RdpSessionControl : UserControl
         base.OnResize(e);
         // ボタンは説明の下に横に並べる (出ているものだけ)
         var top = (Height / 2) + 70;
-        var buttons = new[] { _reenterButton, _reconnectButton, _closeButton }.Where(b => b.Visible).ToList();
+        var buttons = new[] { _editButton, _reconnectButton, _closeButton }.Where(b => b.Visible).ToList();
         var left = (Width - (buttons.Sum(b => b.Width) + (12 * Math.Max(0, buttons.Count - 1)))) / 2;
         foreach (var button in buttons)
         {
@@ -498,7 +509,7 @@ internal sealed class RdpSessionControl : UserControl
 
             DisposeRdp();
             IsActive = false;
-            ShowOverlay(message, showReconnect: true, showReenter: LastLogonFailure is RdpLogonFailure.WrongCredentials or RdpLogonFailure.PasswordExpired);
+            ShowOverlay(message, showReconnect: true, showEdit: LastLogonFailure is RdpLogonFailure.WrongCredentials or RdpLogonFailure.PasswordExpired);
             Disconnected?.Invoke(this, message);
         });
     }
@@ -564,7 +575,7 @@ internal sealed class RdpSessionControl : UserControl
     }
 #endif
 
-    private void ShowOverlay(string message, bool showReconnect, bool showReenter = false)
+    private void ShowOverlay(string message, bool showReconnect, bool showEdit = false)
     {
         if (IsDisposed)
         {
@@ -575,10 +586,10 @@ internal sealed class RdpSessionControl : UserControl
         _overlay.Visible = true;
         _overlay.BringToFront();
         _reconnectButton.Visible = showReconnect;
-        _reconnectButton.Text = showReenter ? "同じパスワードで再接続" : "再接続";
+        _reconnectButton.Text = showEdit ? "同じパスワードで再接続" : "再接続";
         _reconnectButton.BringToFront();
-        _reenterButton.Visible = showReenter;
-        _reenterButton.BringToFront();
+        _editButton.Visible = showEdit;
+        _editButton.BringToFront();
         _closeButton.Visible = showReconnect;
         _closeButton.BringToFront();
         OnResize(EventArgs.Empty);
@@ -588,7 +599,7 @@ internal sealed class RdpSessionControl : UserControl
     {
         _overlay.Visible = false;
         _reconnectButton.Visible = false;
-        _reenterButton.Visible = false;
+        _editButton.Visible = false;
         _closeButton.Visible = false;
     }
 }

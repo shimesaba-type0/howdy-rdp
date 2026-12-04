@@ -12,15 +12,18 @@ namespace HowdyRdp.App.Forms;
 internal sealed class SessionWindows
 {
     private readonly List<SessionForm> _forms = [];
-    private readonly Func<HostEntry, RdpSessionControl, bool, Task> _reconnect;
+    private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
+    private readonly Func<HostEntry, IWin32Window, Task<bool>> _editHost;
     private readonly Action<string> _status;
     private readonly ConnectionLog _log;
     private readonly Func<HostEntry, HostLook> _look;
 
-    /// <param name="reconnect">再接続する。3 つめが true なら、保存したパスワードを使わず入れ直してもらう。</param>
-    public SessionWindows(Func<HostEntry, RdpSessionControl, bool, Task> reconnect, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
+    /// <param name="reconnect">そのタブで再接続する (パスワードは取り出し直す)。</param>
+    /// <param name="editHost">ホストの設定を編集する (ログオンに失敗したとき)。</param>
+    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Func<HostEntry, IWin32Window, Task<bool>> editHost, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
     {
         _reconnect = reconnect;
+        _editHost = editHost;
         _status = status;
         _log = log;
         _look = look ?? (_ => HostLook.None);
@@ -88,12 +91,17 @@ internal sealed class SessionWindows
         session.ReconnectRequested += async (_, _) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: false);
-            await _reconnect(session.Host, session, false);
+            await _reconnect(session.Host, session);
         };
         session.CloseRequested += (_, _) => FormOf(session)?.CloseSession(session);
-        session.ReenterPasswordRequested += async (_, _) =>
+        session.EditHostRequested += async (_, _) =>
         {
-            await _reconnect(session.Host, session, true);
+            var form = FormOf(session);
+            if (await _editHost(session.Host, (IWin32Window?)form ?? session) && !session.IsDisposed)
+            {
+                session.ShowHostEdited();
+                form?.RefreshAppearance();
+            }
         };
         return session;
     }
