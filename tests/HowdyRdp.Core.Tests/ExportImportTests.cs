@@ -191,28 +191,30 @@ public class ExportImportTests
     [Theory]
     [InlineData(31, false)]
     [InlineData(32, true)]
-    [InlineData(1000, true)]
-    [InlineData(1001, false)]
+    [InlineData(128, true)]
+    [InlineData(129, false)]
     public void Passphrase_LengthLimits(int length, bool ok) =>
-        Assert.Equal(ok, HostExportFile.ValidatePassphrase(new string('あ', length)) is null);
+        Assert.Equal(ok, HostExportFile.ValidatePassphrase(new string('a', length)) is null);
 
-    [Fact]
-    public void Passphrase_CountsEmojiAndCombinedKanaAsOneCharacter()
+    [Theory]
+    [InlineData("あ")]
+    [InlineData("\u3000")]
+    [InlineData("\U0001F600")]
+    [InlineData("\t")]
+    [InlineData("é")]
+    public void Passphrase_OnlyPrintableAsciiIsAllowed(string bad)
     {
-        // 肌の色つきの絵文字 (サロゲート 2 つ + 修飾) と、か + 結合用の濁点
-        Assert.Equal(1, HostExportFile.PassphraseLength("\U0001F44D\U0001F3FD"));
-        Assert.Equal(1, HostExportFile.PassphraseLength("か\u3099"));
+        var pass = LongPass[..20] + bad + LongPass[20..];
+        Assert.Equal(20, HostExportFile.FindInvalidPassphraseChar(pass));
+        Assert.Contains("21 文字目", HostExportFile.ValidatePassphrase(pass));
+        Assert.Throws<ArgumentException>(() => HostExportFile.EncryptWithPassphrase([1], pass));
     }
 
     [Fact]
-    public void Passphrase_NfcAndNfdOpenTheSameFile()
+    public void Passphrase_AllPrintableAsciiIsAllowed()
     {
-        var nfc = "がぎぐげご日本語のパスフレーズ😀を三十二文字以上にするための例です。";
-        var nfd = nfc.Normalize(System.Text.NormalizationForm.FormD);
-        Assert.NotEqual(nfc, nfd);
-
-        var env = HostExportFile.EncryptWithPassphrase(HostExportFile.Serialize(new HostExportDocument()), nfc);
-        Assert.NotNull(HostExportFile.DecryptWithPassphrase(env, nfd));
+        var all = new string(Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).ToArray());
+        Assert.Null(HostExportFile.ValidatePassphrase(all));
     }
 
     [Fact]

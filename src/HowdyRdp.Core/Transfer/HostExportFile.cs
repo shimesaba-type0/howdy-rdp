@@ -49,30 +49,45 @@ public static class HostExportFile
     /// <summary>PBKDF2-SHA256 の回数 (OWASP の 2023 年の推奨値)。</summary>
     public const int PassphraseIterations = 600_000;
 
-    /// <summary>パスフレーズの長さ (文字数。日本語や絵文字も 1 文字と数える)。</summary>
+    /// <summary>パスフレーズの長さ。使えるのは半角の印字可能な ASCII 文字 (スペースから ~ まで) だけ。</summary>
     public const int MinPassphraseLength = 32;
 
-    public const int MaxPassphraseLength = 1000;
+    public const int MaxPassphraseLength = 128;
 
-    /// <summary>
-    /// パスフレーズの文字数。NFC に正規化してから、見た目の 1 文字 (書記素クラスター) を 1 と数える。
-    /// 「が」と「か + 濁点」、肌の色つきの絵文字なども 1 文字。
-    /// </summary>
-    public static int PassphraseLength(string passphrase) =>
-        new System.Globalization.StringInfo(passphrase.Normalize(NormalizationForm.FormC)).LengthInTextElements;
+    /// <summary>パスフレーズに使える文字か (半角のスペースから ~ まで)。</summary>
+    public static bool IsPassphraseChar(char c) => c >= ' ' && c <= '~';
+
+    /// <summary>使えない文字がはじめて出てくる位置 (0 から)。なければ -1。</summary>
+    public static int FindInvalidPassphraseChar(string passphrase)
+    {
+        for (var i = 0; i < passphrase.Length; i++)
+        {
+            if (!IsPassphraseChar(passphrase[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>使えるパスフレーズなら null、だめならその理由。</summary>
     public static string? ValidatePassphrase(string passphrase)
     {
-        var length = PassphraseLength(passphrase);
-        if (length < MinPassphraseLength)
+        var invalid = FindInvalidPassphraseChar(passphrase);
+        if (invalid >= 0)
         {
-            return $"パスフレーズは {MinPassphraseLength} 文字以上にしてください (今は {length} 文字)。";
+            return $"パスフレーズに使えない文字があります ({invalid + 1} 文字目)。使えるのは半角の英数字・記号・スペースだけです (全角や日本語、絵文字は使えません)。";
         }
 
-        if (length > MaxPassphraseLength)
+        if (passphrase.Length < MinPassphraseLength)
         {
-            return $"パスフレーズは {MaxPassphraseLength} 文字以内にしてください (今は {length} 文字)。";
+            return $"パスフレーズは {MinPassphraseLength} 文字以上にしてください (今は {passphrase.Length} 文字)。";
+        }
+
+        if (passphrase.Length > MaxPassphraseLength)
+        {
+            return $"パスフレーズは {MaxPassphraseLength} 文字以内にしてください (今は {passphrase.Length} 文字)。";
         }
 
         return null;
@@ -232,10 +247,10 @@ public static class HostExportFile
         }
     }
 
-    /// <summary>パスフレーズは NFC に正規化し、UTF-8 にしてから鍵を作る (同じ見た目の文字なら、入れ方が違っても同じ鍵)。</summary>
+    /// <summary>パスフレーズは UTF-8 のバイト列にしてから鍵を作る (使える文字は ASCII だけなので、1 文字 1 バイト)。</summary>
     private static byte[] PassphraseKey(string passphrase, byte[] salt, int iterations)
     {
-        var pass = Encoding.UTF8.GetBytes(passphrase.Normalize(NormalizationForm.FormC));
+        var pass = Encoding.UTF8.GetBytes(passphrase);
         try
         {
             return Rfc2898DeriveBytes.Pbkdf2(pass, salt, iterations, HashAlgorithmName.SHA256, VaultCrypto.KeySize);

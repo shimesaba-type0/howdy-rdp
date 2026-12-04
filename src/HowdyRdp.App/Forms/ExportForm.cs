@@ -11,7 +11,7 @@ internal sealed class ExportForm : Form
     private readonly RadioButton _hello = new() { Text = "Windows Hello で暗号化する (この PC でしか開けない)", AutoSize = true };
     private readonly TextBox _pass1 = new() { Width = 300, UseSystemPasswordChar = true };
     private readonly TextBox _pass2 = new() { Width = 300, UseSystemPasswordChar = true };
-    private readonly Label _passLength = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
+    private readonly Label _passLength = new() { AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = SystemColors.GrayText };
     private readonly Label _passwordNote = Ui.Note("", 440);
     private readonly int _passwordCount;
 
@@ -40,7 +40,7 @@ internal sealed class ExportForm : Form
         stack.Controls.Add(Ui.Caption("パスワード"));
         stack.Controls.Add(_passwords);
         stack.Controls.Add(_passwordNote);
-        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字。日本語や絵文字も使えます)"));
+        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字。半角の英数字・記号・スペース)"));
         stack.Controls.Add(_pass1);
         stack.Controls.Add(_passLength);
         stack.Controls.Add(Ui.Caption("パスフレーズ (確認)"));
@@ -76,10 +76,32 @@ internal sealed class ExportForm : Form
         base.OnFormClosing(e);
     }
 
+    /// <summary>入れている途中のパスフレーズの文字数と、使えない文字があればその位置を、すぐ下に出す。</summary>
+    private void ShowPassphraseState()
+    {
+        var text = _pass1.Text;
+        var invalid = HostExportFile.FindInvalidPassphraseChar(text);
+        if (invalid >= 0)
+        {
+            _passLength.ForeColor = Color.Firebrick;
+            _passLength.Text = $"{invalid + 1} 文字目に使えない文字があります。全角や日本語、絵文字は使えません (半角の英数字・記号・スペースだけ)。";
+        }
+        else if (text.Length > 0 && (text.Length < HostExportFile.MinPassphraseLength || text.Length > HostExportFile.MaxPassphraseLength))
+        {
+            _passLength.ForeColor = Color.Firebrick;
+            _passLength.Text = $"{text.Length} 文字 ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字にしてください)";
+        }
+        else
+        {
+            _passLength.ForeColor = SystemColors.GrayText;
+            _passLength.Text = $"{text.Length} 文字";
+        }
+    }
+
     private void UpdateState()
     {
         _pass1.Enabled = _pass2.Enabled = _passphrase.Checked;
-        _passLength.Text = $"{HostExportFile.PassphraseLength(_pass1.Text)} 文字";
+        ShowPassphraseState();
 
         if (_passwordCount == 0)
         {
