@@ -42,7 +42,7 @@ public static class LogFileName
         || format.Contains("%M", StringComparison.Ordinal)
         || format.Contains("%S", StringComparison.Ordinal);
 
-    public static string Expand(string format, DateTimeOffset time, string host, string displayName, string userName, int port)
+    public static string Expand(string format, DateTimeOffset time, string host, string displayName, string userName, int? port)
     {
         var sb = new StringBuilder();
         for (var i = 0; i < format.Length; i++)
@@ -64,7 +64,7 @@ public static class LogFileName
                     ('&', 'h') => host,
                     ('&', 'n') => displayName,
                     ('&', 'u') => userName,
-                    ('&', 'p') => port.ToString(CultureInfo.InvariantCulture),
+                    ('&', 'p') => port?.ToString(CultureInfo.InvariantCulture) ?? "-",
                     ('&', '&') => "&",
                     _ => null,
                 };

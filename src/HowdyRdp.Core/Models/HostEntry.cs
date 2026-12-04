@@ -48,6 +48,9 @@ public sealed class HostEntry
     /// <summary>KeePassXC で照合するときの URL。</summary>
     public string KeePassXcUrl => $"rdp://{HostName}";
 
+    /// <summary>Id の短い表記 (先頭 8 文字)。ホストの編集画面と、接続先を伏せたログのファイル名で同じものを使う。</summary>
+    public static string ShortIdOf(Guid id) => id.ToString("N")[..8];
+
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? HostName : DisplayName;
 
     /// <summary>"DOMAIN\user" を (domain, user) に分ける。UPN 形式はそのまま user に入れる。</summary>

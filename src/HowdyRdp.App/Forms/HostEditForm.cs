@@ -157,6 +157,35 @@ internal sealed class HostEditForm : Form
         layout.Controls.Add(Ui.Caption("メモ"));
         layout.Controls.Add(_notes);
 
+        // ホストの Id。起動時のロック中は、接続ログに接続先の代わりにこの Id が残るので、照合できるように見せる
+        layout.Controls.Add(Ui.Caption("ホスト ID (接続ログの hostId と同じ。ロック中のログのファイル名には先頭 8 文字が入ります)"));
+        var idBox = new TextBox
+        {
+            Text = Host.Id.ToString("D"),
+            ReadOnly = true,
+            Width = 290,
+            Font = new Font(FontFamily.GenericMonospace, SystemFonts.MessageBoxFont!.SizeInPoints),
+            Margin = new Padding(0, 4, 6, 0),
+        };
+        var shortId = new Label { Text = $"短い ID: {HostEntry.ShortIdOf(Host.Id)}", AutoSize = true, Padding = new Padding(0, 7, 8, 0) };
+        var copyId = new Button { Text = "コピー", AutoSize = true };
+        copyId.Click += (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(Host.Id.ToString("D"));
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                // クリップボードを使えないときは何もしない
+            }
+        };
+        var idRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        idRow.Controls.Add(idBox);
+        idRow.Controls.Add(shortId);
+        idRow.Controls.Add(copyId);
+        layout.Controls.Add(idRow);
+
         Controls.Add(layout);
         Controls.Add(Ui.DialogButtons(this));
 

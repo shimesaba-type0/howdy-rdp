@@ -42,13 +42,23 @@ public sealed class ConnectionLogEntry
 
     public Guid HostId { get; set; }
 
-    public string Host { get; set; } = "";
+    /// <summary>表示名。接続先を伏せているときは null (書かない)。</summary>
+    public string? Host { get; set; }
 
-    public string HostName { get; set; } = "";
+    /// <summary>ホスト名 (アドレス)。接続先を伏せているときは null (書かない)。</summary>
+    public string? HostName { get; set; }
 
-    public int Port { get; set; }
+    /// <summary>ポート。接続先を伏せているときは null (書かない)。</summary>
+    public int? Port { get; set; }
 
-    public string UserName { get; set; } = "";
+    /// <summary>ユーザー名。接続先を伏せているときは null (書かない)。</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>
+    /// 起動時のロック中で、接続先 (表示名・ホスト名・ポート・ユーザー名) を伏せた行なら true。
+    /// どのホストかは HostId で分かる (ホスト一覧を開ける人だけが、Id から接続先を引ける)。
+    /// </summary>
+    public bool? TargetHidden { get; set; }
 
     public string Source { get; set; } = "";
 
@@ -97,6 +107,7 @@ public sealed class ConnectionLog
     private readonly object _gate = new();
     private readonly Dictionary<Guid, DateTimeOffset> _starts = [];
     private LogSettings _settings;
+    private bool _hideTarget;
 
     public ConnectionLog(AppPaths paths, LogSettings? settings = null, string? appVersion = null)
     {
@@ -129,6 +140,29 @@ public sealed class ConnectionLog
     {
         var dir = settings.Directory.Trim();
         return dir.Length == 0 ? defaultDirectory : Environment.ExpandEnvironmentVariables(dir);
+    }
+
+    /// <summary>
+    /// 接続先を伏せるか。起動時のロック中は true にする (ホスト一覧を暗号化しても、ログから接続先が分かってしまわないように)。
+    /// true の間は、表示名・ホスト名・ポート・ユーザー名を書かず、メッセージの中からも消す。ファイル名の &amp;h &amp;n はホストの Id の先頭 8 文字、&amp;u &amp;p は "-" になる。
+    /// </summary>
+    public bool HideTarget
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hideTarget;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                _hideTarget = value;
+            }
+        }
     }
 
     /// <summary>設定を変える。次に書く行から新しい設定になる。</summary>
@@ -164,14 +198,15 @@ public sealed class ConnectionLog
             }
         }
 
-        var name = LogFileName.Expand(settings.FileNameFormat, start, entry.HostName, entry.Host, entry.UserName, entry.Port);
+        var name = entry.TargetHidden == true
+            ? LogFileName.Expand(settings.FileNameFormat, start, HostEntry.ShortIdOf(entry.HostId), HostEntry.ShortIdOf(entry.HostId), "-", null)
+            : LogFileName.Expand(settings.FileNameFormat, start, entry.HostName ?? "", entry.Host ?? "", entry.UserName ?? "", entry.Port);
         return Path.Combine(DirectoryFor(settings, DefaultDirectory), name);
     }
 
     public void Write(ConnectionLogEntry entry)
     {
         entry.AppVersion ??= AppVersion;
-        var line = JsonSerializer.Serialize(entry, JsonOptions) + Environment.NewLine;
         try
         {
             lock (_gate)
@@ -180,6 +215,13 @@ public sealed class ConnectionLog
                 {
                     return;
                 }
+
+                if (_hideTarget)
+                {
+                    Hide(entry);
+                }
+
+                var line = JsonSerializer.Serialize(entry, JsonOptions) + Environment.NewLine;
 
                 var path = FileForLocked(entry, _settings);
                 if (entry.Event == ConnectionEvents.Closed && entry.ConnectionId is { } id)
@@ -195,6 +237,41 @@ public sealed class ConnectionLog
         {
             // ログが書けなくても、接続は続ける
         }
+    }
+
+    /// <summary>接続先 (表示名・ホスト名・ポート・ユーザー名) を消す。メッセージに含まれていれば、そこも伏せる。</summary>
+    public static void Hide(ConnectionLogEntry entry)
+    {
+        var secrets = new List<string>();
+        foreach (var value in new[] { entry.Host, entry.HostName, entry.UserName })
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                secrets.Add(value);
+            }
+        }
+
+        // "DOMAIN\user" や "user@domain" の部分も消す
+        if (entry.UserName is { Length: > 0 } user)
+        {
+            secrets.AddRange(user.Split('\\', '@').Where(p => p.Length >= 2));
+        }
+
+        if (entry.Message is { Length: > 0 } message)
+        {
+            foreach (var secret in secrets.Distinct().OrderByDescending(x => x.Length))
+            {
+                message = message.Replace(secret, "(伏せています)", StringComparison.OrdinalIgnoreCase);
+            }
+
+            entry.Message = message;
+        }
+
+        entry.Host = null;
+        entry.HostName = null;
+        entry.Port = null;
+        entry.UserName = null;
+        entry.TargetHidden = true;
     }
 
     /// <summary>ログのファイルを読む (テストと、あとで一覧を出すとき用)。</summary>

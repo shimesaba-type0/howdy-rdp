@@ -6,6 +6,19 @@ howdy-rdp は、いつ・どこに接続し・いつ切断したかを自動で�
 - 形式: JSON Lines (1 行 1 件、UTF-8)
 - パスワードは書きません。消すときはファイルをそのまま消してかまいません。
 
+## 起動時のロック中は、接続先を伏せる
+
+起動時のロック ([startup-lock.md](startup-lock.md)) がオンの間は、ログから接続先が分からないようにします。
+
+- 書かないもの: 表示名 (`host`)、ホスト名・アドレス (`hostName`)、ポート (`port`)、ユーザー名 (`userName`)。`message` の中にこれらがあれば「(伏せています)」に置き換えます。
+- 残すもの: 時刻、出来事、成功か失敗か (`event`、`reason`、`logonFailure`)、接続の ID、ホスト ID (`hostId`)、つないでいた秒数。
+- 伏せた行には `"targetHidden": true` が付きます。
+- ファイル名の `&h` と `&n` はホスト ID の先頭 8 文字に、`&u` と `&p` は `-` になります。
+
+どのホストかは、ホスト ID で照合します。ホスト ID は「ホストの編集」の下にあり (コピーもできます)、ホスト一覧の検索欄に先頭 4 文字以上を入れても探せます。一覧を開ける人だけが、ID から接続先を引けます。
+
+ロックをオンにする前に書いた行は、そのまま残ります。気になるときは、そのファイルを消してください。
+
 ## ファイル名の書式
 
 Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記号は接続先の情報になります。
@@ -33,7 +46,9 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `time` | 時刻 (タイムゾーン付き) |
 | `event` | 出来事 (下の表) |
 | `connectionId` | 1 回の接続の ID。同じ接続の行 (connecting → connected → disconnected など) を結ぶ |
-| `hostId` / `host` / `hostName` / `port` / `userName` | 接続先 (表示名、ホスト名、ポート、ユーザー名) |
+| `hostId` | ホスト ID (ホストの編集画面に出ているもの) |
+| `host` / `hostName` / `port` / `userName` | 接続先 (表示名、ホスト名、ポート、ユーザー名)。起動時のロック中は書かない |
+| `targetHidden` | 起動時のロック中で、接続先を伏せた行なら `true` |
 | `source` | パスワードの保管先 (`BuiltIn` / `KeePassXc`) |
 | `reason` | RDP コントロールの切断理由のコード |
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
@@ -59,4 +74,10 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 {"time":"2026-12-04T11:20:01.123+09:00","event":"connecting","connectionId":"…","hostId":"…","host":"検証用","hostName":"host.example.invalid","port":3389,"userName":"EXAMPLE\\user","source":"BuiltIn","appVersion":"0.1.11+abc1234…"}
 {"time":"2026-12-04T11:20:04.456+09:00","event":"connected","connectionId":"…", …}
 {"time":"2026-12-04T11:52:10.789+09:00","event":"closed","connectionId":"…","message":"タブやウィンドウを閉じて切断しました。","durationSeconds":1926, …}
+```
+
+起動時のロック中:
+
+```json
+{"time":"2026-12-04T11:20:01.123+09:00","event":"connecting","connectionId":"…","hostId":"1a2b3c4d-…","source":"BuiltIn","targetHidden":true,"appVersion":"…"}
 ```

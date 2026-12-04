@@ -37,7 +37,11 @@ internal static class Program
             new KeePassXcCredentialSource(),
         ]);
 
-        var log = new ConnectionLog(paths, settings.Current.Log, Ui.BuildVersion);
+        var log = new ConnectionLog(paths, settings.Current.Log, Ui.BuildVersion)
+        {
+            // 起動時のロック中は、ログに接続先 (ホスト名・アドレス・ユーザー名) を書かない
+            HideTarget = hosts.Lock != HostListLockKind.None,
+        };
 
         try
         {

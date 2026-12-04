@@ -74,7 +74,7 @@ internal sealed class LockForm : Form
         });
         stack.Controls.Add(Ui.Note(
             "Windows Hello のロックは、パスワードの保管庫とは別の鍵を使います (設定の「鍵を作り直す」をしても、ホスト一覧は開けます)。" +
-            "接続ログには接続先のホスト名とアドレスが残ります。ログのフォルダーも、人に見られない場所にしてください。",
+            "ロック中の接続ログには、接続先 (ホスト名・アドレス・ユーザー名) を書かず、ホスト ID だけを残します。ロックする前に書いたログはそのまま残ります。",
             460));
         Controls.Add(stack);
         Controls.Add(Ui.DialogButtons(this, "OK"));

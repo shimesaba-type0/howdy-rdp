@@ -228,7 +228,7 @@ internal sealed class SettingsForm : Form
 
         return Ui.Page("ログ",
             _logEnabled,
-            Ui.Note("いつ、どこに接続し、いつ切断したかを JSON Lines (1 行 1 件) で記録します。パスワードは書きません。", 440),
+            Ui.Note("いつ、どこに接続し、いつ切断したかを JSON Lines (1 行 1 件) で記録します。パスワードは書きません。起動時のロック中は、接続先 (ホスト名・アドレス・ユーザー名) も書かず、ホスト ID だけを残します (ファイル名の &h &n は ID の先頭 8 文字、&u &p は -)。", 440),
             Ui.Caption("保存先のフォルダー"),
             dirRow,
             dirButtons,

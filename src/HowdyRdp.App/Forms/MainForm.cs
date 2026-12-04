@@ -177,7 +177,8 @@ internal sealed class MainForm : Form
         {
             if (query.Length > 0
                 && !host.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                && !host.HostName.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                && !host.HostName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                && !MatchesId(host, query))
             {
                 continue;
             }
@@ -204,6 +205,13 @@ internal sealed class MainForm : Form
         }
 
         _list.EndUpdate();
+    }
+
+    /// <summary>ホスト ID (ログの hostId) の先頭 4 文字以上で探せるようにする。ハイフンはあってもなくてもよい。</summary>
+    private static bool MatchesId(HostEntry host, string query)
+    {
+        var q = query.Replace("-", "", StringComparison.Ordinal);
+        return q.Length >= 4 && host.Id.ToString("N").StartsWith(q, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>色見本の画像のキー。色がなければ空の画像 (行の高さと字の位置をそろえるため)。</summary>
@@ -467,6 +475,7 @@ internal sealed class MainForm : Form
             };
             _hosts.SetLock(key);
             key = null;
+            _log.HideTarget = _hosts.Lock != HostListLockKind.None;
         }
         catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
         {

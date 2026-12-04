@@ -120,4 +120,47 @@ public class ConnectionLogTests
         var s = new LogSettings { FileNameFormat = "  " }.Normalize();
         Assert.Equal(LogSettings.DefaultFileNameFormat, s.FileNameFormat);
     }
+
+    [Fact]
+    public void HideTarget_WritesOnlyTheHostId()
+    {
+        using var dir = new TempDir();
+        var log = new ConnectionLog(dir.Paths, new LogSettings { FileNameFormat = "&h_&n_&u_&p_%Y.jsonl" }) { HideTarget = true };
+        var host = Host();
+        var entry = ConnectionLogEntry.For(ConnectionEvents.Failed, host, Guid.NewGuid());
+        entry.Message = "host.example.invalid (検証用) に EXAMPLE\\user でログオンできませんでした。";
+        log.Write(entry);
+
+        var path = Directory.GetFiles(dir.Paths.LogsDirectory).Single();
+        var name = Path.GetFileName(path);
+        var shortId = HostEntry.ShortIdOf(host.Id);
+        Assert.Equal($"{shortId}_{shortId}_-_-_{DateTime.Now:yyyy}.jsonl", name);
+
+        var text = File.ReadAllText(path);
+        Assert.DoesNotContain("host.example.invalid", text);
+        Assert.DoesNotContain("検証用", text);
+        Assert.DoesNotContain("EXAMPLE", text);
+        Assert.DoesNotContain("3390", text);
+        Assert.Contains(host.Id.ToString("D"), text);
+
+        var read = ConnectionLog.Read(path).Single();
+        Assert.True(read.TargetHidden);
+        Assert.Null(read.HostName);
+        Assert.Null(read.Port);
+        Assert.Contains("(伏せています)", read.Message);
+        Assert.Equal(ConnectionEvents.Failed, read.Event);
+    }
+
+    [Fact]
+    public void HideTarget_Off_KeepsTheTarget()
+    {
+        using var dir = new TempDir();
+        var log = new ConnectionLog(dir.Paths);
+        var entry = ConnectionLogEntry.For(ConnectionEvents.Connected, Host(), Guid.NewGuid());
+        log.Write(entry);
+
+        var read = ConnectionLog.Read(log.FileFor(entry)).Single();
+        Assert.Null(read.TargetHidden);
+        Assert.Equal("host.example.invalid", read.HostName);
+    }
 }
