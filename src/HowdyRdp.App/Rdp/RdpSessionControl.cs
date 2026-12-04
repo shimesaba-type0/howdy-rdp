@@ -1,0 +1,605 @@
+using HowdyRdp.Core.Models;
+#if !NO_RDP_COM
+using AxMSTSCLib;
+using MSTSCLib;
+#endif
+
+namespace HowdyRdp.App.Rdp;
+
+/// <summary>
+/// 1 つの RDP セッション。Windows 標準の RDP ActiveX (MsRdpClient9NotSafeForScripting) を埋め込む。
+/// パスワードはコントロールに直接渡し、Windows の資格情報マネージャーには書かない。
+/// </summary>
+internal sealed class RdpSessionControl : UserControl
+{
+    private readonly Label _overlay;
+    private readonly Button _reconnectButton;
+    private readonly Button _editButton;
+    private readonly Button _closeButton;
+    private bool _closed;
+
+    /// <summary>リサイズが落ち着いてから、リモートの解像度を合わせるためのタイマー。</summary>
+    private readonly System.Windows.Forms.Timer _resizeTimer = new() { Interval = 400 };
+    private (Size Size, int Dpi) _lastRemote;
+
+#if !NO_RDP_COM
+    private AxMsRdpClient9NotSafeForScripting? _rdp;
+#endif
+
+    public RdpSessionControl(HostEntry host, RdpOptions options)
+    {
+        Host = host;
+        Options = options;
+        Dock = DockStyle.Fill;
+        BackColor = Color.FromArgb(32, 32, 36);
+
+        _overlay = new Label
+        {
+            Dock = DockStyle.Fill,
+            ForeColor = Color.White,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font(Font.FontFamily, 11f),
+            Visible = false,
+        };
+        _reconnectButton = new Button
+        {
+            Text = "再接続",
+            AutoSize = true,
+            Visible = false,
+            BackColor = SystemColors.Control,
+        };
+        _reconnectButton.Click += (_, _) => ReconnectRequested?.Invoke(this, EventArgs.Empty);
+        _editButton = new Button
+        {
+            Text = "ホストの設定を編集",
+            AutoSize = true,
+            Visible = false,
+            BackColor = SystemColors.Control,
+        };
+        _editButton.Click += (_, _) => EditHostRequested?.Invoke(this, EventArgs.Empty);
+        _closeButton = new Button
+        {
+            Text = "閉じる",
+            AutoSize = true,
+            Visible = false,
+            BackColor = SystemColors.Control,
+        };
+
+        // ボタンの中から自分のタブを破棄しないよう、クリックの処理が終わってから閉じる
+        _closeButton.Click += (_, _) => BeginInvoke(() => CloseRequested?.Invoke(this, EventArgs.Empty));
+        _resizeTimer.Tick += (_, _) =>
+        {
+            _resizeTimer.Stop();
+#if !NO_RDP_COM
+            UpdateRemoteSize();
+#endif
+        };
+        Controls.Add(_reconnectButton);
+        Controls.Add(_editButton);
+        Controls.Add(_closeButton);
+        Controls.Add(_overlay);
+    }
+
+    /// <summary>接続先。再接続のときは、編集後のホストに入れ替わる。</summary>
+    public HostEntry Host { get; private set; }
+
+    /// <summary>接続設定 (画面・ローカル リソース・エクスペリエンス)。</summary>
+    public RdpOptions Options { get; private set; }
+
+    /// <summary>リモートの画面の大きさ。ウィンドウがこれより小さいときは縮小して表示する。</summary>
+    public Size DesktopSize => new(Options.DesktopWidth, Options.DesktopHeight);
+
+    public bool IsConnected { get; private set; }
+
+    /// <summary>今の接続の ID (接続ログで同じ接続の行を結ぶ)。Connect のたびに新しくなる。</summary>
+    public Guid ConnectionId { get; private set; }
+
+    /// <summary>ログオンした時刻。まだなら null。</summary>
+    public DateTimeOffset? LoggedInAt { get; private set; }
+
+    /// <summary>最後の切断の理由コード。</summary>
+    public int LastDisconnectReason { get; private set; }
+
+    /// <summary>最後の切断がログオンの失敗なら、その種類。</summary>
+    public RdpLogonFailure LastLogonFailure { get; private set; }
+
+    /// <summary>接続を始めてから、まだ切断も閉じもしていない。</summary>
+    public bool IsActive { get; private set; }
+
+    /// <summary>接続を始めた (ConnectionId が決まったところ)。</summary>
+    public event EventHandler? Connecting;
+
+    /// <summary>タブやウィンドウを閉じてセッションを終えた (接続中または接続しかけだったとき)。</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>ログオンまで終わった。</summary>
+    public event EventHandler? LoggedIn;
+
+    /// <summary>切断された。引数は画面に出す理由。</summary>
+    public event EventHandler<string>? Disconnected;
+
+    /// <summary>切断後に「再接続」が押された。パスワードは取り出し直す。</summary>
+    public event EventHandler? ReconnectRequested;
+
+    /// <summary>ログオンに失敗したあと「ホストの設定を編集」が押された。</summary>
+    public event EventHandler? EditHostRequested;
+
+    /// <summary>失敗の画面から開いたホストの設定が保存された。接続はせず、再接続を待つ。</summary>
+    public void ShowHostEdited()
+    {
+        if (IsActive || _closed || IsDisposed)
+        {
+            return;
+        }
+
+        ShowOverlay("ホストの設定を保存しました。\n「再接続」で、新しい設定とパスワードで接続します。", showReconnect: true);
+    }
+
+    /// <summary>切断後の画面で「閉じる」が押された (タブを閉じる)。</summary>
+    public event EventHandler? CloseRequested;
+
+    public void Connect(HostEntry host, string password, RdpOptions options)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        Host = host;
+        Options = options;
+        ConnectionId = Guid.NewGuid();
+        LoggedInAt = null;
+        LastLogonFailure = RdpLogonFailure.None;
+        IsActive = true;
+        Connecting?.Invoke(this, EventArgs.Empty);
+        HideOverlay();
+#if NO_RDP_COM
+        ShowOverlay("このビルドには RDP コントロールが入っていません (Windows 以外でビルドしたため)。", showReconnect: false);
+#else
+        DisposeRdp();
+
+        try
+        {
+            StartRdp(password);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            DisposeRdp();
+            var message = $"RDP コントロールを準備できませんでした。\n{ex.Message}";
+            ShowOverlay(message, showReconnect: true);
+            LastDisconnectReason = -1;
+            IsActive = false;
+            Disconnected?.Invoke(this, message);
+        }
+#endif
+    }
+
+    /// <summary>
+    /// セッションを閉じる。タブやウィンドウを破棄する前に必ず呼ぶ。
+    /// 親を Dispose すると、WinForms は中の ActiveX を子のコントロールより先に解放する。
+    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して片づける。
+    /// </summary>
+    public void Shutdown()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        IsConnected = false;
+        if (IsActive)
+        {
+            IsActive = false;
+            Closed?.Invoke(this, EventArgs.Empty);
+        }
+
+#if !NO_RDP_COM
+        DisposeRdp();
+#endif
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        // ボタンは説明の下に横に並べる (出ているものだけ)
+        var top = (Height / 2) + 70;
+        var buttons = new[] { _editButton, _reconnectButton, _closeButton }.Where(b => b.Visible).ToList();
+        var left = (Width - (buttons.Sum(b => b.Width) + (12 * Math.Max(0, buttons.Count - 1)))) / 2;
+        foreach (var button in buttons)
+        {
+            button.Location = new Point(left, top);
+            left += button.Width + 12;
+        }
+
+        // 大きさを変えている途中は送らず、止まってから送る
+        if (IsConnected)
+        {
+            _resizeTimer.Interval = 400;
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        }
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        if (IsConnected)
+        {
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// リモートの画面の大きさ。ウィンドウの中の大きさそのまま (縮小や拡大はしない)。
+    /// 幅は偶数、200 から 8192 の間 (RDP の決まり)。
+    /// </summary>
+    private static Size RemoteSizeFor(Size client)
+    {
+        var width = Math.Clamp(client.Width, 200, 8192) & ~1;
+        var height = Math.Clamp(client.Height, 200, 8192);
+        return new Size(width, height);
+    }
+
+    /// <summary>
+    /// このコンピューターの表示スケール (125% など) を、リモートの拡大率にそのまま渡す。
+    /// DeviceScaleFactor は 100 / 140 / 180 のどれかにする決まり。
+    /// </summary>
+    private (uint Desktop, uint Device) ScaleFactors()
+    {
+        var desktop = (uint)Math.Clamp((int)Math.Round(DeviceDpi * 100 / 96.0), 100, 500);
+        var device = desktop switch
+        {
+            < 125 => 100u,
+            < 175 => 140u,
+            _ => 180u,
+        };
+        return (desktop, device);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _resizeTimer.Dispose();
+            Shutdown();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// キーの組み合わせをリモートへ送る (Ctrl+Alt+Del など)。値はキーボードのスキャンコード。
+    /// RDP コントロールの SendKeys を使う。拡張キー (Windows キーなど) は送れない。
+    /// Delete は拡張なしの 0x53 (テンキーの Del) で送る。Windows はこれでも Ctrl+Alt+Del として受け取る。
+    /// コントロールにフォーカスがないと、送ったキーがフォーカスが戻るまで止まったり落ちたりするので、
+    /// 先にフォーカスを移し、移ったのを確かめてから送る。
+    /// </summary>
+    public async Task<bool> SendKeysAsync(params int[] scanCodes)
+    {
+#if NO_RDP_COM
+        await Task.CompletedTask;
+        return false;
+#else
+        var rdp = _rdp;
+        if (rdp is null || !IsConnected || scanCodes.Length == 0)
+        {
+            return false;
+        }
+
+        // 押す順に押して、逆の順に離す
+        var codes = scanCodes.Concat(scanCodes.Reverse()).ToArray();
+        var keyUp = codes.Select((_, i) => i >= scanCodes.Length ? (short)-1 : (short)0).ToArray(); // VARIANT_BOOL
+
+        try
+        {
+            // メニューが閉じてフォーカスが戻りきるのを待つ (最大 0.5 秒)
+            for (var i = 0; i < 10 && !rdp.ContainsFocus; i++)
+            {
+                rdp.Focus();
+                await Task.Delay(50);
+                if (_rdp != rdp || !IsConnected)
+                {
+                    return false;
+                }
+            }
+
+            return RdpKeys.Send(rdp.GetOcx(), codes, keyUp);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            return false;
+        }
+#endif
+    }
+
+    /// <summary>RDP コントロールが壊れている・解放済みのときに出る例外か。</summary>
+    internal static bool IsComFailure(Exception ex) =>
+        ex is System.Runtime.InteropServices.COMException
+            or System.Runtime.InteropServices.InvalidComObjectException
+            or AxHost.InvalidActiveXStateException
+            or InvalidCastException
+            or InvalidOperationException
+            or ObjectDisposedException
+            or ArgumentException;
+
+#if !NO_RDP_COM
+    private void StartRdp(string password)
+    {
+        var rdp = new AxMsRdpClient9NotSafeForScripting { Dock = DockStyle.Fill };
+        Controls.Add(rdp);
+        rdp.BringToFront();
+        rdp.CreateControl();
+        _rdp = rdp;
+
+        // 古いコントロールや閉じたあとのイベントは無視する
+        rdp.OnLoginComplete += (_, _) =>
+        {
+            if (_closed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
+            IsConnected = true;
+            LoggedInAt = DateTimeOffset.Now;
+            LoggedIn?.Invoke(this, EventArgs.Empty);
+
+            // 接続中にウィンドウの大きさが変わっていたら合わせる
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        };
+        rdp.OnDisconnected += (_, e) => OnRdpDisconnected(rdp, e.discReason);
+        rdp.OnFatalError += (_, e) => OnRdpDisconnected(rdp, -1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
+
+        rdp.Server = Host.HostName;
+        var (domain, user) = Host.SplitUserName();
+        rdp.UserName = user;
+        if (!string.IsNullOrEmpty(domain))
+        {
+            rdp.Domain = domain;
+        }
+
+        var o = Options;
+
+        // 画面
+        // 最初の解像度は、いまのウィンドウの中の大きさ (ウィンドウは設定の解像度に合わせて開いている)。
+        // 縮小して表示するとにじむので、リモート側をウィンドウに合わせる。
+        var remote = ClientSize.Width >= 200 && ClientSize.Height >= 200
+            ? RemoteSizeFor(ClientSize)
+            : new Size(o.DesktopWidth, o.DesktopHeight);
+        rdp.DesktopWidth = remote.Width;
+        rdp.DesktopHeight = remote.Height;
+        _lastRemote = (remote, DeviceDpi);
+        rdp.ColorDepth = o.ColorDepth;
+
+        var advanced = rdp.AdvancedSettings9;
+        advanced.RDPPort = Host.Port;
+        advanced.EnableCredSspSupport = true; // NLA
+        advanced.AuthenticationLevel = 2;     // サーバーの認証に失敗したら警告を出す (mstsc の既定と同じ)
+        advanced.SmartSizing = false;         // 縮小するとにじんで重くなるので、しない (解像度をウィンドウに合わせる)
+
+        // ローカル リソース
+        advanced.RedirectClipboard = o.RedirectClipboard;
+        advanced.RedirectPrinters = o.RedirectPrinters;
+        advanced.RedirectDrives = o.RedirectDrives;
+        advanced.RedirectSmartCards = o.RedirectSmartCards;
+        advanced.AudioCaptureRedirectionMode = o.AudioCapture;
+        var secured = rdp.SecuredSettings2;
+        secured.AudioRedirectionMode = (int)o.AudioMode;
+        secured.KeyboardHookMode = (int)o.KeyboardMode;
+
+        // エクスペリエンス
+        advanced.NetworkConnectionType = (uint)o.ConnectionType;
+        advanced.BandwidthDetection = o.ConnectionType == RdpConnectionType.AutoDetect;
+        advanced.BitmapPeristence = o.BitmapCache ? 1 : 0; // 名前のつづりは RDP コントロール側のまま
+        advanced.EnableAutoReconnect = o.AutoReconnect;
+
+        var ocx = rdp.GetOcx() ?? throw new InvalidOperationException("RDP コントロールを作れませんでした。");
+
+        // 資格情報の保存と、コントロール自身のパスワード入力画面を出さない
+        var nonScriptable4 = (IMsRdpClientNonScriptable4)ocx;
+        nonScriptable4.AllowCredentialSaving = false;
+        nonScriptable4.PromptForCredentials = false;
+
+        // パスワードが違ったときに Windows の「お使いの資格情報は機能しませんでした」を出さない。
+        // 出すと、Hello を通らずにパスワードを入れられ、「このアカウントを記憶する」で資格情報マネージャーに入ってしまう。
+        // 出さなければ接続は失敗で終わり、howdy-rdp の画面から入れ直す。
+        try
+        {
+            ((IMsRdpClientNonScriptable5)ocx).AllowPromptingForCredentials = false;
+        }
+        catch (Exception ex) when (ex is InvalidCastException || IsComFailure(ex))
+        {
+            // 古い RDP コントロール。上の PromptForCredentials だけで接続する
+        }
+
+        // このコンピューターの表示スケールをリモートにも使う (mstsc と同じ)
+        try
+        {
+            var (desktopScale, deviceScale) = ScaleFactors();
+            var extended = (IMsRdpExtendedSettings)ocx;
+            object desktopValue = desktopScale;
+            object deviceValue = deviceScale;
+            extended.set_Property("DesktopScaleFactor", ref desktopValue);
+            extended.set_Property("DeviceScaleFactor", ref deviceValue);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            // 古い RDP コントロールでは使えない。100% のまま接続する
+        }
+
+        // パスワードはここでコントロールに渡すだけ
+        ((IMsTscNonScriptable)ocx).ClearTextPassword = password;
+
+        rdp.Connect();
+    }
+
+    /// <summary>
+    /// ウィンドウの大きさに合わせて、リモートの解像度を変える (mstsc の動的な解像度と同じ)。
+    /// 接続先が Windows 8.1 / Server 2012 R2 より古いと変えられないので、そのときは元の大きさのまま
+    /// (縮小せず、はみ出した分はスクロール バーで見る)。
+    /// </summary>
+    private void UpdateRemoteSize()
+    {
+        var rdp = _rdp;
+        if (rdp is null || !IsConnected || _closed || ClientSize.Width < 50 || ClientSize.Height < 50)
+        {
+            return;
+        }
+
+        var size = RemoteSizeFor(ClientSize);
+        if (_lastRemote == (size, DeviceDpi))
+        {
+            return;
+        }
+
+        var (desktopScale, deviceScale) = ScaleFactors();
+
+        // 物理的な大きさはミリメートル
+        var widthMm = (uint)Math.Round(size.Width * 25.4 / DeviceDpi);
+        var heightMm = (uint)Math.Round(size.Height * 25.4 / DeviceDpi);
+        try
+        {
+            rdp.UpdateSessionDisplaySettings((uint)size.Width, (uint)size.Height, widthMm, heightMm, 0, desktopScale, deviceScale);
+            _lastRemote = (size, DeviceDpi);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            // 接続の直後はまだ変えられないことがあるので、少し待ってもう一度。
+            // 接続先が対応していないときは、そのまま (元の大きさ) にする。
+            if (LoggedInAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(15))
+            {
+                _resizeTimer.Interval = 1000;
+                _resizeTimer.Start();
+            }
+        }
+    }
+
+    private void OnRdpDisconnected(AxMsRdpClient9NotSafeForScripting rdp, int reason, string? message = null)
+    {
+        // 自分で閉じた・作り直したあとのイベントは扱わない (解放済みのコントロールに触らない)
+        if (_closed || !ReferenceEquals(rdp, _rdp) || IsDisposed)
+        {
+            return;
+        }
+
+        var wasConnected = IsConnected;
+        IsConnected = false;
+        LastDisconnectReason = reason;
+        LastLogonFailure = wasConnected ? RdpLogonFailure.None : RdpLogonFailures.Classify(reason);
+        if (message is null && LastLogonFailure != RdpLogonFailure.None)
+        {
+            message = RdpLogonFailures.Describe(LastLogonFailure, reason);
+        }
+
+        message ??= DescribeDisconnect(rdp, reason, wasConnected);
+
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        BeginInvoke(() =>
+        {
+            if (_closed || IsDisposed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
+            DisposeRdp();
+            IsActive = false;
+            ShowOverlay(message, showReconnect: true, showEdit: LastLogonFailure is RdpLogonFailure.WrongCredentials or RdpLogonFailure.PasswordExpired);
+            Disconnected?.Invoke(this, message);
+        });
+    }
+
+    private static string DescribeDisconnect(AxMsRdpClient9NotSafeForScripting rdp, int reason, bool wasConnected)
+    {
+        // 1: こちらから切断、2: 接続先でログオフや切断、3: 接続先から切断
+        if (reason is 1 or 2 or 3 && wasConnected)
+        {
+            return "切断しました。";
+        }
+
+        string? detail = null;
+        try
+        {
+            detail = rdp.GetErrorDescription((uint)reason, (uint)rdp.ExtendedDisconnectReason);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+        }
+
+        return string.IsNullOrWhiteSpace(detail)
+            ? $"接続できませんでした (理由コード {reason})。"
+            : $"接続できませんでした。\n{detail}";
+    }
+
+    /// <summary>
+    /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
+    /// すでに解放されていても例外は外に出さない。
+    /// </summary>
+    private void DisposeRdp()
+    {
+        if (_rdp is null)
+        {
+            return;
+        }
+
+        var rdp = _rdp;
+        _rdp = null;
+
+        if (!rdp.IsDisposed)
+        {
+            try
+            {
+                if (rdp.Connected != 0)
+                {
+                    rdp.Disconnect();
+                }
+            }
+            catch (Exception ex) when (IsComFailure(ex))
+            {
+            }
+        }
+
+        try
+        {
+            Controls.Remove(rdp);
+            rdp.Dispose();
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+        }
+    }
+#endif
+
+    private void ShowOverlay(string message, bool showReconnect, bool showEdit = false)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _overlay.Text = message;
+        _overlay.Visible = true;
+        _overlay.BringToFront();
+        _reconnectButton.Visible = showReconnect;
+        _reconnectButton.Text = showEdit ? "同じパスワードで再接続" : "再接続";
+        _reconnectButton.BringToFront();
+        _editButton.Visible = showEdit;
+        _editButton.BringToFront();
+        _closeButton.Visible = showReconnect;
+        _closeButton.BringToFront();
+        OnResize(EventArgs.Empty);
+    }
+
+    private void HideOverlay()
+    {
+        _overlay.Visible = false;
+        _reconnectButton.Visible = false;
+        _editButton.Visible = false;
+        _closeButton.Visible = false;
+    }
+}
