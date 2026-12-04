@@ -35,7 +35,7 @@ internal sealed class MainForm : Form
         _vault = vault;
         _sources = sources;
 
-        Text = $"{Ui.AppName} - ホスト一覧";
+        Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(900, 520);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;

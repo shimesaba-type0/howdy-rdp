@@ -34,6 +34,19 @@ jobs:
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           & $vswhere -latest -prerelease -products * -format text | Select-String -Pattern 'displayName|installationVersion'
 
+      # バージョンは 0.1.<実行番号>。どのコミットから作ったかも残す。
+      - name: Version
+        shell: pwsh
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $version = "0.1.$env:RUN_NUMBER"
+          $sha = $env:COMMIT_SHA.Substring(0, 7)
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_COMMIT=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "howdy-rdp $version ($sha)"
+
       - name: Test (core)
         run: dotnet test tests/HowdyRdp.Core.Tests/HowdyRdp.Core.Tests.csproj -c Release
 
@@ -60,9 +73,13 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true `
             -p:DebugType=none `
+            -p:Version=$env:APP_VERSION `
+            -p:InformationalVersion="$env:APP_VERSION+$env:APP_COMMIT" `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
             -p:PublishDir="$env:GITHUB_WORKSPACE\publish\"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem publish | Format-Table Name, Length
+          (Get-Item publish\howdy-rdp.exe).VersionInfo | Format-List FileVersion, ProductVersion
 
       - name: Checksum
         shell: pwsh
@@ -72,7 +89,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: howdy-rdp-win-x64
+          name: howdy-rdp-${{ env.APP_VERSION }}-${{ env.APP_COMMIT }}-win-x64
           path: publish/
           if-no-files-found: error
           retention-days: 14

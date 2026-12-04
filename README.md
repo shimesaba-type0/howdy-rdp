@@ -23,7 +23,7 @@
 
 ## 使い方
 
-1. GitHub の **Actions** → **build** の最新の実行を開き、**Artifacts** の `howdy-rdp-win-x64` をダウンロードして展開します。
+1. GitHub の **Actions** → **build** の最新の実行を開き、**Artifacts** の `howdy-rdp-0.1.<番号>-<コミット>-win-x64` をダウンロードして展開します。バージョンはホスト一覧のタイトルと、exe のプロパティ (詳細) にも出ます。
 2. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
    - 署名していない exe なので、初回は SmartScreen の警告が出ます。
    - `SHA256SUMS.txt` でファイルが壊れていないか確かめられます。

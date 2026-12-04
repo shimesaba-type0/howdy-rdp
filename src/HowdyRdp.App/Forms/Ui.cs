@@ -5,6 +5,25 @@ internal static class Ui
 {
     public const string AppName = "howdy-rdp";
 
+    /// <summary>画面に出すバージョン。CI のビルドでは「0.1.12 (abc1234)」の形になる。</summary>
+    public static string AppVersion { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        var info = typeof(Ui).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion ?? "0.0.0";
+        var plus = info.IndexOf('+');
+        if (plus < 0)
+        {
+            return info;
+        }
+
+        var commit = info[(plus + 1)..];
+        return $"{info[..plus]} ({commit[..Math.Min(7, commit.Length)]})";
+    }
+
     public static Label Caption(string text) => new()
     {
         Text = text,
