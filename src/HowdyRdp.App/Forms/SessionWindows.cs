@@ -12,12 +12,13 @@ namespace HowdyRdp.App.Forms;
 internal sealed class SessionWindows
 {
     private readonly List<SessionForm> _forms = [];
-    private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
+    private readonly Func<HostEntry, RdpSessionControl, bool, Task> _reconnect;
     private readonly Action<string> _status;
     private readonly ConnectionLog _log;
     private readonly Func<HostEntry, HostLook> _look;
 
-    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
+    /// <param name="reconnect">再接続する。3 つめが true なら、保存したパスワードを使わず入れ直してもらう。</param>
+    public SessionWindows(Func<HostEntry, RdpSessionControl, bool, Task> reconnect, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
     {
         _reconnect = reconnect;
         _status = status;
@@ -68,6 +69,11 @@ internal sealed class SessionWindows
                 session.Host,
                 session.ConnectionId);
             entry.Reason = session.LastDisconnectReason;
+            if (session.LastLogonFailure != RdpLogonFailure.None)
+            {
+                entry.LogonFailure = session.LastLogonFailure.ToString();
+            }
+
             entry.Message = message.Replace('\n', ' ');
             entry.DurationSeconds = DurationOf(session);
             _log.Write(entry);
@@ -82,7 +88,11 @@ internal sealed class SessionWindows
         session.ReconnectRequested += async (_, _) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: false);
-            await _reconnect(session.Host, session);
+            await _reconnect(session.Host, session, false);
+        };
+        session.ReenterPasswordRequested += async (_, _) =>
+        {
+            await _reconnect(session.Host, session, true);
         };
         return session;
     }

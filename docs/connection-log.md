@@ -36,6 +36,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `hostId` / `host` / `hostName` / `port` / `userName` | 接続先 (表示名、ホスト名、ポート、ユーザー名) |
 | `source` | パスワードの保管先 (`BuiltIn` / `KeePassXc`) |
 | `reason` | RDP コントロールの切断理由のコード |
+| `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
 | `message` | 画面に出した説明 |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
 | `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`0.1.11+コミット`) |
@@ -50,6 +51,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `failed` | ログオンまで行かずに失敗した |
 | `closed` | 接続中 (または接続の途中) にタブやウィンドウを閉じた |
 | `credential_not_used` | 本人確認のキャンセルなどで、パスワードを取り出さなかった (接続はしていない) |
+| `password_reentered` | ログオンに失敗したあと、セッションの画面からパスワードを入れ直した (内蔵に保存し直したかどうかを `message` に書く。パスワードは書かない) |
 
 ## 例
 

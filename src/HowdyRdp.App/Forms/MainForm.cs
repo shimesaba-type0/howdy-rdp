@@ -40,7 +40,7 @@ internal sealed class MainForm : Form
         _vault = vault;
         _sources = sources;
 
-        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message), log, LookOf);
+        _windows = new SessionWindows((h, session, reenter) => ConnectAsync(h, session, reenter), message => UpdateStatus(message), log, LookOf);
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(900, 520);
@@ -620,8 +620,11 @@ internal sealed class MainForm : Form
         }
     }
 
-    /// <summary>パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。</summary>
-    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing)
+    /// <summary>
+    /// パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。
+    /// reenter が true なら (ログオンに失敗したあと)、保存したパスワードは使わず入れ直してもらい、内蔵に保存し直す。
+    /// </summary>
+    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing, bool reenter = false)
     {
         if (_busy)
         {
@@ -633,6 +636,19 @@ internal sealed class MainForm : Form
         string? password = null;
         try
         {
+            if (reenter)
+            {
+                password = await ReenterPasswordAsync(host, existing);
+                if (password is null)
+                {
+                    return;
+                }
+
+                OpenSession(host, password, existing);
+                UpdateStatus($"{host.Title} に接続しています…");
+                return;
+            }
+
             UpdateStatus($"{host.Title}: パスワードを取り出しています…");
             var result = await _sources.Get(host.Source).GetPasswordAsync(host);
 
@@ -690,6 +706,36 @@ internal sealed class MainForm : Form
             password = null;
             _busy = false;
         }
+    }
+
+    /// <summary>
+    /// ログオンに失敗したあと、セッションの画面からパスワードを入れ直す。内蔵なら Hello で確認して保存し直す。
+    /// 自動ではやり直さない (間違いが重なって、接続先のアカウントがロックされないように)。
+    /// </summary>
+    private async Task<string?> ReenterPasswordAsync(HostEntry host, RdpSessionControl? session)
+    {
+        var builtIn = host.Source == CredentialSourceKind.BuiltIn;
+        using var form = new PasswordPromptForm(
+            host.Title,
+            host.UserName,
+            $"{host.Title} にログオンできませんでした。正しいパスワードを入れてください。",
+            canSave: builtIn);
+        if (form.ShowDialog((IWin32Window?)session?.FindForm() ?? this) != DialogResult.OK)
+        {
+            return null;
+        }
+
+        var password = form.Password;
+        var saved = false;
+        if (builtIn && form.SaveToVault && (_vault.IsInitialized || ConfirmFirstKey()))
+        {
+            saved = await RunVaultOperationAsync(() => _vault.SetPasswordAsync(host.Id, password), "パスワードを暗号化して保存し直しました。");
+        }
+
+        var entry = ConnectionLogEntry.For(ConnectionEvents.PasswordReentered, host, session?.ConnectionId);
+        entry.Message = saved ? "パスワードを入れ直し、内蔵に保存し直しました。" : "パスワードを入れ直しました (保存はしていません)。";
+        _log.Write(entry);
+        return password;
     }
 
     private string? AskPassword(HostEntry host, out bool save)

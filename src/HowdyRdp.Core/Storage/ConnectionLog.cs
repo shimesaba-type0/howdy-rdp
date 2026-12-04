@@ -25,6 +25,9 @@ public static class ConnectionEvents
 
     /// <summary>パスワードを取り出せなかった、または本人確認がキャンセルされた。接続はしていない。</summary>
     public const string CredentialNotUsed = "credential_not_used";
+
+    /// <summary>ログオンに失敗したあと、セッションの画面からパスワードを入れ直した (中身は書かない)。</summary>
+    public const string PasswordReentered = "password_reentered";
 }
 
 /// <summary>接続ログの 1 行。パスワードは持たない。</summary>
@@ -51,6 +54,9 @@ public sealed class ConnectionLogEntry
 
     /// <summary>RDP コントロールの切断理由のコード。</summary>
     public int? Reason { get; set; }
+
+    /// <summary>ログオンの失敗の種類 (WrongCredentials、LockedOut など)。ログオンの失敗でなければ null。</summary>
+    public string? LogonFailure { get; set; }
 
     public string? Message { get; set; }
 

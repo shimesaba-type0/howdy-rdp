@@ -14,6 +14,7 @@ internal sealed class RdpSessionControl : UserControl
 {
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
+    private readonly Button _reenterButton;
     private bool _closed;
 
     /// <summary>リサイズが落ち着いてから、リモートの解像度を合わせるためのタイマー。</summary>
@@ -47,6 +48,14 @@ internal sealed class RdpSessionControl : UserControl
             BackColor = SystemColors.Control,
         };
         _reconnectButton.Click += (_, _) => ReconnectRequested?.Invoke(this, EventArgs.Empty);
+        _reenterButton = new Button
+        {
+            Text = "パスワードを入れ直す",
+            AutoSize = true,
+            Visible = false,
+            BackColor = SystemColors.Control,
+        };
+        _reenterButton.Click += (_, _) => ReenterPasswordRequested?.Invoke(this, EventArgs.Empty);
         _resizeTimer.Tick += (_, _) =>
         {
             _resizeTimer.Stop();
@@ -55,6 +64,7 @@ internal sealed class RdpSessionControl : UserControl
 #endif
         };
         Controls.Add(_reconnectButton);
+        Controls.Add(_reenterButton);
         Controls.Add(_overlay);
     }
 
@@ -78,6 +88,9 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>最後の切断の理由コード。</summary>
     public int LastDisconnectReason { get; private set; }
 
+    /// <summary>最後の切断がログオンの失敗なら、その種類。</summary>
+    public RdpLogonFailure LastLogonFailure { get; private set; }
+
     /// <summary>接続を始めてから、まだ切断も閉じもしていない。</summary>
     public bool IsActive { get; private set; }
 
@@ -96,6 +109,9 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>切断後に「再接続」が押された。パスワードは取り出し直す。</summary>
     public event EventHandler? ReconnectRequested;
 
+    /// <summary>ログオンに失敗したあと「パスワードを入れ直す」が押された。</summary>
+    public event EventHandler? ReenterPasswordRequested;
+
     public void Connect(HostEntry host, string password, RdpOptions options)
     {
         if (_closed)
@@ -107,6 +123,7 @@ internal sealed class RdpSessionControl : UserControl
         Options = options;
         ConnectionId = Guid.NewGuid();
         LoggedInAt = null;
+        LastLogonFailure = RdpLogonFailure.None;
         IsActive = true;
         Connecting?.Invoke(this, EventArgs.Empty);
         HideOverlay();
@@ -159,7 +176,19 @@ internal sealed class RdpSessionControl : UserControl
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, (Height / 2) + 40);
+        // ボタンは説明の下に横に並べる (「パスワードを入れ直す」は出ているときだけ)
+        var top = (Height / 2) + 70;
+        if (_reenterButton.Visible)
+        {
+            var total = _reenterButton.Width + 12 + _reconnectButton.Width;
+            var left = (Width - total) / 2;
+            _reenterButton.Location = new Point(left, top);
+            _reconnectButton.Location = new Point(left + _reenterButton.Width + 12, top);
+        }
+        else
+        {
+            _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, top);
+        }
 
         // 大きさを変えている途中は送らず、止まってから送る
         if (IsConnected)
@@ -351,6 +380,18 @@ internal sealed class RdpSessionControl : UserControl
         nonScriptable4.AllowCredentialSaving = false;
         nonScriptable4.PromptForCredentials = false;
 
+        // パスワードが違ったときに Windows の「お使いの資格情報は機能しませんでした」を出さない。
+        // 出すと、Hello を通らずにパスワードを入れられ、「このアカウントを記憶する」で資格情報マネージャーに入ってしまう。
+        // 出さなければ接続は失敗で終わり、howdy-rdp の画面から入れ直す。
+        try
+        {
+            ((IMsRdpClientNonScriptable5)ocx).AllowPromptingForCredentials = false;
+        }
+        catch (Exception ex) when (ex is InvalidCastException || IsComFailure(ex))
+        {
+            // 古い RDP コントロール。上の PromptForCredentials だけで接続する
+        }
+
         // このコンピューターの表示スケールをリモートにも使う (mstsc と同じ)
         try
         {
@@ -424,6 +465,12 @@ internal sealed class RdpSessionControl : UserControl
         var wasConnected = IsConnected;
         IsConnected = false;
         LastDisconnectReason = reason;
+        LastLogonFailure = wasConnected ? RdpLogonFailure.None : RdpLogonFailures.Classify(reason);
+        if (message is null && LastLogonFailure != RdpLogonFailure.None)
+        {
+            message = RdpLogonFailures.Describe(LastLogonFailure, reason);
+        }
+
         message ??= DescribeDisconnect(rdp, reason, wasConnected);
 
         if (!IsHandleCreated)
@@ -440,7 +487,7 @@ internal sealed class RdpSessionControl : UserControl
 
             DisposeRdp();
             IsActive = false;
-            ShowOverlay(message, showReconnect: true);
+            ShowOverlay(message, showReconnect: true, showReenter: LastLogonFailure is RdpLogonFailure.WrongCredentials or RdpLogonFailure.PasswordExpired);
             Disconnected?.Invoke(this, message);
         });
     }
@@ -506,7 +553,7 @@ internal sealed class RdpSessionControl : UserControl
     }
 #endif
 
-    private void ShowOverlay(string message, bool showReconnect)
+    private void ShowOverlay(string message, bool showReconnect, bool showReenter = false)
     {
         if (IsDisposed)
         {
@@ -517,7 +564,10 @@ internal sealed class RdpSessionControl : UserControl
         _overlay.Visible = true;
         _overlay.BringToFront();
         _reconnectButton.Visible = showReconnect;
+        _reconnectButton.Text = showReenter ? "同じパスワードで再接続" : "再接続";
         _reconnectButton.BringToFront();
+        _reenterButton.Visible = showReenter;
+        _reenterButton.BringToFront();
         OnResize(EventArgs.Empty);
     }
 
@@ -525,5 +575,6 @@ internal sealed class RdpSessionControl : UserControl
     {
         _overlay.Visible = false;
         _reconnectButton.Visible = false;
+        _reenterButton.Visible = false;
     }
 }
