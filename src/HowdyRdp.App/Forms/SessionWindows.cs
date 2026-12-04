@@ -90,6 +90,7 @@ internal sealed class SessionWindows
             FormOf(session)?.RefreshSession(session, disconnected: false);
             await _reconnect(session.Host, session, false);
         };
+        session.CloseRequested += (_, _) => FormOf(session)?.CloseSession(session);
         session.ReenterPasswordRequested += async (_, _) =>
         {
             await _reconnect(session.Host, session, true);

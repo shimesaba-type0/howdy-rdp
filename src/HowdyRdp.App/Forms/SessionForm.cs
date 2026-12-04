@@ -368,6 +368,10 @@ internal sealed class SessionForm : Form
         }
     }
 
+    /// <summary>このセッションのタブを閉じる (最後のタブならウィンドウも閉じる)。</summary>
+    public void CloseSession(RdpSessionControl session) =>
+        CloseTab(_tabs.TabPages.Cast<TabPage>().FirstOrDefault(p => p.Controls.Contains(session)));
+
     private void CloseTab(TabPage? page)
     {
         if (page is null)

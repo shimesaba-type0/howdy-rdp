@@ -15,6 +15,7 @@ internal sealed class RdpSessionControl : UserControl
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
     private readonly Button _reenterButton;
+    private readonly Button _closeButton;
     private bool _closed;
 
     /// <summary>リサイズが落ち着いてから、リモートの解像度を合わせるためのタイマー。</summary>
@@ -56,6 +57,16 @@ internal sealed class RdpSessionControl : UserControl
             BackColor = SystemColors.Control,
         };
         _reenterButton.Click += (_, _) => ReenterPasswordRequested?.Invoke(this, EventArgs.Empty);
+        _closeButton = new Button
+        {
+            Text = "閉じる",
+            AutoSize = true,
+            Visible = false,
+            BackColor = SystemColors.Control,
+        };
+
+        // ボタンの中から自分のタブを破棄しないよう、クリックの処理が終わってから閉じる
+        _closeButton.Click += (_, _) => BeginInvoke(() => CloseRequested?.Invoke(this, EventArgs.Empty));
         _resizeTimer.Tick += (_, _) =>
         {
             _resizeTimer.Stop();
@@ -65,6 +76,7 @@ internal sealed class RdpSessionControl : UserControl
         };
         Controls.Add(_reconnectButton);
         Controls.Add(_reenterButton);
+        Controls.Add(_closeButton);
         Controls.Add(_overlay);
     }
 
@@ -111,6 +123,9 @@ internal sealed class RdpSessionControl : UserControl
 
     /// <summary>ログオンに失敗したあと「パスワードを入れ直す」が押された。</summary>
     public event EventHandler? ReenterPasswordRequested;
+
+    /// <summary>切断後の画面で「閉じる」が押された (タブを閉じる)。</summary>
+    public event EventHandler? CloseRequested;
 
     public void Connect(HostEntry host, string password, RdpOptions options)
     {
@@ -176,18 +191,14 @@ internal sealed class RdpSessionControl : UserControl
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        // ボタンは説明の下に横に並べる (「パスワードを入れ直す」は出ているときだけ)
+        // ボタンは説明の下に横に並べる (出ているものだけ)
         var top = (Height / 2) + 70;
-        if (_reenterButton.Visible)
+        var buttons = new[] { _reenterButton, _reconnectButton, _closeButton }.Where(b => b.Visible).ToList();
+        var left = (Width - (buttons.Sum(b => b.Width) + (12 * Math.Max(0, buttons.Count - 1)))) / 2;
+        foreach (var button in buttons)
         {
-            var total = _reenterButton.Width + 12 + _reconnectButton.Width;
-            var left = (Width - total) / 2;
-            _reenterButton.Location = new Point(left, top);
-            _reconnectButton.Location = new Point(left + _reenterButton.Width + 12, top);
-        }
-        else
-        {
-            _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, top);
+            button.Location = new Point(left, top);
+            left += button.Width + 12;
         }
 
         // 大きさを変えている途中は送らず、止まってから送る
@@ -568,6 +579,8 @@ internal sealed class RdpSessionControl : UserControl
         _reconnectButton.BringToFront();
         _reenterButton.Visible = showReenter;
         _reenterButton.BringToFront();
+        _closeButton.Visible = showReconnect;
+        _closeButton.BringToFront();
         OnResize(EventArgs.Empty);
     }
 
@@ -576,5 +589,6 @@ internal sealed class RdpSessionControl : UserControl
         _overlay.Visible = false;
         _reconnectButton.Visible = false;
         _reenterButton.Visible = false;
+        _closeButton.Visible = false;
     }
 }
