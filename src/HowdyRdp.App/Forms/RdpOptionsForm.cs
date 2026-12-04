@@ -55,9 +55,9 @@ internal sealed class RdpOptionsForm : Form
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
         tabs.TabPages.Add(Page("画面",
-            Ui.Caption("リモートの画面の大きさ"),
+            Ui.Caption("最初のウィンドウの大きさ"),
             _resolution,
-            Ui.Note("ウィンドウがこれより小さいときは、縮小して全体を表示します。howdy-rdp は全画面にしないので、「すべてのモニターを使用する」はありません。"),
+            Ui.Note("セッションのウィンドウをこの大きさで開きます (画面に入らないときは入る大きさで)。ウィンドウの大きさを変えると、リモートの解像度もそれに合わせます (縮小はしないので、文字がにじみません)。howdy-rdp は全画面にしないので、「すべてのモニターを使用する」はありません。"),
             Ui.Caption("色の深度"),
             _colorDepth));
         tabs.TabPages.Add(Page("ローカル リソース",

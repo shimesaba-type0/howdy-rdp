@@ -16,6 +16,10 @@ internal sealed class RdpSessionControl : UserControl
     private readonly Button _reconnectButton;
     private bool _closed;
 
+    /// <summary>リサイズが落ち着いてから、リモートの解像度を合わせるためのタイマー。</summary>
+    private readonly System.Windows.Forms.Timer _resizeTimer = new() { Interval = 400 };
+    private (Size Size, int Dpi) _lastRemote;
+
 #if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
 #endif
@@ -43,6 +47,13 @@ internal sealed class RdpSessionControl : UserControl
             BackColor = SystemColors.Control,
         };
         _reconnectButton.Click += (_, _) => ReconnectRequested?.Invoke(this, EventArgs.Empty);
+        _resizeTimer.Tick += (_, _) =>
+        {
+            _resizeTimer.Stop();
+#if !NO_RDP_COM
+            UpdateRemoteSize();
+#endif
+        };
         Controls.Add(_reconnectButton);
         Controls.Add(_overlay);
     }
@@ -149,12 +160,58 @@ internal sealed class RdpSessionControl : UserControl
     {
         base.OnResize(e);
         _reconnectButton.Location = new Point((Width - _reconnectButton.Width) / 2, (Height / 2) + 40);
+
+        // 大きさを変えている途中は送らず、止まってから送る
+        if (IsConnected)
+        {
+            _resizeTimer.Interval = 400;
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        }
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        if (IsConnected)
+        {
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// リモートの画面の大きさ。ウィンドウの中の大きさそのまま (縮小や拡大はしない)。
+    /// 幅は偶数、200 から 8192 の間 (RDP の決まり)。
+    /// </summary>
+    private static Size RemoteSizeFor(Size client)
+    {
+        var width = Math.Clamp(client.Width, 200, 8192) & ~1;
+        var height = Math.Clamp(client.Height, 200, 8192);
+        return new Size(width, height);
+    }
+
+    /// <summary>
+    /// このコンピューターの表示スケール (125% など) を、リモートの拡大率にそのまま渡す。
+    /// DeviceScaleFactor は 100 / 140 / 180 のどれかにする決まり。
+    /// </summary>
+    private (uint Desktop, uint Device) ScaleFactors()
+    {
+        var desktop = (uint)Math.Clamp((int)Math.Round(DeviceDpi * 100 / 96.0), 100, 500);
+        var device = desktop switch
+        {
+            < 125 => 100u,
+            < 175 => 140u,
+            _ => 180u,
+        };
+        return (desktop, device);
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            _resizeTimer.Dispose();
             Shutdown();
         }
 
@@ -222,6 +279,10 @@ internal sealed class RdpSessionControl : UserControl
             IsConnected = true;
             LoggedInAt = DateTimeOffset.Now;
             LoggedIn?.Invoke(this, EventArgs.Empty);
+
+            // 接続中にウィンドウの大きさが変わっていたら合わせる
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
         };
         rdp.OnDisconnected += (_, e) => OnRdpDisconnected(rdp, e.discReason);
         rdp.OnFatalError += (_, e) => OnRdpDisconnected(rdp, -1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
@@ -237,15 +298,21 @@ internal sealed class RdpSessionControl : UserControl
         var o = Options;
 
         // 画面
-        rdp.DesktopWidth = o.DesktopWidth;
-        rdp.DesktopHeight = o.DesktopHeight;
+        // 最初の解像度は、いまのウィンドウの中の大きさ (ウィンドウは設定の解像度に合わせて開いている)。
+        // 縮小して表示するとにじむので、リモート側をウィンドウに合わせる。
+        var remote = ClientSize.Width >= 200 && ClientSize.Height >= 200
+            ? RemoteSizeFor(ClientSize)
+            : new Size(o.DesktopWidth, o.DesktopHeight);
+        rdp.DesktopWidth = remote.Width;
+        rdp.DesktopHeight = remote.Height;
+        _lastRemote = (remote, DeviceDpi);
         rdp.ColorDepth = o.ColorDepth;
 
         var advanced = rdp.AdvancedSettings9;
         advanced.RDPPort = Host.Port;
         advanced.EnableCredSspSupport = true; // NLA
         advanced.AuthenticationLevel = 2;     // サーバーの認証に失敗したら警告を出す (mstsc の既定と同じ)
-        advanced.SmartSizing = true;          // ウィンドウが小さいときは縮小して全体を見せる
+        advanced.SmartSizing = false;         // 縮小するとにじんで重くなるので、しない (解像度をウィンドウに合わせる)
 
         // ローカル リソース
         advanced.RedirectClipboard = o.RedirectClipboard;
@@ -270,10 +337,66 @@ internal sealed class RdpSessionControl : UserControl
         nonScriptable4.AllowCredentialSaving = false;
         nonScriptable4.PromptForCredentials = false;
 
+        // このコンピューターの表示スケールをリモートにも使う (mstsc と同じ)
+        try
+        {
+            var (desktopScale, deviceScale) = ScaleFactors();
+            var extended = (IMsRdpExtendedSettings)ocx;
+            object desktopValue = desktopScale;
+            object deviceValue = deviceScale;
+            extended.set_Property("DesktopScaleFactor", ref desktopValue);
+            extended.set_Property("DeviceScaleFactor", ref deviceValue);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            // 古い RDP コントロールでは使えない。100% のまま接続する
+        }
+
         // パスワードはここでコントロールに渡すだけ
         ((IMsTscNonScriptable)ocx).ClearTextPassword = password;
 
         rdp.Connect();
+    }
+
+    /// <summary>
+    /// ウィンドウの大きさに合わせて、リモートの解像度を変える (mstsc の動的な解像度と同じ)。
+    /// 接続先が Windows 8.1 / Server 2012 R2 より古いと変えられないので、そのときは元の大きさのまま
+    /// (縮小せず、はみ出した分はスクロール バーで見る)。
+    /// </summary>
+    private void UpdateRemoteSize()
+    {
+        var rdp = _rdp;
+        if (rdp is null || !IsConnected || _closed || ClientSize.Width < 50 || ClientSize.Height < 50)
+        {
+            return;
+        }
+
+        var size = RemoteSizeFor(ClientSize);
+        if (_lastRemote == (size, DeviceDpi))
+        {
+            return;
+        }
+
+        var (desktopScale, deviceScale) = ScaleFactors();
+
+        // 物理的な大きさはミリメートル
+        var widthMm = (uint)Math.Round(size.Width * 25.4 / DeviceDpi);
+        var heightMm = (uint)Math.Round(size.Height * 25.4 / DeviceDpi);
+        try
+        {
+            rdp.UpdateSessionDisplaySettings((uint)size.Width, (uint)size.Height, widthMm, heightMm, 0, desktopScale, deviceScale);
+            _lastRemote = (size, DeviceDpi);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            // 接続の直後はまだ変えられないことがあるので、少し待ってもう一度。
+            // 接続先が対応していないときは、そのまま (元の大きさ) にする。
+            if (LoggedInAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(15))
+            {
+                _resizeTimer.Interval = 1000;
+                _resizeTimer.Start();
+            }
+        }
     }
 
     private void OnRdpDisconnected(AxMsRdpClient9NotSafeForScripting rdp, int reason, string? message = null)
