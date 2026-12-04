@@ -30,6 +30,9 @@ public sealed class HostEntry
 
     public DateTimeOffset? LastConnected { get; set; }
 
+    /// <summary>このホストだけの接続設定。null なら設定画面の既定値を使う。</summary>
+    public RdpOptions? Rdp { get; set; }
+
     /// <summary>KeePassXC で照合するときの URL。</summary>
     public string KeePassXcUrl => $"rdp://{HostName}";
 
@@ -48,5 +51,13 @@ public sealed class HostEntry
         return (null, name);
     }
 
-    public HostEntry Clone() => (HostEntry)MemberwiseClone();
+    /// <summary>実際に使う接続設定 (このホストの設定、なければ既定値)。</summary>
+    public RdpOptions EffectiveRdp(RdpOptions defaults) => (Rdp ?? defaults).Clone().Normalize();
+
+    public HostEntry Clone()
+    {
+        var copy = (HostEntry)MemberwiseClone();
+        copy.Rdp = Rdp?.Clone();
+        return copy;
+    }
 }

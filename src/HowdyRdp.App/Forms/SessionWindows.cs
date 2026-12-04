@@ -1,0 +1,100 @@
+using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Models;
+
+namespace HowdyRdp.App.Forms;
+
+/// <summary>
+/// セッションのウィンドウ (<see cref="SessionForm"/>) をまとめて管理する。
+/// 新しい接続は「メインのウィンドウ」(いちばん最初に開いたもの) にタブで開く。
+/// タブは別のウィンドウへ切り離したり、メインのウィンドウへ戻したりできる。
+/// </summary>
+internal sealed class SessionWindows
+{
+    private readonly List<SessionForm> _forms = [];
+    private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
+    private readonly Action<string> _status;
+
+    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status)
+    {
+        _reconnect = reconnect;
+        _status = status;
+    }
+
+    public IEnumerable<RdpSessionControl> Sessions =>
+        _forms.Where(f => !f.IsDisposed).SelectMany(f => f.Sessions).ToList();
+
+    /// <summary>メインのウィンドウ。閉じられたら、次に古いウィンドウがメインになる。</summary>
+    public SessionForm? Primary => _forms.FirstOrDefault(f => !f.IsDisposed);
+
+    public bool IsPrimary(SessionForm form) => ReferenceEquals(Primary, form);
+
+    public SessionForm GetOrCreatePrimary() => Primary ?? Create();
+
+    /// <summary>新しいセッションを作る。どのウィンドウに入っても動くよう、イベントはここでつなぐ。</summary>
+    public RdpSessionControl NewSession(HostEntry host, RdpOptions options)
+    {
+        var session = new RdpSessionControl(host, options);
+        session.LoggedIn += (_, _) =>
+        {
+            FormOf(session)?.RefreshSession(session, disconnected: false);
+            _status($"{session.Host.Title} にログオンしました。");
+        };
+        session.Disconnected += (_, message) =>
+        {
+            FormOf(session)?.RefreshSession(session, disconnected: true);
+            _status($"{session.Host.Title}: {message.Replace('\n', ' ')}");
+        };
+        session.ReconnectRequested += async (_, _) =>
+        {
+            FormOf(session)?.RefreshSession(session, disconnected: false);
+            await _reconnect(session.Host, session);
+        };
+        return session;
+    }
+
+    /// <summary>タブを新しいウィンドウへ切り離す。接続はそのまま (つなぎ直さない)。</summary>
+    public void Detach(RdpSessionControl session)
+    {
+        var source = FormOf(session);
+        var target = Create();
+        target.FitTo(session.DesktopSize, source);
+        target.ShowAndActivate();
+        target.Adopt(session);
+        source?.RemoveEmptyTabs();
+    }
+
+    /// <summary>切り離したタブをメインのウィンドウへ戻す。</summary>
+    public void MoveToPrimary(RdpSessionControl session)
+    {
+        var source = FormOf(session);
+        var primary = Primary;
+        if (primary is null || ReferenceEquals(primary, source))
+        {
+            return;
+        }
+
+        primary.ShowAndActivate();
+        primary.Adopt(session);
+        source?.RemoveEmptyTabs();
+    }
+
+    /// <summary>確認なしで、すべてのセッションのウィンドウを閉じる (ホスト一覧で確認済みのとき)。</summary>
+    public void CloseAll()
+    {
+        foreach (var form in _forms.ToList())
+        {
+            form.CloseAll();
+        }
+    }
+
+    private SessionForm Create()
+    {
+        var form = new SessionForm(this);
+        form.FormClosed += (_, _) => _forms.Remove(form);
+        _forms.Add(form);
+        return form;
+    }
+
+    private static SessionForm? FormOf(RdpSessionControl session) =>
+        session.IsDisposed ? null : session.FindForm() as SessionForm;
+}

@@ -25,7 +25,7 @@ internal sealed class MainForm : Form
     };
     private readonly ToolStripTextBox _search = new() { Width = 200 };
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-    private SessionForm? _sessionForm;
+    private readonly SessionWindows _windows;
     private bool _busy;
 
     public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources)
@@ -35,10 +35,13 @@ internal sealed class MainForm : Form
         _vault = vault;
         _sources = sources;
 
+        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message));
+
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(900, 520);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
+        RestorePlacement();
 
         BuildList();
 
@@ -55,7 +58,7 @@ internal sealed class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var active = _sessionForm?.Sessions.Count(s => s.IsConnected) ?? 0;
+        var active = _windows.Sessions.Count(s => s.IsConnected);
         if (active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
         {
             e.Cancel = true;
@@ -68,7 +71,8 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
-        _sessionForm?.CloseAll();
+        SavePlacement();
+        _windows.CloseAll();
 
         _vault.ClearCache();
         base.OnFormClosed(e);
@@ -82,18 +86,30 @@ internal sealed class MainForm : Form
         _list.Columns.Add("保管先", 110);
         _list.Columns.Add("最終接続", 140);
         _list.ItemActivate += async (_, _) => await ConnectSelectedAsync();
-        _list.KeyDown += (_, e) =>
+        _list.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Delete)
             {
                 DeleteSelected();
             }
+            else if (e.KeyCode == Keys.F2)
+            {
+                await EditSelectedAsync();
+            }
         };
+
+        // 右クリックでも接続・編集・削除できるように
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
+        menu.Items.Add(new ToolStripMenuItem("削除", null, (_, _) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
+        menu.Opening += (_, e) => e.Cancel = SelectedHost() is null;
+        _list.ContextMenuStrip = menu;
 
         var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
         tools.Items.Add(new ToolStripButton("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
         tools.Items.Add(new ToolStripButton("追加", null, async (_, _) => await AddHostAsync()));
-        tools.Items.Add(new ToolStripButton("編集", null, async (_, _) => await EditSelectedAsync()));
+        tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
         tools.Items.Add(new ToolStripButton("削除", null, (_, _) => DeleteSelected()));
         tools.Items.Add(new ToolStripSeparator());
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
@@ -151,7 +167,7 @@ internal sealed class MainForm : Form
 
     private async Task AddHostAsync()
     {
-        using var form = new HostEditForm(null, hasStoredPassword: false);
+        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -171,7 +187,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        using var form = new HostEditForm(host, _vault.HasPassword(host.Id));
+        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -218,7 +234,10 @@ internal sealed class MainForm : Form
             return;
         }
 
-        _settings.Save(new AppSettings { HelloSkipMinutes = form.HelloSkipMinutes });
+        var settings = _settings.Current;
+        settings.HelloSkipMinutes = form.HelloSkipMinutes;
+        settings.DefaultRdp = form.DefaultRdp;
+        _settings.Save(settings);
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
         UpdateStatus();
@@ -308,6 +327,7 @@ internal sealed class MainForm : Form
         }
 
         _busy = true;
+        host = _hosts.Find(host.Id) ?? host; // 編集したあとなら、新しいホスト名や設定で接続する
         string? password = null;
         try
         {
@@ -377,23 +397,79 @@ internal sealed class MainForm : Form
 
     private void OpenSession(HostEntry host, string password, RdpSessionControl? existing)
     {
-        if (_sessionForm is null || _sessionForm.IsDisposed)
+        var options = host.EffectiveRdp(_settings.Current.DefaultRdp);
+
+        RdpSessionControl session;
+        SessionForm form;
+        if (existing is { IsDisposed: false } && existing.FindForm() is SessionForm current)
         {
-            _sessionForm = new SessionForm((h, session) => ConnectAsync(h, session));
-            _sessionForm.FormClosed += (_, _) => _sessionForm = null;
+            session = existing;
+            form = current;
+        }
+        else
+        {
+            form = _windows.GetOrCreatePrimary();
+            session = _windows.NewSession(host, options);
+            form.Adopt(session);
         }
 
-        var session = existing ?? _sessionForm.AddSession(host, message => UpdateStatus(message));
-        _sessionForm.SelectSession(session);
-        _sessionForm.ShowAndActivate();
+        form.SelectSession(session);
+        form.ShowAndActivate();
 
         try
         {
-            session.Connect(password);
+            session.Connect(host, password, options);
+            form.RefreshSession(session, disconnected: false);
         }
         catch (Exception ex) when (RdpSessionControl.IsComFailure(ex))
         {
-            Ui.Error(_sessionForm, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
+            Ui.Error(form, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
+        }
+    }
+
+    /// <summary>前回閉じたときの位置と大きさに戻す。画面の外になるときは中央のまま。</summary>
+    private void RestorePlacement()
+    {
+        var p = _settings.Current.MainWindow;
+        if (p is null || p.Width < 200 || p.Height < 150)
+        {
+            return;
+        }
+
+        var bounds = new Rectangle(p.X, p.Y, p.Width, p.Height);
+        var visible = Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(new Rectangle(bounds.X, bounds.Y, bounds.Width, 40)));
+        if (!visible)
+        {
+            return;
+        }
+
+        StartPosition = FormStartPosition.Manual;
+        Bounds = bounds;
+        if (p.Maximized)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
+    }
+
+    private void SavePlacement()
+    {
+        var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        var settings = _settings.Current;
+        settings.MainWindow = new WindowPlacement
+        {
+            X = bounds.X,
+            Y = bounds.Y,
+            Width = bounds.Width,
+            Height = bounds.Height,
+            Maximized = WindowState == FormWindowState.Maximized,
+        };
+        try
+        {
+            _settings.Save(settings);
+        }
+        catch (IOException)
+        {
+            // 位置を覚えられなくても終了は続ける
         }
     }
 

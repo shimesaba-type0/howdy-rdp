@@ -11,6 +11,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm(AppSettings current, int builtInCount)
     {
+        DefaultRdp = current.DefaultRdp.Clone();
         Ui.SetupDialog(this, "設定");
 
         foreach (var m in AppSettings.AllowedHelloSkipMinutes.Where(m => m > 0))
@@ -34,6 +35,26 @@ internal sealed class SettingsForm : Form
         layout.Controls.Add(skipRow);
         layout.Controls.Add(Ui.Note("省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。"));
 
+        layout.Controls.Add(Ui.Caption("接続の既定の設定"));
+        var rdpSummary = new Label { AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
+        var rdpButton = new Button { Text = "接続の設定…", AutoSize = true };
+        void UpdateRdpSummary() => rdpSummary.Text = $"{DefaultRdp.DesktopWidth} × {DefaultRdp.DesktopHeight}、{DefaultRdp.ColorDepth} ビット";
+        rdpButton.Click += (_, _) =>
+        {
+            using var form = new RdpOptionsForm("接続の既定の設定", DefaultRdp);
+            if (form.ShowDialog(this) == DialogResult.OK)
+            {
+                DefaultRdp = form.Options;
+                UpdateRdpSummary();
+            }
+        };
+        UpdateRdpSummary();
+        var rdpRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        rdpRow.Controls.Add(rdpButton);
+        rdpRow.Controls.Add(rdpSummary);
+        layout.Controls.Add(rdpRow);
+        layout.Controls.Add(Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。ホストの編集で、そのホストだけの設定にもできます。"));
+
         layout.Controls.Add(Ui.Caption("内蔵の保管先"));
         layout.Controls.Add(new Label { Text = $"保存済み {builtInCount} 件", AutoSize = true });
         var reset = new Button { Text = "鍵を作り直す…", AutoSize = true };
@@ -50,6 +71,8 @@ internal sealed class SettingsForm : Form
     }
 
     public bool ResetRequested { get; private set; }
+
+    public RdpOptions DefaultRdp { get; private set; }
 
     public int HelloSkipMinutes => _skip.Checked && _minutes.SelectedItem is int m ? m : 0;
 }

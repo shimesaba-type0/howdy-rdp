@@ -1,66 +1,95 @@
 using HowdyRdp.App.Rdp;
-using HowdyRdp.Core.Models;
 
 namespace HowdyRdp.App.Forms;
 
 /// <summary>
 /// RDP のセッションを開くウィンドウ。ホスト一覧とは別のウィンドウで、セッションはこの中にタブで並ぶ。
-/// 最初の大きさは、リモートの画面 (1920×1080) がそのまま入る大きさ。全画面にはしない。
+/// 最初の大きさは、リモートの画面がそのまま入る大きさ。全画面にはしない。
 /// </summary>
 internal sealed class SessionForm : Form
 {
-    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+    /// <summary>タブの幅 (Chromium の標準のタブくらい)。</summary>
+    private const int TabWidth = 240;
+
+    private readonly TabControl _tabs = new()
+    {
+        Dock = DockStyle.Fill,
+        SizeMode = TabSizeMode.Fixed,
+        DrawMode = TabDrawMode.OwnerDrawFixed,
+        ShowToolTips = true,
+    };
+    private readonly ToolStrip _toolbar = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4, 2, 4, 2) };
     private readonly ContextMenuStrip _tabMenu = new();
-    private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
+    private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
+    private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
+    private readonly SessionWindows _windows;
     private bool _sized;
     private bool _closeWithoutAsking;
 
-    public SessionForm(Func<HostEntry, RdpSessionControl, Task> reconnect)
+    public SessionForm(SessionWindows windows)
     {
-        _reconnect = reconnect;
+        _windows = windows;
         Text = $"{Ui.AppName} - セッション";
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; // リモートの画面はピクセルで合わせる
 
         _tabs.MouseUp += OnTabsMouseUp;
+        _tabs.DrawItem += OnDrawTab;
+        UpdateTabSize();
+        DpiChanged += (_, _) => UpdateTabSize();
+
+        var keys = new ToolStripDropDownButton("キーを送る");
+        keys.DropDownItems.Add("Ctrl + Alt + Del", null, (_, _) => SendKeys("Ctrl + Alt + Del", RdpKeys.Ctrl, RdpKeys.Alt, RdpKeys.Delete));
+        keys.DropDownItems.Add("Ctrl + Shift + Esc (タスク マネージャー)", null, (_, _) => SendKeys("Ctrl + Shift + Esc", RdpKeys.Ctrl, RdpKeys.Shift, RdpKeys.Escape));
+        keys.DropDownItems.Add("Alt + Tab", null, (_, _) => SendKeys("Alt + Tab", RdpKeys.Alt, RdpKeys.Tab));
+        _toolbar.Items.Add(keys);
         _tabs.SelectedIndexChanged += (_, _) => UpdateTitle();
+
+        _detachItem.Click += (_, _) => WithSelectedSession(_windows.Detach);
+        _backItem.Click += (_, _) => WithSelectedSession(_windows.MoveToPrimary);
+        _tabMenu.Items.Add(_detachItem);
+        _tabMenu.Items.Add(_backItem);
+        _tabMenu.Items.Add(new ToolStripSeparator());
         _tabMenu.Items.Add("タブを閉じる", null, (_, _) => CloseTab(_tabs.SelectedTab));
+        _tabMenu.Opening += (_, _) =>
+        {
+            // 1 つしかタブがないときは、切り離しても同じなので出さない
+            _detachItem.Enabled = _tabs.TabCount > 1;
+            _backItem.Visible = !_windows.IsPrimary(this);
+        };
         Controls.Add(_tabs);
+        Controls.Add(_toolbar);
     }
 
     public IEnumerable<RdpSessionControl> Sessions =>
         _tabs.TabPages.Cast<TabPage>().SelectMany(p => p.Controls.OfType<RdpSessionControl>());
 
-    /// <summary>新しいタブを作ってセッションを返す。接続は呼び出し側で始める。</summary>
-    public RdpSessionControl AddSession(HostEntry host, Action<string> status)
+    /// <summary>セッションをこのウィンドウの新しいタブに入れる。ほかのウィンドウにあったものはそこから移る。</summary>
+    public void Adopt(RdpSessionControl session)
     {
-        var page = new TabPage(host.Title) { ToolTipText = host.HostName };
-        var session = new RdpSessionControl(host);
-        session.LoggedIn += (_, _) => status($"{host.Title} にログオンしました。");
-        session.Disconnected += (_, message) =>
-        {
-            page.Text = host.Title + " (切断)";
-            UpdateTitle();
-            status($"{host.Title}: {message.Replace('\n', ' ')}");
-        };
-        session.ReconnectRequested += async (_, _) =>
-        {
-            page.Text = host.Title;
-            UpdateTitle();
-            await _reconnect(host, session);
-        };
-        page.Controls.Add(session);
+        var page = new TabPage(session.Host.Title) { ToolTipText = $"{session.Host.Title} ({session.Host.HostName})" };
         _tabs.TabPages.Add(page);
+        page.Controls.Add(session);
         _tabs.SelectedTab = page;
 
         if (!_sized)
         {
-            FitToRemoteDesktop();
-            _sized = true;
+            FitTo(session.DesktopSize, null);
         }
 
         UpdateTitle();
-        return session;
+    }
+
+    /// <summary>タブの見出しを今の状態に合わせる (切断・再接続・ホスト名の変更)。</summary>
+    public void RefreshSession(RdpSessionControl session, bool disconnected)
+    {
+        if (session.Parent is TabPage page)
+        {
+            page.Text = session.Host.Title + (disconnected ? " (切断)" : "");
+            page.ToolTipText = $"{session.Host.Title} ({session.Host.HostName})";
+        }
+
+        UpdateTitle();
     }
 
     public void ShowAndActivate()
@@ -78,6 +107,14 @@ internal sealed class SessionForm : Form
         Activate();
     }
 
+    public void SelectSession(RdpSessionControl session)
+    {
+        if (session.Parent is TabPage page)
+        {
+            _tabs.SelectedTab = page;
+        }
+    }
+
     /// <summary>確認なしで全セッションを閉じる (ホスト一覧で確認済みのとき)。</summary>
     public void CloseAll()
     {
@@ -85,12 +122,52 @@ internal sealed class SessionForm : Form
         Close();
     }
 
-    public void SelectSession(RdpSessionControl session)
+    /// <summary>中身のなくなったタブ (ほかのウィンドウへ移したもの) を消す。タブがなくなったらウィンドウも閉じる。</summary>
+    public void RemoveEmptyTabs()
     {
-        if (session.Parent is TabPage page)
+        foreach (var page in _tabs.TabPages.Cast<TabPage>().Where(p => !p.Controls.OfType<RdpSessionControl>().Any()).ToList())
         {
-            _tabs.SelectedTab = page;
+            _tabs.TabPages.Remove(page);
+            page.Dispose();
         }
+
+        if (_tabs.TabCount == 0)
+        {
+            CloseAll();
+        }
+        else
+        {
+            UpdateTitle();
+        }
+    }
+
+    /// <summary>
+    /// リモートの画面が等倍で入るようにウィンドウの大きさを決める。
+    /// 画面の作業領域より大きくなるときは、作業領域に収まる大きさにする (そのときは縮小して表示)。
+    /// near を渡すと、そのウィンドウから少しずらした位置に出す。
+    /// </summary>
+    public void FitTo(Size remote, Form? near)
+    {
+        _sized = true;
+        var area = Screen.FromPoint(near is null ? Cursor.Position : near.Location).WorkingArea;
+
+        // タブの見出しとツールバーの高さぶんを足す
+        var tabHeader = _tabs.ItemSize.Height + 6;
+        var toolbar = _toolbar.PreferredSize.Height;
+        var client = new Size(remote.Width + 4, remote.Height + tabHeader + toolbar + 4);
+        var frame = SizeFromClientSize(client);
+
+        var width = Math.Min(frame.Width, area.Width);
+        var height = Math.Min(frame.Height, area.Height);
+        var left = area.Left + ((area.Width - width) / 2);
+        var top = area.Top + ((area.Height - height) / 2);
+        if (near is not null)
+        {
+            left = Math.Clamp(near.Left + 40, area.Left, area.Right - width);
+            top = Math.Clamp(near.Top + 40, area.Top, area.Bottom - height);
+        }
+
+        Bounds = new Rectangle(left, top, width, height);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -122,32 +199,71 @@ internal sealed class SessionForm : Form
         base.OnFormClosed(e);
     }
 
-    /// <summary>
-    /// リモートの画面 (1920×1080) が等倍で入るようにウィンドウの大きさを決める。
-    /// 画面の作業領域より大きくなるときは、作業領域に収まる大きさにする (そのときは縮小して表示)。
-    /// </summary>
-    private void FitToRemoteDesktop()
-    {
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-
-        // タブの見出しの高さぶんを足す
-        var tabHeader = _tabs.TabCount > 0 ? _tabs.GetTabRect(0).Height + 6 : 28;
-        var client = new Size(RdpSessionControl.RemoteWidth + 4, RdpSessionControl.RemoteHeight + tabHeader + 4);
-        var frame = SizeFromClientSize(client);
-
-        var width = Math.Min(frame.Width, area.Width);
-        var height = Math.Min(frame.Height, area.Height);
-        Bounds = new Rectangle(
-            area.Left + ((area.Width - width) / 2),
-            area.Top + ((area.Height - height) / 2),
-            width,
-            height);
-    }
-
     private void UpdateTitle()
     {
         var current = _tabs.SelectedTab?.Text;
         Text = string.IsNullOrEmpty(current) ? $"{Ui.AppName} - セッション" : $"{current} - {Ui.AppName}";
+    }
+
+    private void SendKeys(string name, params int[] scanCodes)
+    {
+        var session = _tabs.SelectedTab?.Controls.OfType<RdpSessionControl>().FirstOrDefault();
+        if (session is null || !session.IsConnected)
+        {
+            return;
+        }
+
+        if (!session.SendKeys(scanCodes))
+        {
+            Ui.Error(this, $"{name} を送れませんでした。");
+        }
+    }
+
+    private void UpdateTabSize()
+    {
+        var scale = DeviceDpi / 96f;
+        var height = TextRenderer.MeasureText("あ", _tabs.Font).Height + (int)(10 * scale);
+        _tabs.ItemSize = new Size((int)(TabWidth * scale), height);
+    }
+
+    /// <summary>タブの見出し。長い名前は「…」で切る。</summary>
+    private void OnDrawTab(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= _tabs.TabCount)
+        {
+            return;
+        }
+
+        var page = _tabs.TabPages[e.Index];
+        var bounds = e.Bounds;
+        bounds.Inflate(-6, 0);
+        var font = e.Index == _tabs.SelectedIndex ? new Font(_tabs.Font, FontStyle.Bold) : _tabs.Font;
+        try
+        {
+            TextRenderer.DrawText(
+                e.Graphics,
+                page.Text,
+                font,
+                bounds,
+                SystemColors.ControlText,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+        finally
+        {
+            if (!ReferenceEquals(font, _tabs.Font))
+            {
+                font.Dispose();
+            }
+        }
+    }
+
+    private void WithSelectedSession(Action<RdpSessionControl> action)
+    {
+        var session = _tabs.SelectedTab?.Controls.OfType<RdpSessionControl>().FirstOrDefault();
+        if (session is not null)
+        {
+            action(session);
+        }
     }
 
     private void OnTabsMouseUp(object? sender, MouseEventArgs e)
@@ -193,7 +309,7 @@ internal sealed class SessionForm : Form
 
         if (_tabs.TabCount == 0)
         {
-            Close();
+            CloseAll();
         }
         else
         {

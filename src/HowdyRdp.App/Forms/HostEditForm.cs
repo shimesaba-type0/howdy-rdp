@@ -17,10 +17,18 @@ internal sealed class HostEditForm : Form
     private readonly Panel _keePassPanel = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     private readonly Label _keePassUrl = new() { AutoSize = true };
     private readonly Label _passwordNote;
+    private readonly RadioButton _useDefaults = new() { Text = "既定の設定を使う (設定で変えられます)", AutoSize = true };
+    private readonly RadioButton _useCustom = new() { Text = "このホストだけの設定を使う", AutoSize = true };
+    private readonly Button _customButton = new() { Text = "接続の設定…", AutoSize = true };
+    private readonly Label _rdpSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
+    private readonly RdpOptions _defaults;
+    private RdpOptions? _custom;
 
-    public HostEditForm(HostEntry? existing, bool hasStoredPassword)
+    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults)
     {
         Host = existing?.Clone() ?? new HostEntry();
+        _defaults = defaults;
+        _custom = Host.Rdp?.Clone();
         IsNew = existing is null;
         Ui.SetupDialog(this, IsNew ? "ホストの追加" : "ホストの編集");
 
@@ -82,11 +90,27 @@ internal sealed class HostEditForm : Form
         layout.Controls.Add(_builtInPanel);
         layout.Controls.Add(_keePassPanel);
 
+        layout.Controls.Add(Ui.Caption("接続の設定 (画面・ローカル リソース・エクスペリエンス)"));
+        _useDefaults.Checked = _custom is null;
+        _useCustom.Checked = _custom is not null;
+        _useCustom.CheckedChanged += (_, _) => UpdateRdpSummary();
+        _customButton.Click += (_, _) => EditCustomOptions();
+        // ラジオボタンは同じ入れ物に入れないと、両方選べてしまう
+        var rdpChoice = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
+        rdpChoice.Controls.Add(_useDefaults);
+        var customRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        customRow.Controls.Add(_useCustom);
+        customRow.Controls.Add(_customButton);
+        rdpChoice.Controls.Add(customRow);
+        layout.Controls.Add(rdpChoice);
+        layout.Controls.Add(_rdpSummary);
+
         Controls.Add(layout);
         Controls.Add(Ui.DialogButtons(this));
 
         UpdateKeePassUrl();
         UpdateSourcePanels();
+        UpdateRdpSummary();
     }
 
     public HostEntry Host { get; }
@@ -128,7 +152,27 @@ internal sealed class HostEditForm : Form
         Host.Port = (int)_port.Value;
         Host.UserName = _userName.Text.Trim();
         Host.Source = ((SourceItem)_source.SelectedItem!).Kind;
+        Host.Rdp = _useCustom.Checked ? (_custom ?? _defaults).Clone() : null;
         return true;
+    }
+
+    private void EditCustomOptions()
+    {
+        using var form = new RdpOptionsForm($"接続の設定 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _custom ?? _defaults);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _custom = form.Options;
+            _useCustom.Checked = true;
+        }
+
+        UpdateRdpSummary();
+    }
+
+    private void UpdateRdpSummary()
+    {
+        _customButton.Enabled = _useCustom.Checked;
+        var o = _useCustom.Checked ? (_custom ?? _defaults) : _defaults;
+        _rdpSummary.Text = $"{o.DesktopWidth} × {o.DesktopHeight}、{o.ColorDepth} ビット";
     }
 
     private void UpdateKeePassUrl() => _keePassUrl.Text = $"rdp://{_hostName.Text.Trim()}";

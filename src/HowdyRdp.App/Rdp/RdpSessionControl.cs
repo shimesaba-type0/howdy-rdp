@@ -12,11 +12,6 @@ namespace HowdyRdp.App.Rdp;
 /// </summary>
 internal sealed class RdpSessionControl : UserControl
 {
-    /// <summary>リモートの画面の大きさ (フル HD)。ウィンドウがこれより小さいときは縮小して表示する。</summary>
-    public const int RemoteWidth = 1920;
-
-    public const int RemoteHeight = 1080;
-
     private readonly Label _overlay;
     private readonly Button _reconnectButton;
     private bool _closed;
@@ -25,9 +20,10 @@ internal sealed class RdpSessionControl : UserControl
     private AxMsRdpClient9NotSafeForScripting? _rdp;
 #endif
 
-    public RdpSessionControl(HostEntry host)
+    public RdpSessionControl(HostEntry host, RdpOptions options)
     {
         Host = host;
+        Options = options;
         Dock = DockStyle.Fill;
         BackColor = Color.FromArgb(32, 32, 36);
 
@@ -51,7 +47,14 @@ internal sealed class RdpSessionControl : UserControl
         Controls.Add(_overlay);
     }
 
-    public HostEntry Host { get; }
+    /// <summary>接続先。再接続のときは、編集後のホストに入れ替わる。</summary>
+    public HostEntry Host { get; private set; }
+
+    /// <summary>接続設定 (画面・ローカル リソース・エクスペリエンス)。</summary>
+    public RdpOptions Options { get; private set; }
+
+    /// <summary>リモートの画面の大きさ。ウィンドウがこれより小さいときは縮小して表示する。</summary>
+    public Size DesktopSize => new(Options.DesktopWidth, Options.DesktopHeight);
 
     public bool IsConnected { get; private set; }
 
@@ -64,12 +67,15 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>切断後に「再接続」が押された。パスワードは取り出し直す。</summary>
     public event EventHandler? ReconnectRequested;
 
-    public void Connect(string password)
+    public void Connect(HostEntry host, string password, RdpOptions options)
     {
         if (_closed)
         {
             return;
         }
+
+        Host = host;
+        Options = options;
 
         HideOverlay();
 #if NO_RDP_COM
@@ -124,6 +130,37 @@ internal sealed class RdpSessionControl : UserControl
         base.Dispose(disposing);
     }
 
+    /// <summary>
+    /// キーの組み合わせをリモートへ送る (Ctrl+Alt+Del など)。値はキーボードのスキャンコード。
+    /// RDP コントロールの SendKeys を使う。拡張キー (Windows キーなど) は送れない。
+    /// </summary>
+    public bool SendKeys(params int[] scanCodes)
+    {
+#if NO_RDP_COM
+        return false;
+#else
+        var rdp = _rdp;
+        if (rdp is null || !IsConnected || scanCodes.Length == 0)
+        {
+            return false;
+        }
+
+        // 押す順に押して、逆の順に離す
+        var codes = scanCodes.Concat(scanCodes.Reverse()).ToArray();
+        var keyUp = codes.Select((_, i) => i >= scanCodes.Length ? (short)-1 : (short)0).ToArray(); // VARIANT_BOOL
+
+        try
+        {
+            rdp.Focus();
+            return RdpKeys.Send(rdp.GetOcx(), codes, keyUp);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            return false;
+        }
+#endif
+    }
+
     /// <summary>RDP コントロールが壊れている・解放済みのときに出る例外か。</summary>
     internal static bool IsComFailure(Exception ex) =>
         ex is System.Runtime.InteropServices.COMException
@@ -165,16 +202,34 @@ internal sealed class RdpSessionControl : UserControl
             rdp.Domain = domain;
         }
 
-        rdp.DesktopWidth = RemoteWidth;
-        rdp.DesktopHeight = RemoteHeight;
-        rdp.ColorDepth = 32;
+        var o = Options;
+
+        // 画面
+        rdp.DesktopWidth = o.DesktopWidth;
+        rdp.DesktopHeight = o.DesktopHeight;
+        rdp.ColorDepth = o.ColorDepth;
 
         var advanced = rdp.AdvancedSettings9;
         advanced.RDPPort = Host.Port;
         advanced.EnableCredSspSupport = true; // NLA
         advanced.AuthenticationLevel = 2;     // サーバーの認証に失敗したら警告を出す (mstsc の既定と同じ)
-        advanced.RedirectClipboard = true;
         advanced.SmartSizing = true;          // ウィンドウが小さいときは縮小して全体を見せる
+
+        // ローカル リソース
+        advanced.RedirectClipboard = o.RedirectClipboard;
+        advanced.RedirectPrinters = o.RedirectPrinters;
+        advanced.RedirectDrives = o.RedirectDrives;
+        advanced.RedirectSmartCards = o.RedirectSmartCards;
+        advanced.AudioCaptureRedirectionMode = o.AudioCapture;
+        var secured = rdp.SecuredSettings2;
+        secured.AudioRedirectionMode = (int)o.AudioMode;
+        secured.KeyboardHookMode = (int)o.KeyboardMode;
+
+        // エクスペリエンス
+        advanced.NetworkConnectionType = (uint)o.ConnectionType;
+        advanced.BandwidthDetection = o.ConnectionType == RdpConnectionType.AutoDetect;
+        advanced.BitmapPeristence = o.BitmapCache ? 1 : 0; // 名前のつづりは RDP コントロール側のまま
+        advanced.EnableAutoReconnect = o.AutoReconnect;
 
         var ocx = rdp.GetOcx() ?? throw new InvalidOperationException("RDP コントロールを作れませんでした。");
 
