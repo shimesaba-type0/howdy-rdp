@@ -89,7 +89,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: howdy-rdp-${{ env.APP_VERSION }}-${{ env.APP_COMMIT }}-win-x64
+          name: howdy-rdp-${{ env.APP_VERSION }}-win-x64
           path: publish/
           if-no-files-found: error
           retention-days: 14

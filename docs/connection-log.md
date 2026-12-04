@@ -18,7 +18,7 @@ howdy-rdp は、いつ・どこに接続し・いつ切断したかを自動で�
 | `reason` | RDP コントロールの切断理由のコード |
 | `message` | 画面に出した説明 |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
-| `appVersion` | howdy-rdp のバージョン |
+| `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`0.1.11+コミット`) |
 
 ## 出来事 (`event`)
 
@@ -34,7 +34,7 @@ howdy-rdp は、いつ・どこに接続し・いつ切断したかを自動で�
 ## 例
 
 ```json
-{"time":"2026-12-04T11:20:01.123+09:00","event":"connecting","connectionId":"…","hostId":"…","host":"検証用","hostName":"host.example.invalid","port":3389,"userName":"EXAMPLE\\user","source":"BuiltIn","appVersion":"0.1.7 (abc1234)"}
+{"time":"2026-12-04T11:20:01.123+09:00","event":"connecting","connectionId":"…","hostId":"…","host":"検証用","hostName":"host.example.invalid","port":3389,"userName":"EXAMPLE\\user","source":"BuiltIn","appVersion":"0.1.11+abc1234…"}
 {"time":"2026-12-04T11:20:04.456+09:00","event":"connected","connectionId":"…", …}
 {"time":"2026-12-04T11:52:10.789+09:00","event":"closed","connectionId":"…","message":"タブやウィンドウを閉じて切断しました。","durationSeconds":1926, …}
 ```

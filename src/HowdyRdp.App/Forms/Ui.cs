@@ -6,7 +6,14 @@ internal static class Ui
     public const string AppName = "howdy-rdp";
 
     /// <summary>画面に出すバージョン。CI のビルドでは「0.1.12 (abc1234)」の形になる。</summary>
+    /// <summary>画面に出すバージョン (0.1.11)。</summary>
     public static string AppVersion { get; } = ReadVersion();
+
+    /// <summary>どのコミットのビルドか追えるバージョン (0.1.11+コミット)。接続ログに書く。</summary>
+    public static string BuildVersion { get; } = typeof(Ui).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+        .FirstOrDefault()?.InformationalVersion ?? AppVersion;
 
     private static string ReadVersion()
     {
@@ -20,8 +27,8 @@ internal static class Ui
             return info;
         }
 
-        var commit = info[(plus + 1)..];
-        return $"{info[..plus]} ({commit[..Math.Min(7, commit.Length)]})";
+        // コミットはタイトルに出さない (exe のプロパティと接続ログには残る)
+        return info[..plus];
     }
 
     public static Label Caption(string text) => new()
