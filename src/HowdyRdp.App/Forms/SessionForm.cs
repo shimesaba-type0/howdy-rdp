@@ -213,10 +213,14 @@ internal sealed class SessionForm : Form
             return;
         }
 
-        if (!session.SendKeys(scanCodes))
+        // メニューを閉じ終わってから送る (クリックの処理中はフォーカスがメニューに残っている)
+        BeginInvoke(async () =>
         {
-            Ui.Error(this, $"{name} を送れませんでした。");
-        }
+            if (!await session.SendKeysAsync(scanCodes) && !IsDisposed)
+            {
+                Ui.Error(this, $"{name} を送れませんでした。");
+            }
+        });
     }
 
     private void UpdateTabSize()

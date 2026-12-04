@@ -221,10 +221,14 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>
     /// キーの組み合わせをリモートへ送る (Ctrl+Alt+Del など)。値はキーボードのスキャンコード。
     /// RDP コントロールの SendKeys を使う。拡張キー (Windows キーなど) は送れない。
+    /// Delete は拡張なしの 0x53 (テンキーの Del) で送る。Windows はこれでも Ctrl+Alt+Del として受け取る。
+    /// コントロールにフォーカスがないと、送ったキーがフォーカスが戻るまで止まったり落ちたりするので、
+    /// 先にフォーカスを移し、移ったのを確かめてから送る。
     /// </summary>
-    public bool SendKeys(params int[] scanCodes)
+    public async Task<bool> SendKeysAsync(params int[] scanCodes)
     {
 #if NO_RDP_COM
+        await Task.CompletedTask;
         return false;
 #else
         var rdp = _rdp;
@@ -239,7 +243,17 @@ internal sealed class RdpSessionControl : UserControl
 
         try
         {
-            rdp.Focus();
+            // メニューが閉じてフォーカスが戻りきるのを待つ (最大 0.5 秒)
+            for (var i = 0; i < 10 && !rdp.ContainsFocus; i++)
+            {
+                rdp.Focus();
+                await Task.Delay(50);
+                if (_rdp != rdp || !IsConnected)
+                {
+                    return false;
+                }
+            }
+
             return RdpKeys.Send(rdp.GetOcx(), codes, keyUp);
         }
         catch (Exception ex) when (IsComFailure(ex))
