@@ -10,6 +10,9 @@ public class ExportImportTests
 {
     private const string Secret = "example-password-1";
 
+    /// <summary>32 文字以上のパスフレーズ。</summary>
+    private const string LongPass = "correct horse battery staple, example only";
+
     private static (HostRepository Repo, HostEntry Host, HostGroup Group) Seed(TempDir dir)
     {
         var repo = new HostRepository(dir.Paths);
@@ -156,7 +159,7 @@ public class ExportImportTests
         using var dir = new TempDir();
         var (repo, _, _) = Seed(dir);
         var path = Path.Combine(dir.Path, "export.json");
-        await HostExportFile.WriteAsync(path, HostImporter.CreateExport(repo, null, null), ExportProtection.Passphrase, "correct horse battery");
+        await HostExportFile.WriteAsync(path, HostImporter.CreateExport(repo, null, null), ExportProtection.Passphrase, LongPass);
 
         var text = File.ReadAllText(path);
         Assert.DoesNotContain("host.example.invalid", text);
@@ -164,7 +167,7 @@ public class ExportImportTests
 
         var read = HostExportFile.Read(path);
         Assert.NotNull(read.Encrypted);
-        var doc = HostExportFile.DecryptWithPassphrase(read.Encrypted, "correct horse battery");
+        var doc = HostExportFile.DecryptWithPassphrase(read.Encrypted, LongPass);
         Assert.Equal("host.example.invalid", doc.Hosts[0].HostName);
         Assert.ThrowsAny<CryptographicException>(() => HostExportFile.DecryptWithPassphrase(read.Encrypted, "wrong passphrase"));
     }
@@ -174,16 +177,83 @@ public class ExportImportTests
     {
         using var dir = new TempDir();
         var (repo, _, _) = Seed(dir);
-        var env = HostExportFile.EncryptWithPassphrase(HostExportFile.Serialize(HostImporter.CreateExport(repo, null, null)), "correct horse battery");
+        var env = HostExportFile.EncryptWithPassphrase(HostExportFile.Serialize(HostImporter.CreateExport(repo, null, null)), LongPass);
         env.Iterations = 100_000;
 
-        Assert.ThrowsAny<CryptographicException>(() => HostExportFile.DecryptWithPassphrase(env, "correct horse battery"));
+        Assert.ThrowsAny<CryptographicException>(() => HostExportFile.DecryptWithPassphrase(env, LongPass));
         await Task.CompletedTask;
     }
 
     [Fact]
     public void Passphrase_TooShortIsRejected() =>
-        Assert.Throws<ArgumentException>(() => HostExportFile.EncryptWithPassphrase([1, 2, 3], "short"));
+        Assert.Throws<ArgumentException>(() => HostExportFile.EncryptWithPassphrase([1, 2, 3], "short but not 32 characters"));
+
+    [Theory]
+    [InlineData(31, false)]
+    [InlineData(32, true)]
+    [InlineData(1000, true)]
+    [InlineData(1001, false)]
+    public void Passphrase_LengthLimits(int length, bool ok) =>
+        Assert.Equal(ok, HostExportFile.ValidatePassphrase(new string('あ', length)) is null);
+
+    [Fact]
+    public void Passphrase_CountsEmojiAndCombinedKanaAsOneCharacter()
+    {
+        // 肌の色つきの絵文字 (サロゲート 2 つ + 修飾) と、か + 結合用の濁点
+        Assert.Equal(1, HostExportFile.PassphraseLength("\U0001F44D\U0001F3FD"));
+        Assert.Equal(1, HostExportFile.PassphraseLength("か\u3099"));
+    }
+
+    [Fact]
+    public void Passphrase_NfcAndNfdOpenTheSameFile()
+    {
+        var nfc = "がぎぐげご日本語のパスフレーズ😀を三十二文字以上にするための例です。";
+        var nfd = nfc.Normalize(System.Text.NormalizationForm.FormD);
+        Assert.NotEqual(nfc, nfd);
+
+        var env = HostExportFile.EncryptWithPassphrase(HostExportFile.Serialize(new HostExportDocument()), nfc);
+        Assert.NotNull(HostExportFile.DecryptWithPassphrase(env, nfd));
+    }
+
+    [Fact]
+    public async Task PassphraseExport_CarriesPasswords_ToAnotherPc()
+    {
+        using var dir = new TempDir();
+        var (repo, host, _) = Seed(dir);
+        var vault = new BuiltInVault(dir.Paths, new FakeKeyProvider());
+        await vault.SetPasswordAsync(host.Id, Secret);
+
+        var plain = await vault.ExportPlainAsync([host.Id]);
+        var doc = HostImporter.CreateExport(repo, null, null);
+        doc.PasswordsForPassphrase = plain.ToDictionary(p => p.Key.ToString("D"), p => p.Value);
+        var path = Path.Combine(dir.Path, "export.json");
+        await HostExportFile.WriteAsync(path, doc, ExportProtection.Passphrase, LongPass);
+        Assert.DoesNotContain(Secret, File.ReadAllText(path));
+
+        // 別の PC (別の Hello の鍵) で開く
+        using var other = new TempDir();
+        var otherKeys = new FakeKeyProvider();
+        var otherRepo = new HostRepository(other.Paths);
+        var otherVault = new BuiltInVault(other.Paths, otherKeys);
+        var opened = HostExportFile.DecryptWithPassphrase(HostExportFile.Read(path).Encrypted!, LongPass);
+        var result = HostImporter.Apply(otherRepo, opened, ImportConflictMode.Overwrite);
+        var count = await otherVault.ImportPlainAsync(HostImporter.MapPlainPasswords(opened, result));
+
+        Assert.Equal(1, count);
+        Assert.Equal(Secret, await otherVault.GetPasswordAsync(host.Id));
+    }
+
+    [Fact]
+    public async Task PlainPasswords_AreRefusedOutsidePassphraseFiles()
+    {
+        using var dir = new TempDir();
+        var doc = new HostExportDocument { PasswordsForPassphrase = new() { ["x"] = Secret } };
+        var path = Path.Combine(dir.Path, "export.json");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HostExportFile.WriteAsync(path, doc, ExportProtection.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HostExportFile.WriteAsync(path, doc, ExportProtection.Hello, keyProvider: new FakeKeyProvider()));
+        Assert.False(File.Exists(path));
+    }
 
     [Fact]
     public async Task Hello_RoundTripOnSamePc_FailsAfterKeyReset()

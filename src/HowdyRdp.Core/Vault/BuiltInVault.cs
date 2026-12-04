@@ -132,6 +132,98 @@ public sealed class BuiltInVault
     }
 
     /// <summary>
+    /// 指定したホストのパスワードを、まとめて復号して取り出す (パスフレーズで暗号化するエクスポート用)。
+    /// Hello の確認は 1 回。保存されていないホストは入らない。
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> ExportPlainAsync(IEnumerable<Guid> hostIds)
+    {
+        var result = new Dictionary<Guid, string>();
+        var doc = Load();
+        var ids = hostIds.Where(id => doc?.Items.ContainsKey(Key(id)) == true).ToList();
+        if (doc is null || ids.Count == 0)
+        {
+            return result;
+        }
+
+        var key = await GetKeyAsync(doc).ConfigureAwait(true);
+        try
+        {
+            foreach (var id in ids)
+            {
+                byte[]? plain = null;
+                try
+                {
+                    plain = VaultCrypto.Decrypt(key, doc.Items[Key(id)], VaultCrypto.ItemAad(id));
+                    result[id] = Encoding.UTF8.GetString(plain);
+                }
+                catch (CryptographicException ex)
+                {
+                    throw new VaultKeyException(VaultKeyError.Other, "パスワードを復号できないホストがあります。保存し直してください。", ex);
+                }
+                finally
+                {
+                    if (plain is not null)
+                    {
+                        CryptographicOperations.ZeroMemory(plain);
+                    }
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            ReleaseKey(key);
+        }
+    }
+
+    /// <summary>
+    /// パスワードをまとめて暗号化して保存する (パスフレーズのエクスポートからのインポート用)。
+    /// Hello の確認は 1 回 (保管庫がまだなければ、鍵を作る分も)。
+    /// </summary>
+    public async Task<int> ImportPlainAsync(IReadOnlyDictionary<Guid, string> passwords)
+    {
+        if (passwords.Count == 0)
+        {
+            return 0;
+        }
+
+        var doc = Load();
+        byte[] key;
+        if (doc is null || doc.Salt.Length == 0)
+        {
+            (doc, key) = await InitializeAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            key = await GetKeyAsync(doc).ConfigureAwait(true);
+        }
+
+        try
+        {
+            foreach (var (id, password) in passwords)
+            {
+                var plain = Encoding.UTF8.GetBytes(password);
+                try
+                {
+                    doc.Items[Key(id)] = VaultCrypto.Encrypt(key, plain, VaultCrypto.ItemAad(id));
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(plain);
+                }
+            }
+
+            JsonFile.Write(_path, doc);
+            return passwords.Count;
+        }
+        finally
+        {
+            ReleaseKey(key);
+        }
+    }
+
+    /// <summary>
     /// エクスポートした暗号化済みデータを取り込む。map は (エクスポートしたときの Id, 取り込んだ先の Id)。
     /// エクスポートした保管庫の鍵をこの PC の Hello で作れたときだけ戻せる (同じ PC で、鍵を作り直していないとき)。
     /// 戻せないときは <see cref="VaultKeyException"/> (KeyMismatch / KeyMissing / Unsupported)。

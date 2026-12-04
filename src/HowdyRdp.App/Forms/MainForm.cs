@@ -441,12 +441,32 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var doc = HostImporter.CreateExport(_hosts, form.IncludePasswords ? passwords : null, Ui.BuildVersion);
+        var withPlain = form.IncludePasswords && form.Protection == ExportProtection.Passphrase;
+        if (withPlain && !Ui.Confirm(
+                this,
+                $"パスワード ({passwords!.Items.Count} 件) の中身を、パスフレーズで暗号化したファイルに入れます。\n\n" +
+                "・このファイルとパスフレーズがあれば、どの PC でも全部のパスワードを取り出せます。\n" +
+                "・ファイルとパスフレーズは別々の場所に保管してください。\n" +
+                "・取り出すために、このあと Windows Hello の確認が出ます。\n\n続けますか?",
+                MessageBoxIcon.Warning))
+        {
+            return;
+        }
+
+        var doc = HostImporter.CreateExport(_hosts, form.IncludePasswords && !withPlain ? passwords : null, Ui.BuildVersion);
         try
         {
             UseWaitCursor = true;
-            await HostExportFile.WriteAsync(save.FileName, doc, form.Protection, form.Passphrase, _vault.KeyProvider);
-            var what = form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {doc.Passwords?.Items.Count ?? 0} 件" : $"ホスト {doc.Hosts.Count} 件";
+            if (withPlain)
+            {
+                var plain = await _vault.ExportPlainAsync(_hosts.All.Select(h => h.Id));
+                doc.PasswordsForPassphrase = plain.ToDictionary(p => p.Key.ToString("D"), p => p.Value);
+            }
+
+            var passphrase = form.Passphrase;
+            await Task.Run(() => HostExportFile.WriteAsync(save.FileName, doc, form.Protection, passphrase, _vault.KeyProvider));
+            var passwordCount = doc.PasswordsForPassphrase?.Count ?? doc.Passwords?.Items.Count ?? 0;
+            var what = form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {passwordCount} 件" : $"ホスト {doc.Hosts.Count} 件";
             UpdateStatus($"{what}をエクスポートしました。");
             Ui.Info(this, $"{what}をエクスポートしました。\n{save.FileName}");
         }
@@ -454,12 +474,13 @@ internal sealed class MainForm : Form
         {
             UpdateStatus("本人確認がキャンセルされたので、エクスポートしていません。");
         }
-        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             Ui.Error(this, $"エクスポートできませんでした。\n{ex.Message}");
         }
         finally
         {
+            doc.PasswordsForPassphrase?.Clear();
             UseWaitCursor = false;
         }
     }
@@ -521,7 +542,7 @@ internal sealed class MainForm : Form
             UseWaitCursor = false;
         }
 
-        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt);
+        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt, doc.PasswordsForPassphrase is { Count: > 0 });
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -534,12 +555,14 @@ internal sealed class MainForm : Form
             message += $"\nグループを {result.GroupsAdded} 件追加しました。";
         }
 
-        if (form.RestorePasswords && doc.Passwords is not null && result.PasswordMap.Count > 0)
+        if (form.RestorePasswords && (doc.Passwords is not null || doc.PasswordsForPassphrase is not null) && result.PasswordMap.Count > 0)
         {
             try
             {
                 UseWaitCursor = true;
-                var count = await _vault.ImportEncryptedAsync(doc.Passwords, result.PasswordMap);
+                var count = doc.PasswordsForPassphrase is not null
+                    ? await _vault.ImportPlainAsync(HostImporter.MapPlainPasswords(doc, result))
+                    : await _vault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap);
                 message += $"\nパスワードを {count} 件戻しました。";
             }
             catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
@@ -556,6 +579,7 @@ internal sealed class MainForm : Form
             }
         }
 
+        doc.PasswordsForPassphrase?.Clear();
         RefreshList();
         _windows.RefreshAppearance();
         UpdateStatus();

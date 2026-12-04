@@ -11,6 +11,9 @@ internal sealed class ExportForm : Form
     private readonly RadioButton _hello = new() { Text = "Windows Hello で暗号化する (この PC でしか開けない)", AutoSize = true };
     private readonly TextBox _pass1 = new() { Width = 300, UseSystemPasswordChar = true };
     private readonly TextBox _pass2 = new() { Width = 300, UseSystemPasswordChar = true };
+    private readonly Label _passLength = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
+    private readonly Label _passwordNote = Ui.Note("", 440);
+    private readonly int _passwordCount;
 
     public ExportForm(int hostCount, int groupCount, int passwordCount)
     {
@@ -26,19 +29,20 @@ internal sealed class ExportForm : Form
             radio.CheckedChanged += (_, _) => UpdateState();
         }
 
+        _passwordCount = passwordCount;
+        _passwords.CheckedChanged += (_, _) => UpdateState();
+        _pass1.TextChanged += (_, _) => UpdateState();
+
         var stack = Ui.Stack();
         stack.Controls.Add(new Label { Text = $"ホスト {hostCount} 件、グループ {groupCount} 件 (色と、ホストごとの接続の設定も入ります)", AutoSize = true });
-        stack.Controls.Add(Ui.Caption("パスワード"));
-        stack.Controls.Add(_passwords);
-        stack.Controls.Add(Ui.Note(
-            passwordCount > 0
-                ? $"内蔵に保存したパスワード ({passwordCount} 件) を、この PC の Hello の鍵で暗号化したまま入れます。戻せるのはこの PC だけです (鍵を作り直したあとや、別の PC では戻せず、入れ直しになります)。平文のパスワードは入れません。"
-                : "内蔵に保存したパスワードはありません。",
-            440));
         stack.Controls.Add(Ui.Caption("ファイルの暗号化"));
         stack.Controls.Add(protection);
-        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} 文字以上)"));
+        stack.Controls.Add(Ui.Caption("パスワード"));
+        stack.Controls.Add(_passwords);
+        stack.Controls.Add(_passwordNote);
+        stack.Controls.Add(Ui.Caption($"パスフレーズ ({HostExportFile.MinPassphraseLength} - {HostExportFile.MaxPassphraseLength} 文字。日本語や絵文字も使えます)"));
         stack.Controls.Add(_pass1);
+        stack.Controls.Add(_passLength);
         stack.Controls.Add(Ui.Caption("パスフレーズ (確認)"));
         stack.Controls.Add(_pass2);
         stack.Controls.Add(Ui.Note("パスフレーズを忘れると開けません。パスワード マネージャーに控えておいてください。ホスト名やユーザー名を人に見られたくないときは、暗号化してください。", 440));
@@ -57,9 +61,9 @@ internal sealed class ExportForm : Form
     {
         if (DialogResult == DialogResult.OK && Protection == ExportProtection.Passphrase)
         {
-            if (_pass1.Text.Length < HostExportFile.MinPassphraseLength)
+            if (HostExportFile.ValidatePassphrase(_pass1.Text) is { } error)
             {
-                Ui.Error(this, $"パスフレーズは {HostExportFile.MinPassphraseLength} 文字以上にしてください。");
+                Ui.Error(this, error);
                 e.Cancel = true;
             }
             else if (_pass1.Text != _pass2.Text)
@@ -72,5 +76,26 @@ internal sealed class ExportForm : Form
         base.OnFormClosing(e);
     }
 
-    private void UpdateState() => _pass1.Enabled = _pass2.Enabled = _passphrase.Checked;
+    private void UpdateState()
+    {
+        _pass1.Enabled = _pass2.Enabled = _passphrase.Checked;
+        _passLength.Text = $"{HostExportFile.PassphraseLength(_pass1.Text)} 文字";
+
+        if (_passwordCount == 0)
+        {
+            _passwords.Text = "内蔵に保存したパスワードも入れる";
+            _passwordNote.Text = "内蔵に保存したパスワードはありません。";
+        }
+        else if (_passphrase.Checked)
+        {
+            _passwords.Text = $"内蔵に保存したパスワード ({_passwordCount} 件) も入れる";
+            _passwordNote.Text = "パスワードを Hello で復号し、パスフレーズで暗号化したファイルの中に入れます。別の PC でもパスワードごと戻せ、戻すときにその PC の Hello で暗号化し直します。" +
+                "このファイルとパスフレーズがあれば、だれでも全部のパスワードを取り出せます。ファイルとパスフレーズは別々に、大切に保管してください。";
+        }
+        else
+        {
+            _passwords.Text = $"内蔵に保存したパスワード ({_passwordCount} 件) も入れる (暗号化したまま)";
+            _passwordNote.Text = "この PC の Hello の鍵で暗号化したまま入れます。戻せるのはこの PC だけです (鍵を作り直したあとや、別の PC では戻せず、入れ直しになります)。平文のパスワードは入れません。";
+        }
+    }
 }

@@ -23,6 +23,12 @@ public sealed class HostExportDocument
 
     public List<HostEntry> Hosts { get; set; } = [];
 
-    /// <summary>内蔵のパスワード (暗号化したまま)。含めないときは null。</summary>
+    /// <summary>内蔵のパスワード (この PC の Hello の鍵で暗号化したまま)。含めないときは null。</summary>
     public VaultDocument? Passwords { get; set; }
+
+    /// <summary>
+    /// 内蔵のパスワードの中身 (キーはホストの Id)。パスフレーズでファイル全体を暗号化するときだけ入れる。
+    /// 暗号化しないファイルや Hello で暗号化するファイルには、書き出しの段階で入れられないようにしている。
+    /// </summary>
+    public Dictionary<string, string>? PasswordsForPassphrase { get; set; }
 }

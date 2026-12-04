@@ -49,7 +49,34 @@ public static class HostExportFile
     /// <summary>PBKDF2-SHA256 の回数 (OWASP の 2023 年の推奨値)。</summary>
     public const int PassphraseIterations = 600_000;
 
-    public const int MinPassphraseLength = 8;
+    /// <summary>パスフレーズの長さ (文字数。日本語や絵文字も 1 文字と数える)。</summary>
+    public const int MinPassphraseLength = 32;
+
+    public const int MaxPassphraseLength = 1000;
+
+    /// <summary>
+    /// パスフレーズの文字数。NFC に正規化してから、見た目の 1 文字 (書記素クラスター) を 1 と数える。
+    /// 「が」と「か + 濁点」、肌の色つきの絵文字なども 1 文字。
+    /// </summary>
+    public static int PassphraseLength(string passphrase) =>
+        new System.Globalization.StringInfo(passphrase.Normalize(NormalizationForm.FormC)).LengthInTextElements;
+
+    /// <summary>使えるパスフレーズなら null、だめならその理由。</summary>
+    public static string? ValidatePassphrase(string passphrase)
+    {
+        var length = PassphraseLength(passphrase);
+        if (length < MinPassphraseLength)
+        {
+            return $"パスフレーズは {MinPassphraseLength} 文字以上にしてください (今は {length} 文字)。";
+        }
+
+        if (length > MaxPassphraseLength)
+        {
+            return $"パスフレーズは {MaxPassphraseLength} 文字以内にしてください (今は {length} 文字)。";
+        }
+
+        return null;
+    }
 
     private static readonly byte[] HelloChallengePrefix = Encoding.ASCII.GetBytes("howdy-rdp/export/challenge/v1");
     private static readonly byte[] HelloKdfInfo = Encoding.ASCII.GetBytes("howdy-rdp/export/key/v1");
@@ -66,6 +93,11 @@ public static class HostExportFile
     /// <summary>書き出す。Passphrase のときは passphrase、Hello のときは keyProvider が要る。</summary>
     public static async Task WriteAsync(string path, HostExportDocument doc, ExportProtection protection, string? passphrase = null, IVaultKeyProvider? keyProvider = null)
     {
+        if (doc.PasswordsForPassphrase is { Count: > 0 } && protection != ExportProtection.Passphrase)
+        {
+            throw new InvalidOperationException("パスワードの中身は、パスフレーズで暗号化するときだけ入れられます。");
+        }
+
         var plain = Serialize(doc);
         try
         {
@@ -102,9 +134,9 @@ public static class HostExportFile
 
     public static EncryptedExportEnvelope EncryptWithPassphrase(byte[] plain, string passphrase)
     {
-        if (passphrase.Length < MinPassphraseLength)
+        if (ValidatePassphrase(passphrase) is { } error)
         {
-            throw new ArgumentException($"パスフレーズは {MinPassphraseLength} 文字以上にしてください。", nameof(passphrase));
+            throw new ArgumentException(error, nameof(passphrase));
         }
 
         var env = new EncryptedExportEnvelope
@@ -200,6 +232,7 @@ public static class HostExportFile
         }
     }
 
+    /// <summary>パスフレーズは NFC に正規化し、UTF-8 にしてから鍵を作る (同じ見た目の文字なら、入れ方が違っても同じ鍵)。</summary>
     private static byte[] PassphraseKey(string passphrase, byte[] salt, int iterations)
     {
         var pass = Encoding.UTF8.GetBytes(passphrase.Normalize(NormalizationForm.FormC));

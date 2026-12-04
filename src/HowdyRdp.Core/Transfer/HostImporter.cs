@@ -49,7 +49,27 @@ public static class HostImporter
         doc.Hosts.Count,
         doc.Groups.Count,
         doc.Hosts.Count(h => FindExisting(repo, h) is not null),
-        doc.Passwords?.Items.Count ?? 0);
+        (doc.PasswordsForPassphrase?.Count ?? 0) + (doc.Passwords?.Items.Count ?? 0));
+
+    /// <summary>パスワードの中身 (パスフレーズのファイル) を、取り込んだ先のホストの Id に付け替える。</summary>
+    public static Dictionary<Guid, string> MapPlainPasswords(HostExportDocument doc, ImportResult result)
+    {
+        var mapped = new Dictionary<Guid, string>();
+        if (doc.PasswordsForPassphrase is null)
+        {
+            return mapped;
+        }
+
+        foreach (var (from, to) in result.PasswordMap)
+        {
+            if (doc.PasswordsForPassphrase.TryGetValue(from.ToString("D"), out var password))
+            {
+                mapped[to] = password;
+            }
+        }
+
+        return mapped;
+    }
 
     /// <summary>
     /// すでにあるホストを探す。同じ Id か、ホスト名・ポート・ユーザー名がすべて同じもの。
@@ -65,7 +85,7 @@ public static class HostImporter
     public static ImportResult Apply(HostRepository repo, HostExportDocument doc, ImportConflictMode mode)
     {
         var result = new ImportResult();
-        var hasPassword = doc.Passwords?.Items.Keys.ToHashSet() ?? [];
+        var hasPassword = (doc.Passwords?.Items.Keys ?? Enumerable.Empty<string>()).Concat(doc.PasswordsForPassphrase?.Keys ?? Enumerable.Empty<string>()).ToHashSet();
 
         // グループ: 同じ Id か同じ名前があればそれを使う。なければ足す
         var groupMap = new Dictionary<Guid, Guid>();
