@@ -89,6 +89,49 @@ internal static class Ui
         form.AutoScaleMode = AutoScaleMode.Dpi;
     }
 
+    /// <summary>"#RRGGBB" を Color に。形が正しくなければ null。</summary>
+    public static Color? ToColor(string? hex) =>
+        HowdyRdp.Core.Models.HostColors.ToRgb(hex) is { } c ? Color.FromArgb(c.R, c.G, c.B) : null;
+
+    public static string ToHex(Color color) => HowdyRdp.Core.Models.HostColors.FromRgb(color.R, color.G, color.B);
+
+    /// <summary>色の上に載せる文字の色 (白か黒)。</summary>
+    public static Color TextOn(string? hex) =>
+        HowdyRdp.Core.Models.HostColors.PrefersWhiteText(hex) ? Color.White : Color.Black;
+
+    /// <summary>色見本の四角。色がなければ枠だけ。</summary>
+    public static Bitmap Swatch(string? hex, int size)
+    {
+        var bmp = new Bitmap(size, size);
+        using var g = Graphics.FromImage(bmp);
+        g.Clear(Color.Transparent);
+        var rect = new Rectangle(1, 1, size - 3, size - 3);
+        if (ToColor(hex) is { } color)
+        {
+            using var brush = new SolidBrush(color);
+            g.FillRectangle(brush, rect);
+            using var pen = new Pen(Color.FromArgb(80, 0, 0, 0));
+            g.DrawRectangle(pen, rect);
+        }
+
+        return bmp;
+    }
+
+    /// <summary>1 行の文字を入れてもらう小さなダイアログ。キャンセルなら null。</summary>
+    public static string? Prompt(IWin32Window owner, string title, string caption, string initial = "")
+    {
+        using var form = new Form();
+        SetupDialog(form, title);
+        var box = new TextBox { Width = 300, Text = initial };
+        var stack = Stack();
+        stack.Controls.Add(Caption(caption));
+        stack.Controls.Add(box);
+        form.Controls.Add(stack);
+        form.Controls.Add(DialogButtons(form, "OK"));
+        form.Shown += (_, _) => box.SelectAll();
+        return form.ShowDialog(owner) == DialogResult.OK && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+    }
+
     /// <summary>設定画面のタブ 1 枚。中身は上から順に並べ、はみ出したらスクロールする。</summary>
     public static TabPage Page(string title, params Control[] controls)
     {

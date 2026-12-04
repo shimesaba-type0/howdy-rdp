@@ -24,6 +24,8 @@ internal sealed class MainForm : Form
         MultiSelect = false,
         HideSelection = false,
     };
+    private readonly ImageList _swatches = new() { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
+    private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
     private readonly ToolStripTextBox _search = new() { Width = 200 };
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly SessionWindows _windows;
@@ -37,7 +39,7 @@ internal sealed class MainForm : Form
         _vault = vault;
         _sources = sources;
 
-        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message), log);
+        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), message => UpdateStatus(message), log, LookOf);
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(900, 520);
@@ -87,6 +89,8 @@ internal sealed class MainForm : Form
         _list.Columns.Add("ユーザー", 180);
         _list.Columns.Add("保管先", 110);
         _list.Columns.Add("最終接続", 140);
+        _list.SmallImageList = _swatches;
+        _list.GroupCollapsedStateChanged += OnGroupCollapsedStateChanged;
         _list.ItemActivate += async (_, _) => await ConnectSelectedAsync();
         _list.KeyDown += async (_, e) =>
         {
@@ -104,8 +108,17 @@ internal sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
         menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
+        menu.Items.Add(_moveMenu);
         menu.Items.Add(new ToolStripMenuItem("削除", null, (_, _) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
-        menu.Opening += (_, e) => e.Cancel = SelectedHost() is null;
+        menu.Opening += (_, e) =>
+        {
+            var host = SelectedHost();
+            e.Cancel = host is null;
+            if (host is not null)
+            {
+                BuildMoveMenu(host);
+            }
+        };
         _list.ContextMenuStrip = menu;
 
         var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
@@ -114,6 +127,7 @@ internal sealed class MainForm : Form
         tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
         tools.Items.Add(new ToolStripButton("削除", null, (_, _) => DeleteSelected()));
         tools.Items.Add(new ToolStripSeparator());
+        tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
         tools.Items.Add(new ToolStripLabel("検索") { Alignment = ToolStripItemAlignment.Right });
         _search.Alignment = ToolStripItemAlignment.Right;
@@ -130,6 +144,26 @@ internal sealed class MainForm : Form
         var query = _search.Text.Trim();
         _list.BeginUpdate();
         _list.Items.Clear();
+        _list.Groups.Clear();
+
+        // グループがあるときだけ、グループごとに分けて出す (開閉できる)
+        var groups = _hosts.Groups;
+        _list.ShowGroups = groups.Count > 0;
+        var listGroups = new Dictionary<Guid, ListViewGroup>();
+        foreach (var group in groups)
+        {
+            var lvg = new ListViewGroup(group.Name)
+            {
+                Tag = group,
+                CollapsedState = query.Length == 0 && group.Collapsed ? ListViewGroupCollapsedState.Collapsed : ListViewGroupCollapsedState.Expanded,
+            };
+            listGroups[group.Id] = lvg;
+            _list.Groups.Add(lvg);
+        }
+
+        var ungrouped = new ListViewGroup("グループなし") { CollapsedState = ListViewGroupCollapsedState.Expanded };
+        _list.Groups.Add(ungrouped);
+
         foreach (var host in _hosts.All.OrderBy(h => h.Title, StringComparer.CurrentCultureIgnoreCase))
         {
             if (query.Length > 0
@@ -139,21 +173,110 @@ internal sealed class MainForm : Form
                 continue;
             }
 
-            var item = new ListViewItem(host.Title) { Tag = host };
+            var item = new ListViewItem(host.Title, SwatchKey(_hosts.ColorOf(host))) { Tag = host };
             item.SubItems.Add(host.Port == 3389 ? host.HostName : $"{host.HostName}:{host.Port}");
             item.SubItems.Add(host.UserName);
             item.SubItems.Add(CredentialSourceRegistry.DisplayNameOf(host.Source));
             item.SubItems.Add(host.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "");
+            item.Group = host.GroupId is { } gid && listGroups.TryGetValue(gid, out var lvg) ? lvg : ungrouped;
             item.Selected = host.Id == selectedId;
             _list.Items.Add(item);
         }
 
+        // 中身のないグループは ListView が出さない。グループの管理は「グループ…」から
         if (_list.SelectedItems.Count == 0 && _list.Items.Count > 0)
         {
             _list.Items[0].Selected = true;
         }
 
         _list.EndUpdate();
+    }
+
+    /// <summary>色見本の画像のキー。色がなければ空の画像 (行の高さと字の位置をそろえるため)。</summary>
+    private string SwatchKey(string? color)
+    {
+        var key = color ?? "none";
+        if (!_swatches.Images.ContainsKey(key))
+        {
+            _swatches.Images.Add(key, Ui.Swatch(color, 16));
+        }
+
+        return key;
+    }
+
+    private void OnGroupCollapsedStateChanged(object? sender, ListViewGroupEventArgs e)
+    {
+        if (_search.Text.Trim().Length > 0 || e.GroupIndex < 0 || e.GroupIndex >= _list.Groups.Count)
+        {
+            return;
+        }
+
+        var lvg = _list.Groups[e.GroupIndex];
+        if (lvg.Tag is HostGroup group)
+        {
+            var collapsed = lvg.CollapsedState == ListViewGroupCollapsedState.Collapsed;
+            if (group.Collapsed != collapsed && _hosts.FindGroup(group.Id) is { } current)
+            {
+                var copy = current.Clone();
+                copy.Collapsed = collapsed;
+                _hosts.UpdateGroup(copy);
+                lvg.Tag = copy;
+            }
+        }
+    }
+
+    private void BuildMoveMenu(HostEntry host)
+    {
+        _moveMenu.DropDownItems.Clear();
+        void Add(string text, Guid? groupId)
+        {
+            var item = new ToolStripMenuItem(text) { Checked = host.GroupId == groupId };
+            item.Click += (_, _) =>
+            {
+                _hosts.MoveToGroup(host.Id, groupId);
+                AfterGroupsChanged();
+            };
+            _moveMenu.DropDownItems.Add(item);
+        }
+
+        Add("(グループなし)", null);
+        foreach (var group in _hosts.Groups)
+        {
+            Add(group.Name, group.Id);
+        }
+
+        _moveMenu.DropDownItems.Add(new ToolStripSeparator());
+        _moveMenu.DropDownItems.Add("新しいグループ…", null, (_, _) =>
+        {
+            var name = Ui.Prompt(this, "グループの追加", "グループの名前 (例: 本番、検証)");
+            if (name is not null)
+            {
+                var group = _hosts.AddGroup(name);
+                _hosts.MoveToGroup(host.Id, group.Id);
+                AfterGroupsChanged();
+            }
+        });
+    }
+
+    private void OpenGroups()
+    {
+        using var form = new GroupsForm(_hosts);
+        form.ShowDialog(this);
+        AfterGroupsChanged();
+    }
+
+    /// <summary>グループや色が変わったら、一覧と開いているセッションの色を合わせる。</summary>
+    private void AfterGroupsChanged()
+    {
+        RefreshList();
+        _windows.RefreshAppearance();
+    }
+
+    /// <summary>ホストの見た目 (色とグループ名)。セッションのウィンドウが使う。いつも今のホスト一覧から引く。</summary>
+    private HostLook LookOf(HostEntry host)
+    {
+        var current = _hosts.Find(host.Id) ?? host;
+        return new HostLook(_hosts.ColorOf(current), _hosts.GroupOf(current)?.Name);
     }
 
     private void UpdateStatus(string? message = null)
@@ -169,7 +292,7 @@ internal sealed class MainForm : Form
 
     private async Task AddHostAsync()
     {
-        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp);
+        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp, _hosts.Groups, SelectedHost()?.GroupId);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -189,7 +312,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp);
+        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts.Groups);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -205,6 +328,7 @@ internal sealed class MainForm : Form
 
         await SavePasswordIfGivenAsync(edited, form.NewPassword);
         RefreshList();
+        _windows.RefreshAppearance();
         UpdateStatus();
     }
 

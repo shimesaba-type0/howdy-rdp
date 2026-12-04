@@ -30,6 +30,12 @@ public sealed class HostEntry
 
     public DateTimeOffset? LastConnected { get; set; }
 
+    /// <summary>入っているグループ。null ならグループなし。</summary>
+    public Guid? GroupId { get; set; }
+
+    /// <summary>このホストの色 ("#RRGGBB")。null ならグループの色を使う。</summary>
+    public string? Color { get; set; }
+
     /// <summary>このホストだけの接続設定。null なら設定画面の既定値を使う。</summary>
     public RdpOptions? Rdp { get; set; }
 

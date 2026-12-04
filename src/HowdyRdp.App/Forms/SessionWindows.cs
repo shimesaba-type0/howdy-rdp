@@ -15,12 +15,26 @@ internal sealed class SessionWindows
     private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
     private readonly Action<string> _status;
     private readonly ConnectionLog _log;
+    private readonly Func<HostEntry, HostLook> _look;
 
-    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status, ConnectionLog log)
+    public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
     {
         _reconnect = reconnect;
         _status = status;
         _log = log;
+        _look = look ?? (_ => HostLook.None);
+    }
+
+    /// <summary>ホストの色とグループ名 (ホスト一覧の今の状態)。</summary>
+    public HostLook LookOf(HostEntry host) => _look(host);
+
+    /// <summary>グループや色が変わったので、開いているウィンドウの色を合わせ直す。</summary>
+    public void RefreshAppearance()
+    {
+        foreach (var form in _forms.Where(f => !f.IsDisposed).ToList())
+        {
+            form.RefreshAppearance();
+        }
     }
 
     public IEnumerable<RdpSessionControl> Sessions =>

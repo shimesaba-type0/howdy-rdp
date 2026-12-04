@@ -21,13 +21,28 @@ internal sealed class HostEditForm : Form
     private readonly RadioButton _useCustom = new() { Text = "このホストだけの設定を使う", AutoSize = true };
     private readonly Button _customButton = new() { Text = "接続の設定…", AutoSize = true };
     private readonly Label _rdpSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
+    private readonly ComboBox _group = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly PictureBox _colorSwatch = new() { Size = new Size(20, 20), Margin = new Padding(0, 5, 4, 0) };
+    private readonly Label _colorText = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
+    private readonly Button _colorButton = new() { Text = "色…", AutoSize = true };
     private readonly RdpOptions _defaults;
     private RdpOptions? _custom;
+    private string? _color;
 
-    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults)
+    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults, IReadOnlyList<HostGroup>? groups = null, Guid? initialGroup = null)
     {
-        Host = existing?.Clone() ?? new HostEntry();
+        Host = existing?.Clone() ?? new HostEntry { GroupId = initialGroup };
         _defaults = defaults;
+        _color = HostColors.Normalize(Host.Color);
+        _group.Items.Add(new GroupItem(null));
+        foreach (var g in groups ?? [])
+        {
+            _group.Items.Add(new GroupItem(g));
+        }
+
+        _group.SelectedItem = _group.Items.Cast<GroupItem>().FirstOrDefault(i => i.Group?.Id == Host.GroupId) ?? _group.Items[0];
+        _group.SelectedIndexChanged += (_, _) => UpdateColor();
+        _colorButton.Click += (_, _) => PickColor();
         _custom = Host.Rdp?.Clone();
         IsNew = existing is null;
         Ui.SetupDialog(this, IsNew ? "ホストの追加" : "ホストの編集");
@@ -75,6 +90,16 @@ internal sealed class HostEditForm : Form
 
         layout.Controls.Add(Ui.Caption("ユーザー名"));
         layout.Controls.Add(_userName);
+        layout.Controls.Add(Ui.Caption("グループと色"));
+        var groupRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        groupRow.Controls.Add(_group);
+        groupRow.Controls.Add(new Label { Width = 12 });
+        groupRow.Controls.Add(_colorSwatch);
+        groupRow.Controls.Add(_colorText);
+        groupRow.Controls.Add(_colorButton);
+        layout.Controls.Add(groupRow);
+        UpdateColor();
+
         layout.Controls.Add(Ui.Caption("パスワードの保管先"));
         layout.Controls.Add(_source);
 
@@ -159,7 +184,30 @@ internal sealed class HostEditForm : Form
         Host.UserName = _userName.Text.Trim();
         Host.Source = ((SourceItem)_source.SelectedItem!).Kind;
         Host.Rdp = _useCustom.Checked ? (_custom ?? _defaults).Clone() : null;
+        Host.GroupId = ((GroupItem?)_group.SelectedItem)?.Group?.Id;
+        Host.Color = _color;
         return true;
+    }
+
+    private void PickColor()
+    {
+        using var picker = new ColorPickerForm($"ホストの色 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _color, "グループの色を使う");
+        if (picker.ShowDialog(this) == DialogResult.OK)
+        {
+            _color = picker.Selected;
+            UpdateColor();
+        }
+    }
+
+    private void UpdateColor()
+    {
+        var group = ((GroupItem?)_group.SelectedItem)?.Group;
+        var effective = _color ?? HostColors.Normalize(group?.Color);
+        _colorSwatch.Image?.Dispose();
+        _colorSwatch.Image = Ui.Swatch(effective, 20);
+        _colorText.Text = _color is not null
+            ? $"このホストの色: {HostColors.NameOf(_color)}"
+            : group?.Color is not null ? $"グループの色: {HostColors.NameOf(group.Color)}" : "色なし";
     }
 
     private void EditCustomOptions()
@@ -188,6 +236,11 @@ internal sealed class HostEditForm : Form
         var kind = ((SourceItem?)_source.SelectedItem)?.Kind ?? CredentialSourceKind.BuiltIn;
         _builtInPanel.Visible = kind == CredentialSourceKind.BuiltIn;
         _keePassPanel.Visible = kind == CredentialSourceKind.KeePassXc;
+    }
+
+    private sealed record GroupItem(HostGroup? Group)
+    {
+        public override string ToString() => Group?.Name ?? "(グループなし)";
     }
 
     private sealed record SourceItem(CredentialSourceKind Kind)

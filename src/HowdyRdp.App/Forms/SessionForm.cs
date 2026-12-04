@@ -19,6 +19,17 @@ internal sealed class SessionForm : Form
         ShowToolTips = true,
     };
     private readonly ToolStrip _toolbar = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4, 2, 4, 2) };
+
+    /// <summary>選んでいるタブのホストの色の帯 (ツールバーの下)。画面の上には重ねない。</summary>
+    private readonly Label _band = new()
+    {
+        Dock = DockStyle.Top,
+        AutoSize = false,
+        TextAlign = ContentAlignment.MiddleLeft,
+        Padding = new Padding(8, 0, 0, 0),
+        Visible = false,
+        UseMnemonic = false,
+    };
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
@@ -43,7 +54,7 @@ internal sealed class SessionForm : Form
         keys.DropDownItems.Add("Ctrl + Shift + Esc (タスク マネージャー)", null, (_, _) => SendKeys("Ctrl + Shift + Esc", RdpKeys.Ctrl, RdpKeys.Shift, RdpKeys.Escape));
         keys.DropDownItems.Add("Alt + Tab", null, (_, _) => SendKeys("Alt + Tab", RdpKeys.Alt, RdpKeys.Tab));
         _toolbar.Items.Add(keys);
-        _tabs.SelectedIndexChanged += (_, _) => UpdateTitle();
+        _tabs.SelectedIndexChanged += (_, _) => RefreshAppearance();
 
         _detachItem.Click += (_, _) => WithSelectedSession(_windows.Detach);
         _backItem.Click += (_, _) => WithSelectedSession(_windows.MoveToPrimary);
@@ -57,7 +68,9 @@ internal sealed class SessionForm : Form
             _detachItem.Enabled = _tabs.TabCount > 1;
             _backItem.Visible = !_windows.IsPrimary(this);
         };
+        _band.Font = new Font(Font, FontStyle.Bold);
         Controls.Add(_tabs);
+        Controls.Add(_band);
         Controls.Add(_toolbar);
     }
 
@@ -71,13 +84,12 @@ internal sealed class SessionForm : Form
         _tabs.TabPages.Add(page);
         page.Controls.Add(session);
         _tabs.SelectedTab = page;
+        RefreshAppearance();
 
         if (!_sized)
         {
             FitTo(session.DesktopSize, null);
         }
-
-        UpdateTitle();
     }
 
     /// <summary>タブの見出しを今の状態に合わせる (切断・再接続・ホスト名の変更)。</summary>
@@ -153,7 +165,7 @@ internal sealed class SessionForm : Form
 
         // タブの見出しとツールバーの高さぶんを足す
         var tabHeader = _tabs.ItemSize.Height + 6;
-        var toolbar = _toolbar.PreferredSize.Height;
+        var toolbar = _toolbar.PreferredSize.Height + (_band.Visible ? _band.Height : 0);
         var client = new Size(remote.Width + 4, remote.Height + tabHeader + toolbar + 4);
         var frame = SizeFromClientSize(client);
 
@@ -199,10 +211,56 @@ internal sealed class SessionForm : Form
         base.OnFormClosed(e);
     }
 
+    private RdpSessionControl? SelectedSession => _tabs.SelectedTab?.Controls.OfType<RdpSessionControl>().FirstOrDefault();
+
     private void UpdateTitle()
     {
         var current = _tabs.SelectedTab?.Text;
-        Text = string.IsNullOrEmpty(current) ? $"{Ui.AppName} - セッション" : $"{current} - {Ui.AppName}";
+        var group = SelectedSession is { } session ? _windows.LookOf(session.Host).GroupName : null;
+        var prefix = string.IsNullOrEmpty(group) ? "" : $"[{group}] ";
+        Text = string.IsNullOrEmpty(current) ? $"{Ui.AppName} - セッション" : $"{prefix}{current} - {Ui.AppName}";
+    }
+
+    /// <summary>
+    /// 選んでいるタブのホストの色を、帯・タイトル バー・ウィンドウの枠に出す。タブの色は描くときに付ける。
+    /// 取り違え防止のためのもので、リモートの画面の上には何も重ねない。
+    /// </summary>
+    public void RefreshAppearance()
+    {
+        var session = SelectedSession;
+        var look = session is null ? HostLook.None : _windows.LookOf(session.Host);
+        var color = Ui.ToColor(look.Color);
+        var wasVisible = _band.Visible;
+        if (color is { } c && session is not null)
+        {
+            _band.BackColor = c;
+            _band.ForeColor = Ui.TextOn(look.Color);
+            _band.Height = TextRenderer.MeasureText("あ", _band.Font).Height + (int)(8 * DeviceDpi / 96f);
+            _band.Text = string.IsNullOrEmpty(look.GroupName)
+                ? session.Host.Title
+                : $"{look.GroupName}  |  {session.Host.Title}";
+            _band.Visible = true;
+        }
+        else
+        {
+            _band.Visible = false;
+        }
+
+        // 帯の出し入れでリモートの画面が小さくならないよう、ウィンドウの高さで吸収する
+        if (_sized && wasVisible != _band.Visible && WindowState == FormWindowState.Normal)
+        {
+            Height += _band.Visible ? _band.Height : -_band.Height;
+        }
+
+        WindowFrame.SetColor(this, look.Color);
+        UpdateTitle();
+        _tabs.Invalidate();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        RefreshAppearance();
     }
 
     private void SendKeys(string name, params int[] scanCodes)
@@ -240,6 +298,23 @@ internal sealed class SessionForm : Form
 
         var page = _tabs.TabPages[e.Index];
         var bounds = e.Bounds;
+
+        // ホストの色があれば、タブの上に色の線、選んでいるタブは薄く塗る
+        var session = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
+        var hex = session is null ? null : _windows.LookOf(session.Host).Color;
+        if (Ui.ToColor(hex) is { } color)
+        {
+            var bar = Math.Max(3, (int)(4 * DeviceDpi / 96f));
+            if (e.Index == _tabs.SelectedIndex)
+            {
+                using var tint = new SolidBrush(Color.FromArgb(48, color));
+                e.Graphics.FillRectangle(tint, bounds);
+            }
+
+            using var brush = new SolidBrush(color);
+            e.Graphics.FillRectangle(brush, bounds.X, bounds.Y, bounds.Width, bar);
+        }
+
         bounds.Inflate(-6, 0);
         var font = e.Index == _tabs.SelectedIndex ? new Font(_tabs.Font, FontStyle.Bold) : _tabs.Font;
         try
