@@ -48,7 +48,7 @@ public static class HostImporter
     public static ImportPreview Preview(HostRepository repo, HostExportDocument doc) => new(
         doc.Hosts.Count,
         doc.Groups.Count,
-        doc.Hosts.Count(h => FindExisting(repo, h) is not null),
+        MatchExisting(repo, doc.Hosts).Count(m => m is not null),
         (doc.PasswordsForPassphrase?.Count ?? 0) + (doc.Passwords?.Items.Count ?? 0));
 
     /// <summary>パスワードの中身 (パスフレーズのファイル) を、取り込んだ先のホストの Id に付け替える。</summary>
@@ -76,10 +76,51 @@ public static class HostImporter
     /// </summary>
     public static HostEntry? FindExisting(HostRepository repo, HostEntry incoming) =>
         repo.Find(incoming.Id)
-        ?? repo.All.FirstOrDefault(h =>
-            string.Equals(h.HostName, incoming.HostName, StringComparison.OrdinalIgnoreCase)
-            && h.Port == incoming.Port
-            && string.Equals(h.UserName, incoming.UserName, StringComparison.OrdinalIgnoreCase));
+        ?? repo.All.FirstOrDefault(h => SameAddress(h, incoming));
+
+    /// <summary>
+    /// ファイルのホストごとに、取り込む前からあるホストのどれと重なるかを決める (重ならなければ null)。
+    /// 同じ Id を先に当て、残りをホスト名・ポート・ユーザー名で当てる。今あるホスト 1 件に当てるのは、ファイルのホスト 1 件だけ。
+    /// ファイルの中で同じ接続先のホストが複数あっても (表示名やグループ違い)、取り込み中に互いを上書きしない。
+    /// </summary>
+    public static IReadOnlyList<HostEntry?> MatchExisting(HostRepository repo, IReadOnlyList<HostEntry> incoming)
+    {
+        var existing = repo.All.ToList();
+        var matches = new HostEntry?[incoming.Count];
+        var claimed = new HashSet<Guid>();
+
+        for (var i = 0; i < incoming.Count; i++)
+        {
+            if (existing.FirstOrDefault(h => h.Id == incoming[i].Id) is { } byId && claimed.Add(byId.Id))
+            {
+                matches[i] = byId;
+            }
+        }
+
+        // 同じ Id のホストがファイルにあるもの (そちらに当てる) は、接続先で当てない
+        var incomingIds = incoming.Select(h => h.Id).ToHashSet();
+        for (var i = 0; i < incoming.Count; i++)
+        {
+            if (matches[i] is not null || existing.Any(h => h.Id == incoming[i].Id))
+            {
+                continue;
+            }
+
+            var byAddress = existing.FirstOrDefault(h => !claimed.Contains(h.Id) && !incomingIds.Contains(h.Id) && SameAddress(h, incoming[i]));
+            if (byAddress is not null)
+            {
+                claimed.Add(byAddress.Id);
+                matches[i] = byAddress;
+            }
+        }
+
+        return matches;
+    }
+
+    private static bool SameAddress(HostEntry a, HostEntry b) =>
+        string.Equals(a.HostName, b.HostName, StringComparison.OrdinalIgnoreCase)
+        && a.Port == b.Port
+        && string.Equals(a.UserName, b.UserName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>ホストとグループを取り込む。パスワードは取り込まない (PasswordMap を使って保管庫に入れる)。</summary>
     public static ImportResult Apply(HostRepository repo, HostExportDocument doc, ImportConflictMode mode)
@@ -112,11 +153,14 @@ public static class HostImporter
             }
         }
 
-        foreach (var incoming in doc.Hosts)
+        // 重なりは取り込む前の一覧で決める (取り込んだばかりのホストに当てて上書きしないため)
+        var matches = MatchExisting(repo, doc.Hosts);
+        for (var i = 0; i < doc.Hosts.Count; i++)
         {
+            var incoming = doc.Hosts[i];
             var host = incoming.Clone();
             host.GroupId = host.GroupId is { } gid && groupMap.TryGetValue(gid, out var mapped) ? mapped : null;
-            var existing = FindExisting(repo, incoming);
+            var existing = matches[i];
 
             if (existing is not null && mode == ImportConflictMode.Skip)
             {
