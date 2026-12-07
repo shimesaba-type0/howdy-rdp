@@ -14,6 +14,12 @@ public sealed class AppSettings
     /// <summary>接続ログの設定。</summary>
     public LogSettings Log { get; set; } = new();
 
+    /// <summary>
+    /// 起動時のロックが「Hello でもマスターパスワードでも」のとき、ロック画面で Hello を自動で出すか。
+    /// 既定はオフ (パスワードを打つ邪魔をしないよう、Hello はボタンを押したときだけ)。
+    /// </summary>
+    public bool PreferHelloAtUnlock { get; set; }
+
     /// <summary>ホスト一覧のウィンドウの位置と大きさ (前回閉じたとき)。</summary>
     public WindowPlacement? MainWindow { get; set; }
 

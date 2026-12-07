@@ -17,11 +17,15 @@ internal sealed class LockForm : Form
     private readonly Button _copy = new() { Text = "コピー", AutoSize = true };
     private readonly CheckBox _show = new() { Text = "マスターパスワードを表示する", AutoSize = true };
     private readonly Label _passCaption = Ui.Caption("");
+    private readonly CheckBox _preferHello = new() { Text = "Windows Hello を優先する (起動時に Hello を自動で出す。キャンセルするとマスターパスワード)", AutoSize = true, Margin = new Padding(20, 2, 0, 4) };
+    private readonly bool _currentPreferHello;
     private readonly HostListLockKind _current;
 
-    public LockForm(HostListLockKind current)
+    public LockForm(HostListLockKind current, bool preferHello = false)
     {
         _current = current;
+        _currentPreferHello = preferHello;
+        _preferHello.Checked = preferHello;
         Ui.SetupDialog(this, "起動時のロック");
 
         _none.Checked = current == HostListLockKind.None;
@@ -31,6 +35,7 @@ internal sealed class LockForm : Form
         var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         choices.Controls.Add(_none);
         choices.Controls.Add(_both);
+        choices.Controls.Add(_preferHello);
         choices.Controls.Add(_hello);
         choices.Controls.Add(_password);
         foreach (var radio in new[] { _none, _both, _hello, _password })
@@ -97,6 +102,12 @@ internal sealed class LockForm : Form
     /// <summary>何かを変えるか (同じ種類で、マスターパスワードも変えないなら false)。</summary>
     public bool HasChange => Selected != _current || NewPassword.Length > 0;
 
+    /// <summary>「Windows Hello を優先する」。両方で開けるときだけ意味がある。</summary>
+    public bool PreferHello => _preferHello.Checked;
+
+    /// <summary>「Windows Hello を優先する」だけを変えたか。</summary>
+    public bool PreferHelloChanged => PreferHello != _currentPreferHello;
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (DialogResult == DialogResult.OK && HostListLock.UsesPassword(Selected)
@@ -135,6 +146,7 @@ internal sealed class LockForm : Form
     private void UpdateState()
     {
         var on = HostListLock.UsesPassword(Selected);
+        _preferHello.Enabled = _both.Checked;
         _pass1.Enabled = _pass2.Enabled = _generate.Enabled = _show.Enabled = on;
         _copy.Enabled = on && _pass1.TextLength > 0;
         _passCaption.Text = HostListLock.UsesPassword(_current)

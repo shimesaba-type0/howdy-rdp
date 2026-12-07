@@ -60,4 +60,17 @@ public class HostRepositoryTests
 
         Assert.Equal(0, new SettingsRepository(dir.Paths).Current.HelloSkipMinutes);
     }
+
+    [Fact]
+    public void Settings_PreferHelloAtUnlock_IsOffByDefault_AndPersists()
+    {
+        using var dir = new TempDir();
+        var repo = new SettingsRepository(dir.Paths);
+        Assert.False(repo.Current.PreferHelloAtUnlock);
+
+        var settings = repo.Current;
+        settings.PreferHelloAtUnlock = true;
+        repo.Save(settings);
+        Assert.True(new SettingsRepository(dir.Paths).Current.PreferHelloAtUnlock);
+    }
 }

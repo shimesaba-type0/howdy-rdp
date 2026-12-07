@@ -21,7 +21,7 @@ internal static class Program
         var paths = AppPaths.Default();
         var settings = new SettingsRepository(paths);
         var hostLockKeys = new WindowsHelloKeyProvider(WindowsHelloKeyProvider.HostListKeyName);
-        var hosts = OpenHosts(paths, hostLockKeys);
+        var hosts = OpenHosts(paths, settings, hostLockKeys);
         if (hosts is null)
         {
             return;
@@ -54,7 +54,7 @@ internal static class Program
     }
 
     /// <summary>ホスト一覧を開く。起動時のロックがあれば、Hello かマスターパスワードで開く。開かずにやめたら null。</summary>
-    private static HostRepository? OpenHosts(AppPaths paths, WindowsHelloKeyProvider hostLockKeys)
+    private static HostRepository? OpenHosts(AppPaths paths, SettingsRepository settings, WindowsHelloKeyProvider hostLockKeys)
     {
         LockedHostFile? header;
         try
@@ -71,7 +71,24 @@ internal static class Program
             return null;
         }
 
-        using var unlock = new UnlockForm(paths, header, hostLockKeys);
+        using var unlock = new UnlockForm(
+            paths,
+            header,
+            hostLockKeys,
+            settings.Current.PreferHelloAtUnlock,
+            prefer =>
+            {
+                var current = settings.Current;
+                current.PreferHelloAtUnlock = prefer;
+                try
+                {
+                    settings.Save(current);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // 設定が書けなくても、ロック画面は続ける
+                }
+            });
         if (unlock.ShowDialog() != DialogResult.OK || unlock.Repository is null)
         {
             return null;

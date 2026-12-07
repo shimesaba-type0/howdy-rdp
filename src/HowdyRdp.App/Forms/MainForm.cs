@@ -493,8 +493,26 @@ internal sealed class MainForm : Form
     /// <summary>起動時のロックを変える。今のロックがあれば、先にそのロックで本人を確かめる。</summary>
     private async Task ChangeLockAsync()
     {
-        using var form = new LockForm(_hosts.Lock);
-        if (form.ShowDialog(this) != DialogResult.OK || !form.HasChange)
+        using var form = new LockForm(_hosts.Lock, _settings.Current.PreferHelloAtUnlock);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        if (form.PreferHelloChanged)
+        {
+            // 起動時の画面の出し方だけなので、今のロックの確認はいらない
+            var settings = _settings.Current;
+            settings.PreferHelloAtUnlock = form.PreferHello;
+            _settings.Save(settings);
+            if (!form.HasChange)
+            {
+                UpdateStatus(form.PreferHello ? "次の起動から、ロック画面で Windows Hello を先に出します。" : "次の起動から、ロック画面の Windows Hello はボタンを押したときだけ出します。");
+                return;
+            }
+        }
+
+        if (!form.HasChange)
         {
             return;
         }

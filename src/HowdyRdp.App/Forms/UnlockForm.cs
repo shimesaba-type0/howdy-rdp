@@ -16,12 +16,13 @@ internal sealed class UnlockForm : Form
     private readonly CheckBox _show = new() { Text = "表示する", AutoSize = true };
     private readonly Button _open = new() { Text = "開く", AutoSize = true };
     private readonly Button _helloButton = new() { Text = "Windows Hello", AutoSize = true };
+    private readonly CheckBox _preferHello = new() { Text = "Windows Hello を優先する (この画面で Hello を自動で出す)", AutoSize = true };
     private readonly bool _hasPassword;
     private readonly bool _hasHello;
     private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.Firebrick };
     private bool _busy;
 
-    public UnlockForm(AppPaths paths, LockedHostFile header, IVaultKeyProvider hello)
+    public UnlockForm(AppPaths paths, LockedHostFile header, IVaultKeyProvider hello, bool preferHello = false, Action<bool>? preferHelloChanged = null)
     {
         _paths = paths;
         _header = header;
@@ -61,6 +62,13 @@ internal sealed class UnlockForm : Form
 
             stack.Controls.Add(row);
             stack.Controls.Add(_show);
+            if (_hasHello)
+            {
+                _preferHello.Checked = preferHello;
+                _preferHello.CheckedChanged += (_, _) => preferHelloChanged?.Invoke(_preferHello.Checked);
+                stack.Controls.Add(_preferHello);
+            }
+
             _show.CheckedChanged += (_, _) => _password.UseSystemPasswordChar = !_show.Checked;
             _password.TextChanged += (_, _) => _error.Text = "";
             _open.Click += async (_, _) => await OpenAsync(useHello: false);
@@ -99,12 +107,13 @@ internal sealed class UnlockForm : Form
         {
             if (_hasPassword)
             {
-                // 両方のときも Hello は自動で出さない (マスターパスワードを打つ邪魔になるため)。横のボタンで出す
                 _password.Focus();
             }
-            else
+
+            // Hello だけのとき、または「Windows Hello を優先する」のときは、すぐ出す (キャンセルしたらパスワードかボタンで)。
+            // そうでなければ、マスターパスワードを打つ邪魔にならないよう、横のボタンを押したときだけ
+            if (!_hasPassword || (_hasHello && _preferHello.Checked))
             {
-                // Hello だけのときは、すぐ出す (キャンセルしたら、ボタンでもう一度)
                 await OpenAsync(useHello: true);
             }
         };
