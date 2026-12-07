@@ -3,7 +3,7 @@ using HowdyRdp.Core.Models;
 namespace HowdyRdp.App.Forms;
 
 /// <summary>
-/// グループやホストの色を選ぶ。おすすめの 24 色から選ぶか、「その他の色」で好きな色を指定する。
+/// グループやホストの色を選ぶ。おすすめの 24 色 (12 色相 × 2 段) から選ぶか、「その他の色」で好きな色を指定する。
 /// 「なし」は、グループなら色なし、ホストならグループの色を使う。
 /// </summary>
 internal sealed class ColorPickerForm : Form
@@ -18,7 +18,7 @@ internal sealed class ColorPickerForm : Form
         _noneText = noneText;
         Ui.SetupDialog(this, title);
 
-        var grid = new TableLayoutPanel { ColumnCount = 8, AutoSize = true, Margin = new Padding(0, 4, 0, 8) };
+        var grid = new TableLayoutPanel { ColumnCount = HostColors.PaletteColumns, AutoSize = true, Margin = new Padding(0, 4, 0, 8) };
         for (var i = 0; i < HostColors.Palette.Count; i++)
         {
             var (name, hex) = HostColors.Palette[i];
@@ -33,7 +33,7 @@ internal sealed class ColorPickerForm : Form
             swatch.FlatAppearance.BorderColor = Color.FromArgb(80, 0, 0, 0);
             new ToolTip().SetToolTip(swatch, $"{name} ({hex})");
             swatch.Click += (_, _) => SetSelected(hex);
-            grid.Controls.Add(swatch, i % 8, i / 8);
+            grid.Controls.Add(swatch, i % HostColors.PaletteColumns, i / HostColors.PaletteColumns);
         }
 
         var other = new Button { Text = "その他の色…", AutoSize = true };

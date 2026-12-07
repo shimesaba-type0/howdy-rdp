@@ -88,6 +88,7 @@ internal sealed class HostEditForm : Form
             UpdateKeePassUrl();
             ShowHostError(_hostName.TextLength == 0 ? null : HostAddress.Parse(_hostName.Text).Error);
         };
+        _hostName.Leave += (_, _) => SplitPort();
         _source.SelectedIndexChanged += (_, _) => UpdateSourcePanels();
 
         var layout = Ui.Stack();
@@ -240,6 +241,21 @@ internal sealed class HostEditForm : Form
         Host.Color = _color;
         Host.Notes = _notes.Text;
         return true;
+    }
+
+    /// <summary>「ホスト:ポート」と入れて欄を離れたら、その場でポートの欄に移す。</summary>
+    private void SplitPort()
+    {
+        var address = HostAddress.Parse(_hostName.Text);
+        if (address.IsValid && (address.Port is not null || address.Host != _hostName.Text))
+        {
+            if (address.Port is { } port)
+            {
+                _port.Value = port;
+            }
+
+            _hostName.Text = address.Host;
+        }
     }
 
     private void PickColor()

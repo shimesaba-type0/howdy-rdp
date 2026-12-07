@@ -18,7 +18,8 @@ public static class HostAddress
 {
     public static HostAddressResult Parse(string? input)
     {
-        var text = (input ?? "").Trim();
+        // 日本語入力のままの全角 (「：３３９０」「１９２．１６８…」) も、半角にして受け付ける
+        var text = (input ?? "").Normalize(System.Text.NormalizationForm.FormKC).Trim();
         if (text.Length == 0)
         {
             return Fail(text, "接続先を入れてください。");

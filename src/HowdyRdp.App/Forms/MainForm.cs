@@ -31,6 +31,9 @@ internal sealed class MainForm : Form
     private readonly ToolStripTextBox _search = new() { Width = 200 };
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly SessionWindows _windows;
+    private readonly ToolTip _notesTip = new();
+    private readonly System.Windows.Forms.Timer _notesTimer = new() { Interval = 500 };
+    private ListViewItem? _notesItem;
     private bool _busy;
 
     public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log, IVaultKeyProvider hostLockKeys)
@@ -78,6 +81,8 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
+        _notesTimer.Dispose();
+        _notesTip.Dispose();
         SavePlacement();
         _windows.CloseAll();
 
@@ -94,7 +99,12 @@ internal sealed class MainForm : Form
         _list.Columns.Add("保管先", 110);
         _list.Columns.Add("最終接続", 140);
         _list.SmallImageList = _swatches;
-        _list.ShowItemToolTips = true;
+        // ListView の項目のツールチップは、詳細表示では文字が切れているときしか出ないので、メモは自分で出す
+        _list.ShowItemToolTips = false;
+        _list.MouseMove += (_, e) => TrackNotes(_list.GetItemAt(e.X, e.Y));
+        _list.MouseLeave += (_, _) => TrackNotes(null);
+        _list.MouseDown += (_, _) => HideNotes();
+        _notesTimer.Tick += (_, _) => ShowNotes();
         _list.GroupCollapsedStateChanged += OnGroupCollapsedStateChanged;
         _list.ItemActivate += async (_, _) => await ConnectSelectedAsync();
         _list.KeyDown += async (_, e) =>
@@ -151,6 +161,8 @@ internal sealed class MainForm : Form
     {
         var selectedId = SelectedHost()?.Id;
         var query = _search.Text.Trim();
+        HideNotes();
+        _notesItem = null;
         _list.BeginUpdate();
         _list.Items.Clear();
         _list.Groups.Clear();
@@ -188,11 +200,6 @@ internal sealed class MainForm : Form
             item.SubItems.Add(host.UserName);
             item.SubItems.Add(CredentialSourceRegistry.DisplayNameOf(host.Source));
             item.SubItems.Add(host.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "");
-            if (!string.IsNullOrWhiteSpace(host.Notes))
-            {
-                item.ToolTipText = host.Notes;
-            }
-
             item.Group = host.GroupId is { } gid && listGroups.TryGetValue(gid, out var lvg) ? lvg : ungrouped;
             item.Selected = host.Id == selectedId;
             _list.Items.Add(item);
@@ -205,6 +212,40 @@ internal sealed class MainForm : Form
         }
 
         _list.EndUpdate();
+    }
+
+    /// <summary>マウスの下の行が変わったら、メモを出し直す (少し止まってから出す)。</summary>
+    private void TrackNotes(ListViewItem? item)
+    {
+        if (ReferenceEquals(item, _notesItem))
+        {
+            return;
+        }
+
+        HideNotes();
+        _notesItem = item;
+        if (item?.Tag is HostEntry { Notes: { Length: > 0 } })
+        {
+            _notesTimer.Start();
+        }
+    }
+
+    private void ShowNotes()
+    {
+        _notesTimer.Stop();
+        if (_notesItem?.Tag is not HostEntry { Notes: { Length: > 0 } notes } || _notesItem.ListView is null)
+        {
+            return;
+        }
+
+        var at = _list.PointToClient(Cursor.Position);
+        _notesTip.Show(notes, _list, at.X + 12, at.Y + 20, 30_000);
+    }
+
+    private void HideNotes()
+    {
+        _notesTimer.Stop();
+        _notesTip.Hide(_list);
     }
 
     /// <summary>ホスト ID (ログの hostId) の先頭 4 文字以上で探せるようにする。ハイフンはあってもなくてもよい。</summary>
@@ -307,6 +348,7 @@ internal sealed class MainForm : Form
         var hello = minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
         var locked = _hosts.Lock switch
         {
+            HostListLockKind.HelloOrMasterPassword => "起動時のロック: Hello かマスターパスワード",
             HostListLockKind.WindowsHello => "起動時のロック: Hello",
             HostListLockKind.MasterPassword => "起動時のロック: マスターパスワード",
             _ => "起動時のロック: なし",
@@ -444,8 +486,27 @@ internal sealed class MainForm : Form
         {
             UseWaitCursor = true;
 
-            // 今のロックで本人を確かめる (ロックを外す・変えるのは、開けた本人だけ)
-            if (current == HostListLockKind.MasterPassword)
+            // 今のロックで本人を確かめる (ロックを外す・変えるのは、開けた本人だけ)。両方なら Hello を先に、だめならマスターパスワード
+            var confirmed = false;
+            if (HostListLock.UsesHello(current))
+            {
+                try
+                {
+                    confirmed = await _hosts.ConfirmCurrentLockAsync(null, _hostLockKeys);
+                }
+                catch (VaultKeyException) when (HostListLock.UsesPassword(current))
+                {
+                    // キャンセルや鍵がないとき。マスターパスワードで確かめる
+                }
+
+                if (!confirmed && !HostListLock.UsesPassword(current))
+                {
+                    Ui.Error(this, "Windows Hello の鍵が、ホスト一覧をロックしたときの鍵と違います。ロックは変えていません。");
+                    return;
+                }
+            }
+
+            if (!confirmed && HostListLock.UsesPassword(current))
             {
                 UseWaitCursor = false;
                 var typed = Ui.Prompt(this, "起動時のロックの変更", "今のマスターパスワード", secret: true);
@@ -461,18 +522,11 @@ internal sealed class MainForm : Form
                     return;
                 }
             }
-            else if (current == HostListLockKind.WindowsHello && !await _hosts.ConfirmCurrentLockAsync(null, _hostLockKeys))
-            {
-                Ui.Error(this, "Windows Hello の鍵が、ホスト一覧をロックしたときの鍵と違います。ロックは変えていません。");
-                return;
-            }
 
-            key = next switch
-            {
-                HostListLockKind.WindowsHello => await HostListLock.CreateWithHelloAsync(_hostLockKeys),
-                HostListLockKind.MasterPassword => await Task.Run(() => HostListLock.CreateWithPassword(newPassword)),
-                _ => null,
-            };
+            // Hello の確認は UI スレッドから出す。新しいマスターパスワードの PBKDF2 は 1 秒ほど待たせる
+            key = next == HostListLockKind.None
+                ? null
+                : await HostListLock.CreateAsync(next, newPassword, _hostLockKeys, _hosts.CurrentKey);
             _hosts.SetLock(key);
             key = null;
             _log.HideTarget = _hosts.Lock != HostListLockKind.None;
@@ -495,11 +549,11 @@ internal sealed class MainForm : Form
 
         UpdateStatus(next switch
         {
+            HostListLockKind.None => "ロックを外しました。ホスト一覧は暗号化していません。",
+            _ when next == current => "マスターパスワードを変えました。",
+            HostListLockKind.HelloOrMasterPassword => "ホスト一覧を暗号化しました。次の起動から Hello かマスターパスワードで開きます。",
             HostListLockKind.WindowsHello => "ホスト一覧を暗号化しました。次の起動から Windows Hello で開きます。",
-            HostListLockKind.MasterPassword => current == HostListLockKind.MasterPassword
-                ? "マスターパスワードを変えました。"
-                : "ホスト一覧を暗号化しました。次の起動からマスターパスワードで開きます。",
-            _ => "ロックを外しました。ホスト一覧は暗号化していません。",
+            _ => "ホスト一覧を暗号化しました。次の起動からマスターパスワードで開きます。",
         });
 
         if (next != HostListLockKind.None

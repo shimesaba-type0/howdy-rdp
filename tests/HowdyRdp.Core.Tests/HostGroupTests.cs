@@ -107,6 +107,20 @@ public class HostGroupTests
         Assert.Equal(24, HostColors.Palette.Count);
         Assert.Equal(24, HostColors.Palette.Select(p => p.Hex).Distinct().Count());
         Assert.All(HostColors.Palette, p => Assert.Equal(p.Hex, HostColors.Normalize(p.Hex)));
+        Assert.Equal(0, HostColors.Palette.Count % HostColors.PaletteColumns);
+    }
+
+    [Fact]
+    public void Palette_Rows_AreClearlyDifferentTones()
+    {
+        // 2 段目 (ふつう) は、同じ色相の 1 段目 (淡い) よりはっきり暗い
+        for (var i = 0; i < HostColors.PaletteColumns; i++)
+        {
+            var light = HostColors.ToRgb(HostColors.Palette[i].Hex)!.Value;
+            var mid = HostColors.ToRgb(HostColors.Palette[i + HostColors.PaletteColumns].Hex)!.Value;
+            var diff = HostColors.RelativeLuminance(light.R, light.G, light.B) - HostColors.RelativeLuminance(mid.R, mid.G, mid.B);
+            Assert.True(diff >= 0.15, HostColors.Palette[i].Name);
+        }
     }
 
     [Fact]

@@ -19,11 +19,17 @@ public sealed class HostRepository : IDisposable
     public HostRepository(AppPaths paths, HostListKey? key = null)
     {
         _path = paths.HostsFile;
-        var doc = Load(_path, key);
+        var doc = Load(_path, key, out var oldFormat);
         _key = key;
         _hosts = doc?.Hosts ?? [];
         _groups = doc?.Groups ?? [];
         Repair();
+
+        // 0.1.24 - 0.1.25 の形で暗号化したファイルは、開けたらすぐ今の形で書き直す
+        if (oldFormat)
+        {
+            Save();
+        }
     }
 
     /// <summary>今のロックの種類。</summary>
@@ -55,7 +61,8 @@ public sealed class HostRepository : IDisposable
 
     /// <summary>
     /// 今のロックで本人を確かめる (ロックを外したり変えたりする前)。
-    /// マスターパスワードなら password を確かめ (重いので UI スレッドの外で)、Hello なら Hello の確認を出す。ロックなしなら true。
+    /// password を渡せばマスターパスワードで (重いので UI スレッドの外で)、hello を渡せば Hello で確かめる。ロックなしなら true。
+    /// 今のロックで使えない方法を渡したら false。
     /// </summary>
     public async Task<bool> ConfirmCurrentLockAsync(string? password, Vault.IVaultKeyProvider? hello)
     {
@@ -65,14 +72,22 @@ public sealed class HostRepository : IDisposable
         }
 
         var header = HostListLock.HeaderOf(_key);
-        using var candidate = _key.Kind switch
+        try
         {
-            HostListLockKind.MasterPassword when password is not null => HostListLock.UnlockWithPassword(header, password),
-            HostListLockKind.WindowsHello when hello is not null => await HostListLock.UnlockWithHelloAsync(header, hello).ConfigureAwait(true),
-            _ => null,
-        };
-        return candidate is not null && HostListLock.SameKey(_key, candidate);
+            using var candidate =
+                password is not null && HostListLock.UsesPassword(_key.Kind) ? HostListLock.UnlockWithPassword(header, password)
+                : hello is not null && HostListLock.UsesHello(_key.Kind) ? await HostListLock.UnlockWithHelloAsync(header, hello).ConfigureAwait(true)
+                : null;
+            return candidate is not null && HostListLock.SameKey(_key, candidate);
+        }
+        catch (HostListUnlockException)
+        {
+            return false;
+        }
     }
+
+    /// <summary>今の鍵。ロックを変えるときに <see cref="HostListLock.CreateAsync"/> へ渡す (残す方法をそのまま使うため)。</summary>
+    public HostListKey? CurrentKey => _key;
 
     /// <summary>メモリの鍵を消す。終了時に呼ぶ。</summary>
     public void Dispose()
@@ -231,8 +246,9 @@ public sealed class HostRepository : IDisposable
         }
     }
 
-    private static HostFileDocument? Load(string path, HostListKey? key)
+    private static HostFileDocument? Load(string path, HostListKey? key, out bool oldFormat)
     {
+        oldFormat = false;
         if (!File.Exists(path))
         {
             return null;
@@ -251,6 +267,7 @@ public sealed class HostRepository : IDisposable
             throw new HostListUnlockException("ホスト一覧はロックされています。");
         }
 
+        oldFormat = locked.Version == 1;
         var plain = HostListLock.Open(key, locked);
         try
         {

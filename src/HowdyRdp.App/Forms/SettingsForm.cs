@@ -120,8 +120,9 @@ internal sealed class SettingsForm : Form
         {
             Text = _lock switch
             {
-                HostListLockKind.WindowsHello => "今: Windows Hello で開く (ホスト一覧は暗号化済み)",
-                HostListLockKind.MasterPassword => "今: マスターパスワードで開く (ホスト一覧は暗号化済み)",
+                HostListLockKind.HelloOrMasterPassword => "今: Hello かマスターパスワードで開く (ホスト一覧は暗号化済み)",
+                HostListLockKind.WindowsHello => "今: Windows Hello だけで開く (ホスト一覧は暗号化済み)",
+                HostListLockKind.MasterPassword => "今: マスターパスワードだけで開く (ホスト一覧は暗号化済み)",
                 _ => "今: ロックしない (ホスト一覧は暗号化していません)",
             },
             AutoSize = true,

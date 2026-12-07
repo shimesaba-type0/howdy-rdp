@@ -7,8 +7,9 @@ namespace HowdyRdp.App.Forms;
 internal sealed class LockForm : Form
 {
     private readonly RadioButton _none = new() { Text = "ロックしない (ホスト一覧は暗号化しない)", AutoSize = true };
-    private readonly RadioButton _hello = new() { Text = "Windows Hello で開く", AutoSize = true };
-    private readonly RadioButton _password = new() { Text = "マスターパスワードで開く", AutoSize = true };
+    private readonly RadioButton _both = new() { Text = "Windows Hello でも、マスターパスワードでも開ける (おすすめ)", AutoSize = true };
+    private readonly RadioButton _hello = new() { Text = "Windows Hello だけで開く", AutoSize = true };
+    private readonly RadioButton _password = new() { Text = "マスターパスワードだけで開く", AutoSize = true };
     private readonly TextBox _pass1 = new() { Width = 300, UseSystemPasswordChar = true };
     private readonly TextBox _pass2 = new() { Width = 300, UseSystemPasswordChar = true };
     private readonly Label _passLength = new() { AutoSize = true, MaximumSize = new Size(460, 0), ForeColor = SystemColors.GrayText };
@@ -24,13 +25,15 @@ internal sealed class LockForm : Form
         Ui.SetupDialog(this, "起動時のロック");
 
         _none.Checked = current == HostListLockKind.None;
+        _both.Checked = current == HostListLockKind.HelloOrMasterPassword;
         _hello.Checked = current == HostListLockKind.WindowsHello;
         _password.Checked = current == HostListLockKind.MasterPassword;
         var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         choices.Controls.Add(_none);
+        choices.Controls.Add(_both);
         choices.Controls.Add(_hello);
         choices.Controls.Add(_password);
-        foreach (var radio in new[] { _none, _hello, _password })
+        foreach (var radio in new[] { _none, _both, _hello, _password })
         {
             radio.CheckedChanged += (_, _) => UpdateState();
         }
@@ -48,6 +51,7 @@ internal sealed class LockForm : Form
         var stack = Ui.Stack();
         stack.Controls.Add(Ui.Note(
             "ロックすると、ホスト一覧 (ホスト名・IP アドレス・ユーザー名・グループ・色・メモ) をまるごと暗号化し、起動のたびに Windows Hello かマスターパスワードで開きます。" +
+            "両方にしておくと、ふだんは Hello で開き、Hello が使えないときはマスターパスワードで開けます。" +
             "PC を乗っ取られても、ツールを起動しただけでは接続先の一覧を見られません。接続ごとのパスワードは今までどおり、接続のたびに Hello で確認します。",
             460));
         stack.Controls.Add(Ui.Caption("起動時のロック"));
@@ -65,7 +69,7 @@ internal sealed class LockForm : Form
         stack.Controls.Add(Ui.Caption("忘れたとき"));
         stack.Controls.Add(new Label
         {
-            Text = "マスターパスワードを忘れたり、Windows Hello の鍵が消えたり (Windows の再インストール、Hello・PIN のリセット) すると、ロックしたホスト一覧はだれにも開けません。" +
+            Text = "選んだ開け方がすべて使えなくなると (マスターパスワードを忘れた、Windows の再インストールや Hello・PIN のリセットで Hello の鍵が消えた)、ロックしたホスト一覧はだれにも開けません。" +
                 "戻せるのは、エクスポートしたバックアップからだけです。ロックしたら、バックアップを取っておいてください。",
             AutoSize = true,
             MaximumSize = new Size(460, 0),
@@ -82,18 +86,21 @@ internal sealed class LockForm : Form
     }
 
     public HostListLockKind Selected =>
-        _hello.Checked ? HostListLockKind.WindowsHello : _password.Checked ? HostListLockKind.MasterPassword : HostListLockKind.None;
+        _both.Checked ? HostListLockKind.HelloOrMasterPassword
+        : _hello.Checked ? HostListLockKind.WindowsHello
+        : _password.Checked ? HostListLockKind.MasterPassword
+        : HostListLockKind.None;
 
-    /// <summary>新しいマスターパスワード。マスターパスワードのままで、変えないときは空。</summary>
-    public string NewPassword => _password.Checked ? _pass1.Text : "";
+    /// <summary>新しいマスターパスワード。今のマスターパスワードのままにするときは空。</summary>
+    public string NewPassword => HostListLock.UsesPassword(Selected) ? _pass1.Text : "";
 
     /// <summary>何かを変えるか (同じ種類で、マスターパスワードも変えないなら false)。</summary>
     public bool HasChange => Selected != _current || NewPassword.Length > 0;
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (DialogResult == DialogResult.OK && _password.Checked
-            && (_current != HostListLockKind.MasterPassword || _pass1.TextLength > 0 || _pass2.TextLength > 0))
+        if (DialogResult == DialogResult.OK && HostListLock.UsesPassword(Selected)
+            && (!HostListLock.UsesPassword(_current) || _pass1.TextLength > 0 || _pass2.TextLength > 0))
         {
             if (HostListLock.ValidateMasterPassword(_pass1.Text) is { } error)
             {
@@ -127,10 +134,10 @@ internal sealed class LockForm : Form
 
     private void UpdateState()
     {
-        var on = _password.Checked;
+        var on = HostListLock.UsesPassword(Selected);
         _pass1.Enabled = _pass2.Enabled = _generate.Enabled = _show.Enabled = on;
         _copy.Enabled = on && _pass1.TextLength > 0;
-        _passCaption.Text = _current == HostListLockKind.MasterPassword
+        _passCaption.Text = HostListLock.UsesPassword(_current)
             ? "新しいマスターパスワード (変えないときは空のまま)"
             : "マスターパスワード";
         Ui.ShowPassphraseState(_passLength, _pass1.Text);

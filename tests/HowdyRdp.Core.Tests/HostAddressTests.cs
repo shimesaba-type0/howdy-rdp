@@ -17,6 +17,8 @@ public class HostAddressTests
     [InlineData("[2001:db8::10]", "2001:db8::10", null)]
     [InlineData("[2001:db8::10]:3390", "2001:db8::10", 3390)]
     [InlineData("  pc01  ", "pc01", null)]
+    [InlineData("１９２．０．２．１０：３３９０", "192.0.2.10", 3390)]
+    [InlineData("pc01：3390", "pc01", 3390)]
     public void Valid(string input, string host, int? port)
     {
         var r = HostAddress.Parse(input);

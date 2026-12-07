@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
 using HowdyRdp.Core.Vault;
@@ -115,8 +118,7 @@ public class HostListLockTests
         }
 
         keys.ReplaceSecret();
-        var key = await HostListLock.UnlockWithHelloAsync(header, keys);
-        Assert.Throws<HostListUnlockException>(() => new HostRepository(dir.Paths, key));
+        await Assert.ThrowsAsync<HostListUnlockException>(() => HostListLock.UnlockWithHelloAsync(header, keys));
     }
 
     [Fact]
@@ -216,5 +218,159 @@ public class HostListLockTests
         Assert.True(await repo.ConfirmCurrentLockAsync(null, keys));
         keys.ReplaceSecret();
         Assert.False(await repo.ConfirmCurrentLockAsync(null, keys));
+    }
+
+    [Fact]
+    public async Task HelloOrPassword_OpensWithEither_AndPasswordStillWorksWhenHelloIsLost()
+    {
+        using var dir = new TempDir();
+        var keys = new FakeKeyProvider();
+        using (var repo = new HostRepository(dir.Paths))
+        {
+            repo.Upsert(Sample());
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, Master, keys));
+            Assert.Equal(HostListLockKind.HelloOrMasterPassword, repo.Lock);
+        }
+
+        Assert.DoesNotContain("192.0.2.10", File.ReadAllText(dir.Paths.HostsFile));
+        var header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Equal(HostListLockKind.HelloOrMasterPassword, header.Lock);
+
+        using (var byPassword = new HostRepository(dir.Paths, HostListLock.UnlockWithPassword(header, Master)))
+        {
+            Assert.Single(byPassword.All);
+            byPassword.Upsert(new HostEntry { HostName = "host2.example.invalid" });
+        }
+
+        header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        using (var byHello = new HostRepository(dir.Paths, await HostListLock.UnlockWithHelloAsync(header, keys)))
+        {
+            Assert.Equal(2, byHello.All.Count);
+            Assert.Equal(HostListLockKind.HelloOrMasterPassword, byHello.Lock);
+        }
+
+        Assert.Throws<HostListUnlockException>(() => HostListLock.UnlockWithPassword(header, Master + "x"));
+
+        // Hello の鍵がなくなっても、マスターパスワードで開ける
+        keys.ReplaceSecret();
+        await Assert.ThrowsAsync<HostListUnlockException>(() => HostListLock.UnlockWithHelloAsync(header, keys));
+        using var rescued = new HostRepository(dir.Paths, HostListLock.UnlockWithPassword(header, Master));
+        Assert.Equal(2, rescued.All.Count);
+    }
+
+    [Fact]
+    public async Task AddingHello_KeepsThePassword_WithoutTypingItAgain()
+    {
+        using var dir = new TempDir();
+        var keys = new FakeKeyProvider();
+        using (var repo = new HostRepository(dir.Paths))
+        {
+            repo.Upsert(Sample());
+            repo.SetLock(HostListLock.CreateWithPassword(Master));
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, null, keys, repo.CurrentKey));
+        }
+
+        var header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Equal(HostListLockKind.HelloOrMasterPassword, header.Lock);
+        using (HostListLock.UnlockWithPassword(header, Master))
+        {
+        }
+
+        using var byHello = new HostRepository(dir.Paths, await HostListLock.UnlockWithHelloAsync(header, keys));
+        Assert.Single(byHello.All);
+    }
+
+    [Fact]
+    public async Task DroppingPassword_LeavesOnlyHello()
+    {
+        using var dir = new TempDir();
+        var keys = new FakeKeyProvider();
+        using (var repo = new HostRepository(dir.Paths))
+        {
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, Master, keys));
+            var signs = keys.SignCount;
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.WindowsHello, null, keys, repo.CurrentKey));
+            Assert.Equal(signs, keys.SignCount);
+        }
+
+        var header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Equal(HostListLockKind.WindowsHello, header.Lock);
+        Assert.Throws<HostListUnlockException>(() => HostListLock.UnlockWithPassword(header, Master));
+        using var reopened = new HostRepository(dir.Paths, await HostListLock.UnlockWithHelloAsync(header, keys));
+    }
+
+    [Fact]
+    public async Task NewPassword_ReplacesTheOldOne_AndKeepsHello()
+    {
+        const string newer = "another-example_master-password-for-tests";
+        using var dir = new TempDir();
+        var keys = new FakeKeyProvider();
+        using (var repo = new HostRepository(dir.Paths))
+        {
+            repo.Upsert(Sample());
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, Master, keys));
+            repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, newer, keys, repo.CurrentKey));
+        }
+
+        var header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Throws<HostListUnlockException>(() => HostListLock.UnlockWithPassword(header, Master));
+        using (new HostRepository(dir.Paths, HostListLock.UnlockWithPassword(header, newer)))
+        {
+        }
+
+        using var byHello = new HostRepository(dir.Paths, await HostListLock.UnlockWithHelloAsync(header, keys));
+        Assert.Single(byHello.All);
+    }
+
+    [Fact]
+    public async Task PasswordIsRequired_WhenAddingPasswordToHello()
+    {
+        var keys = new FakeKeyProvider();
+        using var hello = await HostListLock.CreateWithHelloAsync(keys);
+        await Assert.ThrowsAsync<ArgumentException>(() => HostListLock.CreateAsync(HostListLockKind.HelloOrMasterPassword, null, keys, hello));
+    }
+
+    [Fact]
+    public void Version1PasswordFile_FromOlderBuilds_OpensAndIsRewritten()
+    {
+        using var dir = new TempDir();
+        WriteVersion1PasswordFile(dir.Paths.HostsFile, Master);
+
+        var header = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Equal(1, header.Version);
+        Assert.Throws<HostListUnlockException>(() => HostListLock.UnlockWithPassword(header, Master + "x"));
+        using (var repo = new HostRepository(dir.Paths, HostListLock.UnlockWithPassword(header, Master)))
+        {
+            Assert.Equal("192.0.2.10", repo.All.Single().HostName);
+        }
+
+        var upgraded = HostListLock.ReadHeader(dir.Paths.HostsFile)!;
+        Assert.Equal(2, upgraded.Version);
+        Assert.Equal(HostListLockKind.MasterPassword, upgraded.Lock);
+        Assert.DoesNotContain("192.0.2.10", File.ReadAllText(dir.Paths.HostsFile));
+        using var reopened = new HostRepository(dir.Paths, HostListLock.UnlockWithPassword(upgraded, Master));
+        Assert.Single(reopened.All);
+    }
+
+    /// <summary>0.1.24 - 0.1.25 が書いた形 (Version 1、マスターパスワード) を作る。</summary>
+    private static void WriteVersion1PasswordFile(string path, string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(32);
+        const int iterations = 100_000;
+        var key = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, 32);
+        var plain = Encoding.UTF8.GetBytes("""{"Version":2,"Groups":[],"Hosts":[{"Id":"7d3c0f0e-1111-4222-8333-944455556666","HostName":"192.0.2.10","Port":3389}]}""");
+        var aad = Encoding.UTF8.GetBytes($"howdy-rdp-hosts-locked|1|MasterPassword|PBKDF2-SHA256|{iterations}|{Convert.ToBase64String(salt)}");
+        var data = VaultCrypto.Encrypt(key, plain, aad);
+        var file = new
+        {
+            Format = "howdy-rdp-hosts-locked",
+            Version = 1,
+            Lock = "MasterPassword",
+            Kdf = "PBKDF2-SHA256",
+            Iterations = iterations,
+            Salt = salt,
+            Data = new { data.Nonce, data.Data },
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(file));
     }
 }

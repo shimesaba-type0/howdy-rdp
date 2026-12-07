@@ -14,7 +14,10 @@ internal sealed class UnlockForm : Form
     private readonly IVaultKeyProvider _hello;
     private readonly TextBox _password = new() { Width = 320, UseSystemPasswordChar = true };
     private readonly CheckBox _show = new() { Text = "表示する", AutoSize = true };
-    private readonly Button _open = new() { AutoSize = true };
+    private readonly Button _open = new() { Text = "開く", AutoSize = true };
+    private readonly Button _helloButton = new() { Text = "Windows Hello で開く", AutoSize = true };
+    private readonly bool _hasPassword;
+    private readonly bool _hasHello;
     private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.Firebrick };
     private bool _busy;
 
@@ -27,42 +30,53 @@ internal sealed class UnlockForm : Form
         ShowInTaskbar = true;
         StartPosition = FormStartPosition.CenterScreen;
 
-        var isPassword = header.Lock == HostListLockKind.MasterPassword;
+        _hasPassword = HostListLock.UsesPassword(header.Lock);
+        _hasHello = HostListLock.UsesHello(header.Lock);
         var stack = Ui.Stack();
         stack.Controls.Add(new Label
         {
-            Text = isPassword
-                ? "ホスト一覧はロックされています。マスターパスワードを入れてください。"
-                : "ホスト一覧はロックされています。Windows Hello で開きます。",
+            Text = (_hasHello, _hasPassword) switch
+            {
+                (true, true) => "ホスト一覧はロックされています。Windows Hello か、マスターパスワードで開きます。",
+                (false, true) => "ホスト一覧はロックされています。マスターパスワードを入れてください。",
+                _ => "ホスト一覧はロックされています。Windows Hello で開きます。",
+            },
             AutoSize = true,
             MaximumSize = new Size(420, 0),
         });
 
-        if (isPassword)
+        if (_hasHello)
         {
-            _open.Text = "開く";
-            stack.Controls.Add(Ui.Caption("マスターパスワード"));
+            _helloButton.Click += async (_, _) => await OpenAsync(useHello: true);
+            _helloButton.Margin = new Padding(0, 8, 0, 4);
+            stack.Controls.Add(_helloButton);
+        }
+
+        if (_hasPassword)
+        {
+            stack.Controls.Add(Ui.Caption(_hasHello ? "または、マスターパスワード" : "マスターパスワード"));
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
             _password.Margin = new Padding(0, 4, 6, 0);
             row.Controls.Add(_password);
+            row.Controls.Add(_open);
             row.Controls.Add(_show);
             stack.Controls.Add(row);
             _show.CheckedChanged += (_, _) => _password.UseSystemPasswordChar = !_show.Checked;
             _password.TextChanged += (_, _) => _error.Text = "";
+            _open.Click += async (_, _) => await OpenAsync(useHello: false);
             AcceptButton = _open;
         }
-        else
-        {
-            _open.Text = "Windows Hello で開く";
-        }
 
-        _open.Click += async (_, _) => await OpenAsync();
-        stack.Controls.Add(_open);
         stack.Controls.Add(_error);
 
         var forgot = new LinkLabel
         {
-            Text = isPassword ? "マスターパスワードを忘れたとき" : "Windows Hello で開けないとき",
+            Text = (_hasHello, _hasPassword) switch
+            {
+                (true, true) => "どちらでも開けないとき",
+                (false, true) => "マスターパスワードを忘れたとき",
+                _ => "Windows Hello で開けないとき",
+            },
             AutoSize = true,
             Margin = new Padding(0, 10, 0, 0),
         };
@@ -78,14 +92,15 @@ internal sealed class UnlockForm : Form
 
         Shown += async (_, _) =>
         {
-            if (isPassword)
+            if (_hasPassword)
             {
                 _password.Focus();
             }
-            else
+
+            if (_hasHello)
             {
-                // Hello はすぐ出す (キャンセルしたら、ボタンでもう一度)
-                await OpenAsync();
+                // Hello はすぐ出す (キャンセルしたら、ボタンでもう一度。両方ならマスターパスワードでも)
+                await OpenAsync(useHello: true);
             }
         };
     }
@@ -99,7 +114,7 @@ internal sealed class UnlockForm : Form
     /// <summary>別名で残したファイルのパス (<see cref="StartedEmpty"/> のとき)。</summary>
     public string? SetAsidePath { get; private set; }
 
-    private async Task OpenAsync()
+    private async Task OpenAsync(bool useHello)
     {
         if (_busy)
         {
@@ -107,13 +122,13 @@ internal sealed class UnlockForm : Form
         }
 
         _busy = true;
-        _open.Enabled = false;
+        _open.Enabled = _helloButton.Enabled = false;
         UseWaitCursor = true;
         _error.Text = "";
         HostListKey? key = null;
         try
         {
-            if (_header.Lock == HostListLockKind.MasterPassword)
+            if (!useHello)
             {
                 var password = _password.Text;
                 if (password.Length == 0)
@@ -137,31 +152,45 @@ internal sealed class UnlockForm : Form
         catch (HostListUnlockException ex)
         {
             _error.Text = ex.Message;
-            _password.SelectAll();
-            _password.Focus();
+            if (_hasPassword)
+            {
+                _password.SelectAll();
+                _password.Focus();
+            }
         }
         catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
         {
-            _error.Text = "本人確認がキャンセルされました。「Windows Hello で開く」でもう一度確認できます。";
+            _error.Text = _hasPassword
+                ? "本人確認がキャンセルされました。マスターパスワードでも開けます。"
+                : "本人確認がキャンセルされました。「Windows Hello で開く」でもう一度確認できます。";
         }
         catch (VaultKeyException ex)
         {
-            _error.Text = ex.Error == VaultKeyError.KeyMissing
-                ? "この PC に、ホスト一覧を開く Windows Hello の鍵がありません (Windows の再インストールや PIN のリセットで消えた可能性があります)。下の「開けないとき」から、バックアップで戻してください。"
-                : ex.Message;
+            _error.Text = ex.Error != VaultKeyError.KeyMissing ? ex.Message
+                : _hasPassword ? "この PC に、ホスト一覧を開く Windows Hello の鍵がありません (Windows の再インストールや PIN のリセットで消えた可能性があります)。マスターパスワードで開いてください。"
+                : "この PC に、ホスト一覧を開く Windows Hello の鍵がありません (Windows の再インストールや PIN のリセットで消えた可能性があります)。下の「開けないとき」から、バックアップで戻してください。";
         }
         finally
         {
             key?.Dispose();
             UseWaitCursor = false;
-            _open.Enabled = true;
+            _open.Enabled = _helloButton.Enabled = true;
             _busy = false;
+            if (DialogResult != DialogResult.OK && _hasPassword && useHello)
+            {
+                _password.Focus();
+            }
         }
     }
 
     private void StartEmpty()
     {
-        var what = _header.Lock == HostListLockKind.MasterPassword ? "マスターパスワード" : "この PC の Windows Hello の鍵";
+        var what = (_hasHello, _hasPassword) switch
+        {
+            (true, true) => "マスターパスワードとこの PC の Windows Hello の鍵のどちらか",
+            (false, true) => "マスターパスワード",
+            _ => "この PC の Windows Hello の鍵",
+        };
         if (!Ui.Confirm(
                 this,
                 $"{what}がないと、ロックしたホスト一覧はだれにも開けません (作った人でも、復元の方法はありません)。\n\n" +
