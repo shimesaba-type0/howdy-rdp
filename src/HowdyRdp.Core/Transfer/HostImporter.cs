@@ -17,7 +17,8 @@ public enum ImportConflictMode
     AddAsNew,
 }
 
-public sealed record ImportPreview(int Hosts, int Groups, int Conflicts, int Passwords);
+/// <summary>取り込む前の確認に出す数。HasHosts・HasSettings は、ファイルにホスト一覧・設定が入っているか。</summary>
+public sealed record ImportPreview(int Hosts, int Groups, int Conflicts, int Passwords, BackupKind Kind = BackupKind.Hosts, bool HasHosts = true, bool HasSettings = false);
 
 public sealed class ImportResult
 {
@@ -37,19 +38,43 @@ public sealed class ImportResult
 public static class HostImporter
 {
     /// <summary>今のホスト一覧からエクスポートの中身を作る。passwords は暗号化したままのもの (任意)。</summary>
-    public static HostExportDocument CreateExport(HostRepository repo, VaultDocument? passwords, string? appVersion) => new()
-    {
-        AppVersion = appVersion,
-        Groups = repo.Groups.Select(g => g.Clone()).ToList(),
-        Hosts = repo.All.Select(h => h.Clone()).ToList(),
-        Passwords = passwords,
-    };
+    public static HostExportDocument CreateExport(HostRepository repo, VaultDocument? passwords, string? appVersion) =>
+        CreateBackup(BackupKind.Hosts, repo, passwords, null, appVersion);
 
-    public static ImportPreview Preview(HostRepository repo, HostExportDocument doc) => new(
-        doc.Hosts.Count,
-        doc.Groups.Count,
-        MatchExisting(repo, doc.Hosts).Count(m => m is not null),
-        (doc.PasswordsForPassphrase?.Count ?? 0) + (doc.Passwords?.Items.Count ?? 0));
+    /// <summary>
+    /// バックアップの中身を作る。すべて: ホスト一覧と設定。ホスト一覧だけ: 設定なし。設定だけ: ホストもパスワードもなし。
+    /// </summary>
+    public static HostExportDocument CreateBackup(BackupKind kind, HostRepository repo, VaultDocument? passwords, BackupSettings? settings, string? appVersion)
+    {
+        var withHosts = kind != BackupKind.Settings;
+        var withSettings = kind != BackupKind.Hosts;
+        if (withSettings && settings is null)
+        {
+            throw new ArgumentNullException(nameof(settings), "設定を入れる種類なのに、設定がありません。");
+        }
+
+        return new HostExportDocument
+        {
+            Version = 2,
+            Kind = kind,
+            AppVersion = appVersion,
+            Groups = withHosts ? repo.Groups.Select(g => g.Clone()).ToList() : [],
+            Hosts = withHosts ? repo.All.Select(h => h.Clone()).ToList() : [],
+            Passwords = withHosts ? passwords : null,
+            Settings = withSettings ? settings : null,
+        };
+    }
+
+    public static ImportPreview Preview(HostRepository repo, HostExportDocument doc) => doc.HasHosts
+        ? new(
+            doc.Hosts.Count,
+            doc.Groups.Count,
+            MatchExisting(repo, doc.Hosts).Count(m => m is not null),
+            (doc.PasswordsForPassphrase?.Count ?? 0) + (doc.Passwords?.Items.Count ?? 0),
+            doc.Kind ?? BackupKind.Hosts,
+            HasHosts: true,
+            HasSettings: doc.HasSettings)
+        : new(0, 0, 0, 0, doc.Kind ?? BackupKind.Hosts, HasHosts: false, HasSettings: doc.HasSettings);
 
     /// <summary>パスワードの中身 (パスフレーズのファイル) を、取り込んだ先のホストの Id に付け替える。</summary>
     public static Dictionary<Guid, string> MapPlainPasswords(HostExportDocument doc, ImportResult result)

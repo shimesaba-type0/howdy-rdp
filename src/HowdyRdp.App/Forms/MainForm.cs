@@ -665,7 +665,7 @@ internal sealed class MainForm : Form
         {
             Title = "エクスポート先",
             Filter = "howdy-rdp のエクスポート (*.json)|*.json|すべてのファイル (*.*)|*.*",
-            FileName = HostExportFile.DefaultFileName(form.Protection, DateTime.Now),
+            FileName = HostExportFile.DefaultFileName(form.Kind, form.Protection, DateTime.Now),
             OverwritePrompt = true,
         };
         if (save.ShowDialog(this) != DialogResult.OK)
@@ -673,7 +673,8 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var withPlain = form.IncludePasswords && form.Protection == ExportProtection.Passphrase;
+        var withHosts = form.Kind != BackupKind.Settings;
+        var withPlain = withHosts && form.IncludePasswords && form.Protection == ExportProtection.Passphrase;
         if (withPlain && !Ui.Confirm(
                 this,
                 $"パスワード ({passwords!.Items.Count} 件) の中身を、パスフレーズで暗号化したファイルに入れます。\n\n" +
@@ -685,7 +686,12 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var doc = HostImporter.CreateExport(_hosts, form.IncludePasswords && !withPlain ? passwords : null, Ui.BuildVersion);
+        var doc = HostImporter.CreateBackup(
+            form.Kind,
+            _hosts,
+            withHosts && form.IncludePasswords && !withPlain ? passwords : null,
+            BackupSettings.From(_settings.Current, _hosts.Lock),
+            Ui.BuildVersion);
         try
         {
             UseWaitCursor = true;
@@ -698,7 +704,10 @@ internal sealed class MainForm : Form
             var passphrase = form.Passphrase;
             await Task.Run(() => HostExportFile.WriteAsync(save.FileName, doc, form.Protection, passphrase, _vault.KeyProvider));
             var passwordCount = doc.PasswordsForPassphrase?.Count ?? doc.Passwords?.Items.Count ?? 0;
-            var what = form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {passwordCount} 件" : $"ホスト {doc.Hosts.Count} 件";
+            var what = !withHosts
+                ? "設定"
+                : (form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {passwordCount} 件" : $"ホスト {doc.Hosts.Count} 件")
+                  + (doc.HasSettings ? "と設定" : "");
             UpdateStatus($"{what}をエクスポートしました。");
             Ui.Info(this, $"{what}をエクスポートしました。\n{save.FileName}");
         }
@@ -739,7 +748,7 @@ internal sealed class MainForm : Form
             }
             else if (content.Encrypted is { Protection: ExportProtection.Passphrase } env)
             {
-                var pass = Ui.Prompt(this, "ホスト一覧のインポート", "このファイルのパスフレーズ", secret: true);
+                var pass = Ui.Prompt(this, "バックアップから戻す", "このファイルのパスフレーズ", secret: true);
                 if (pass is null)
                 {
                     return;
@@ -774,18 +783,37 @@ internal sealed class MainForm : Form
             UseWaitCursor = false;
         }
 
-        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt, doc.PasswordsForPassphrase is { Count: > 0 });
+        var settingsNotes = doc.HasSettings ? doc.Settings!.Notes(_hosts.Lock, Directory.Exists) : [];
+        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt, doc.PasswordsForPassphrase is { Count: > 0 }, settingsNotes);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
+            doc.PasswordsForPassphrase?.Clear();
             return;
         }
 
-        var result = HostImporter.Apply(_hosts, doc, form.Mode);
-        var message = $"ホストを {result.Added} 件追加、{result.Replaced} 件上書き、{result.Skipped} 件そのままにしました。";
-        if (result.GroupsAdded > 0)
+        var lines = new List<string>();
+        var result = new ImportResult();
+        if (form.RestoreHosts)
         {
-            message += $"\nグループを {result.GroupsAdded} 件追加しました。";
+            result = HostImporter.Apply(_hosts, doc, form.Mode);
+            lines.Add($"ホストを {result.Added} 件追加、{result.Replaced} 件上書き、{result.Skipped} 件そのままにしました。");
+            if (result.GroupsAdded > 0)
+            {
+                lines.Add($"グループを {result.GroupsAdded} 件追加しました。");
+            }
         }
+
+        if (form.RestoreSettings)
+        {
+            var settings = _settings.Current;
+            doc.Settings!.ApplyTo(settings, Directory.Exists);
+            _settings.Save(settings);
+            _log.Configure(_settings.Current.Log);
+            lines.Add("設定を戻しました。");
+            lines.AddRange(settingsNotes);
+        }
+
+        var message = string.Join("\n", lines);
 
         if (form.RestorePasswords && (doc.Passwords is not null || doc.PasswordsForPassphrase is not null) && result.PasswordMap.Count > 0)
         {

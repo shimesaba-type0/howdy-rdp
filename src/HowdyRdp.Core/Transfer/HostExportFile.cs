@@ -54,13 +54,21 @@ public static class HostExportFile
 
     public const int MaxPassphraseLength = 128;
 
-    /// <summary>パスフレーズに使える文字か (A-Z、a-z、0-9、-、_)。</summary>
     /// <summary>
-    /// エクスポートの既定のファイル名。backup_howdy-rdp_hosts_yyyy-MM-dd_&lt;保護方式&gt;.json。
-    /// 保護方式は plain (暗号化なし)・passphrase・hello (この PC でしか開けない) で、名前を見て分かるようにする。
+    /// バックアップの既定のファイル名。backup_howdy-rdp_&lt;種類&gt;_yyyy-MM-dd-HH-mm-ss_&lt;保護方式&gt;.json。
+    /// 種類は all・hosts・settings、保護方式は plain (暗号化なし)・passphrase・hello (この PC でしか開けない)。
+    /// 秒まで入れて、同じ日に何度取っても名前がぶつからないようにする。
     /// </summary>
-    public static string DefaultFileName(ExportProtection protection, DateTime date) =>
-        $"backup_howdy-rdp_hosts_{date:yyyy-MM-dd}_{ProtectionName(protection)}.json";
+    public static string DefaultFileName(BackupKind kind, ExportProtection protection, DateTime time) =>
+        $"backup_howdy-rdp_{KindName(kind)}_{time:yyyy-MM-dd-HH-mm-ss}_{ProtectionName(protection)}.json";
+
+    /// <summary>ファイル名に入れる種類の名前。</summary>
+    public static string KindName(BackupKind kind) => kind switch
+    {
+        BackupKind.All => "all",
+        BackupKind.Settings => "settings",
+        _ => "hosts",
+    };
 
     /// <summary>ファイル名に入れる保護方式の名前。</summary>
     public static string ProtectionName(ExportProtection protection) => protection switch
@@ -70,6 +78,7 @@ public static class HostExportFile
         _ => "plain",
     };
 
+    /// <summary>パスフレーズに使える文字か (A-Z、a-z、0-9、-、_)。</summary>
     public static bool IsPassphraseChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     /// <summary>使えない文字がはじめて出てくる位置 (0 から)。なければ -1。</summary>

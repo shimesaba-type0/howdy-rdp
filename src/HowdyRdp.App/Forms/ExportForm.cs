@@ -2,9 +2,15 @@ using HowdyRdp.Core.Transfer;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>エクスポート (バックアップ) の方法を選ぶ。</summary>
+/// <summary>エクスポート (バックアップ) の種類と方法を選ぶ。</summary>
 internal sealed class ExportForm : Form
 {
+    private readonly RadioButton _all = new() { Text = "すべて (ホスト一覧・パスワード・設定。これがあれば元に戻せる)", AutoSize = true, Checked = true };
+    private readonly RadioButton _hostsOnly = new() { Text = "ホスト一覧だけ (グループ・ホスト・パスワード)", AutoSize = true };
+    private readonly RadioButton _settingsOnly = new() { Text = "設定だけ (Hello の省略・接続の既定・ログ・ロックの画面)", AutoSize = true };
+    private readonly Label _contents = new() { AutoSize = true, MaximumSize = new Size(440, 0) };
+    private readonly int _hostCount;
+    private readonly int _groupCount;
     private readonly CheckBox _passwords = new() { Text = "内蔵に保存したパスワードも入れる (暗号化したまま)", AutoSize = true };
     private readonly RadioButton _plain = new() { Text = "暗号化しない (中身を読める JSON)", AutoSize = true, Checked = true };
     private readonly RadioButton _passphrase = new() { Text = "パスフレーズで暗号化する (別の PC でも開ける)", AutoSize = true };
@@ -20,9 +26,21 @@ internal sealed class ExportForm : Form
 
     public ExportForm(int hostCount, int groupCount, int passwordCount)
     {
-        Ui.SetupDialog(this, "ホスト一覧のエクスポート");
+        Ui.SetupDialog(this, "バックアップ (エクスポート)");
+        _hostCount = hostCount;
+        _groupCount = groupCount;
 
-        _passwords.Enabled = passwordCount > 0;
+        var kinds = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
+        kinds.Controls.Add(_all);
+        kinds.Controls.Add(_hostsOnly);
+        kinds.Controls.Add(_settingsOnly);
+        foreach (var radio in new[] { _all, _hostsOnly, _settingsOnly })
+        {
+            radio.CheckedChanged += (_, _) => UpdateState();
+        }
+
+        // 「すべて」は元に戻せることが目的なので、パスワードも入れるのを既定にする
+        _passwords.Checked = passwordCount > 0;
         var protection = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         protection.Controls.Add(_plain);
         protection.Controls.Add(_passphrase);
@@ -37,7 +55,9 @@ internal sealed class ExportForm : Form
         _pass1.TextChanged += (_, _) => UpdateState();
 
         var stack = Ui.Stack();
-        stack.Controls.Add(new Label { Text = $"ホスト {hostCount} 件、グループ {groupCount} 件 (色と、ホストごとの接続の設定も入ります)", AutoSize = true });
+        stack.Controls.Add(Ui.Caption("バックアップの種類"));
+        stack.Controls.Add(kinds);
+        stack.Controls.Add(_contents);
         stack.Controls.Add(Ui.Caption("ファイルの暗号化"));
         stack.Controls.Add(protection);
         stack.Controls.Add(Ui.Caption("パスワード"));
@@ -66,6 +86,8 @@ internal sealed class ExportForm : Form
         Controls.Add(Ui.DialogButtons(this, "エクスポート…"));
         UpdateState();
     }
+
+    public BackupKind Kind => _hostsOnly.Checked ? BackupKind.Hosts : _settingsOnly.Checked ? BackupKind.Settings : BackupKind.All;
 
     public bool IncludePasswords => _passwords.Enabled && _passwords.Checked;
 
@@ -113,7 +135,20 @@ internal sealed class ExportForm : Form
         _copy.Enabled = _passphrase.Checked && _pass1.TextLength > 0;
         Ui.ShowPassphraseState(_passLength, _pass1.Text);
 
-        if (_passwordCount == 0)
+        var withHosts = Kind != BackupKind.Settings;
+        _passwords.Enabled = withHosts && _passwordCount > 0;
+        _contents.Text = Kind switch
+        {
+            BackupKind.Settings => "入るもの: 設定 (ホストとパスワードは入りません。ログの保存先などのパスも入ります)",
+            BackupKind.Hosts => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・ホストごとの接続の設定も)",
+            _ => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・ホストごとの接続の設定も) と設定",
+        };
+
+        if (!withHosts)
+        {
+            _passwordNote.Text = "設定だけのバックアップには、パスワードは入りません。";
+        }
+        else if (_passwordCount == 0)
         {
             _passwords.Text = "内蔵に保存したパスワードも入れる";
             _passwordNote.Text = "内蔵に保存したパスワードはありません。";
