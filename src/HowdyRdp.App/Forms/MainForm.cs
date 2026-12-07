@@ -48,7 +48,7 @@ internal sealed class MainForm : Form
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
-        Size = new Size(900, 520);
+        Size = new Size(1100, 560);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RestorePlacement();
@@ -95,7 +95,8 @@ internal sealed class MainForm : Form
     {
         _list.Columns.Add("名前", 200);
         _list.Columns.Add("ホスト", 240);
-        _list.Columns.Add("ユーザー", 180);
+        _list.Columns.Add("ユーザー", 160);
+        _list.Columns.Add("メモ", 220);
         _list.Columns.Add("保管先", 110);
         _list.Columns.Add("最終接続", 140);
         _list.SmallImageList = _swatches;
@@ -147,6 +148,7 @@ internal sealed class MainForm : Form
         backup.DropDownItems.Add("エクスポート…", null, async (_, _) => await ExportAsync());
         backup.DropDownItems.Add("インポート…", null, async (_, _) => await ImportAsync());
         tools.Items.Add(backup);
+        tools.Items.Add(new ToolStripButton("ログ", null, (_, _) => OpenLogViewer()));
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
         tools.Items.Add(new ToolStripLabel("検索") { Alignment = ToolStripItemAlignment.Right });
         _search.Alignment = ToolStripItemAlignment.Right;
@@ -195,9 +197,10 @@ internal sealed class MainForm : Form
                 continue;
             }
 
-            var item = new ListViewItem(host.Title, SwatchKey(_hosts.ColorOf(host))) { Tag = host };
+            var item = new ListViewItem(host.Title, SwatchKey(host)) { Tag = host };
             item.SubItems.Add(host.Port == 3389 ? host.HostName : $"{host.HostName}:{host.Port}");
             item.SubItems.Add(host.UserName);
+            item.SubItems.Add(FirstLine(host.Notes));
             item.SubItems.Add(CredentialSourceRegistry.DisplayNameOf(host.Source));
             item.SubItems.Add(host.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "");
             item.Group = host.GroupId is { } gid && listGroups.TryGetValue(gid, out var lvg) ? lvg : ungrouped;
@@ -212,6 +215,24 @@ internal sealed class MainForm : Form
         }
 
         _list.EndUpdate();
+    }
+
+    /// <summary>一覧のメモ列に出す 1 行目。続きがあれば「…」。全文はマウスを載せると出る。</summary>
+    private static string FirstLine(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes))
+        {
+            return "";
+        }
+
+        var lines = notes.Split(["\r\n", "\n"], StringSplitOptions.None);
+        return lines.Length > 1 ? lines[0] + " …" : lines[0];
+    }
+
+    private void OpenLogViewer()
+    {
+        using var viewer = new LogViewerForm(_log.Directory);
+        viewer.ShowDialog(this);
     }
 
     /// <summary>マウスの下の行が変わったら、メモを出し直す (少し止まってから出す)。</summary>
@@ -255,13 +276,18 @@ internal sealed class MainForm : Form
         return q.Length >= 4 && host.Id.ToString("N").StartsWith(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>色見本の画像のキー。色がなければ空の画像 (行の高さと字の位置をそろえるため)。</summary>
-    private string SwatchKey(string? color)
+    /// <summary>
+    /// 色見本の画像のキー。グループの色とホストの色が両方あって違えば、左半分がグループ、右半分がホスト。
+    /// 色がなければ空の画像 (行の高さと字の位置をそろえるため)。
+    /// </summary>
+    private string SwatchKey(HostEntry host)
     {
-        var key = color ?? "none";
+        var groupColor = HostColors.Normalize(_hosts.GroupOf(host)?.Color);
+        var hostColor = HostColors.Normalize(host.Color);
+        var key = $"{groupColor ?? "-"}/{hostColor ?? "-"}";
         if (!_swatches.Images.ContainsKey(key))
         {
-            _swatches.Images.Add(key, Ui.Swatch(color, 16));
+            _swatches.Images.Add(key, Ui.Swatch(groupColor, hostColor, 16));
         }
 
         return key;
@@ -339,7 +365,8 @@ internal sealed class MainForm : Form
     private HostLook LookOf(HostEntry host)
     {
         var current = _hosts.Find(host.Id) ?? host;
-        return new HostLook(_hosts.ColorOf(current), _hosts.GroupOf(current)?.Name);
+        var group = _hosts.GroupOf(current);
+        return new HostLook(_hosts.ColorOf(current), group?.Name, HostColors.Normalize(group?.Color));
     }
 
     private void UpdateStatus(string? message = null)

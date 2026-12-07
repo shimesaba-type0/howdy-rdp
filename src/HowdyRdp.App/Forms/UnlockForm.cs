@@ -15,7 +15,7 @@ internal sealed class UnlockForm : Form
     private readonly TextBox _password = new() { Width = 320, UseSystemPasswordChar = true };
     private readonly CheckBox _show = new() { Text = "表示する", AutoSize = true };
     private readonly Button _open = new() { Text = "開く", AutoSize = true };
-    private readonly Button _helloButton = new() { Text = "Windows Hello で開く", AutoSize = true };
+    private readonly Button _helloButton = new() { Text = "Windows Hello", AutoSize = true };
     private readonly bool _hasPassword;
     private readonly bool _hasHello;
     private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.Firebrick };
@@ -37,7 +37,7 @@ internal sealed class UnlockForm : Form
         {
             Text = (_hasHello, _hasPassword) switch
             {
-                (true, true) => "ホスト一覧はロックされています。Windows Hello か、マスターパスワードで開きます。",
+                (true, true) => "ホスト一覧はロックされています。マスターパスワードを入れるか、「Windows Hello」を押してください。",
                 (false, true) => "ホスト一覧はロックされています。マスターパスワードを入れてください。",
                 _ => "ホスト一覧はロックされています。Windows Hello で開きます。",
             },
@@ -45,26 +45,31 @@ internal sealed class UnlockForm : Form
             MaximumSize = new Size(420, 0),
         });
 
-        if (_hasHello)
-        {
-            _helloButton.Click += async (_, _) => await OpenAsync(useHello: true);
-            _helloButton.Margin = new Padding(0, 8, 0, 4);
-            stack.Controls.Add(_helloButton);
-        }
-
+        _helloButton.Click += async (_, _) => await OpenAsync(useHello: true);
         if (_hasPassword)
         {
-            stack.Controls.Add(Ui.Caption(_hasHello ? "または、マスターパスワード" : "マスターパスワード"));
+            // KeePassXC と同じく、マスターパスワードの欄の横に Hello のボタン。Hello は押したときだけ出す
+            stack.Controls.Add(Ui.Caption("マスターパスワード"));
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
             _password.Margin = new Padding(0, 4, 6, 0);
             row.Controls.Add(_password);
             row.Controls.Add(_open);
-            row.Controls.Add(_show);
+            if (_hasHello)
+            {
+                row.Controls.Add(_helloButton);
+            }
+
             stack.Controls.Add(row);
+            stack.Controls.Add(_show);
             _show.CheckedChanged += (_, _) => _password.UseSystemPasswordChar = !_show.Checked;
             _password.TextChanged += (_, _) => _error.Text = "";
             _open.Click += async (_, _) => await OpenAsync(useHello: false);
             AcceptButton = _open;
+        }
+        else
+        {
+            _helloButton.Margin = new Padding(0, 8, 0, 4);
+            stack.Controls.Add(_helloButton);
         }
 
         stack.Controls.Add(_error);
@@ -94,12 +99,12 @@ internal sealed class UnlockForm : Form
         {
             if (_hasPassword)
             {
+                // 両方のときも Hello は自動で出さない (マスターパスワードを打つ邪魔になるため)。横のボタンで出す
                 _password.Focus();
             }
-
-            if (_hasHello)
+            else
             {
-                // Hello はすぐ出す (キャンセルしたら、ボタンでもう一度。両方ならマスターパスワードでも)
+                // Hello だけのときは、すぐ出す (キャンセルしたら、ボタンでもう一度)
                 await OpenAsync(useHello: true);
             }
         };
@@ -162,7 +167,7 @@ internal sealed class UnlockForm : Form
         {
             _error.Text = _hasPassword
                 ? "本人確認がキャンセルされました。マスターパスワードでも開けます。"
-                : "本人確認がキャンセルされました。「Windows Hello で開く」でもう一度確認できます。";
+                : "本人確認がキャンセルされました。「Windows Hello」でもう一度確認できます。";
         }
         catch (VaultKeyException ex)
         {

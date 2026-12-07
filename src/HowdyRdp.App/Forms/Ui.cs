@@ -117,6 +117,37 @@ internal static class Ui
         return bmp;
     }
 
+    /// <summary>
+    /// グループとホストの色見本。両方あって違えば左半分がグループ、右半分がホスト。片方だけならその色。
+    /// </summary>
+    public static Bitmap Swatch(string? groupHex, string? hostHex, int size)
+    {
+        if (ToColor(groupHex) is not { } group || ToColor(hostHex) is not { } host || groupHex == hostHex)
+        {
+            return Swatch(hostHex ?? groupHex, size);
+        }
+
+        var bmp = new Bitmap(size, size);
+        using var g = Graphics.FromImage(bmp);
+        g.Clear(Color.Transparent);
+        var rect = new Rectangle(1, 1, size - 3, size - 3);
+        var half = rect.Width / 2;
+        using (var brush = new SolidBrush(group))
+        {
+            g.FillRectangle(brush, rect.X, rect.Y, half, rect.Height);
+        }
+
+        using (var brush = new SolidBrush(host))
+        {
+            g.FillRectangle(brush, rect.X + half, rect.Y, rect.Width - half, rect.Height);
+        }
+
+        using var pen = new Pen(Color.FromArgb(80, 0, 0, 0));
+        g.DrawRectangle(pen, rect);
+        g.DrawLine(pen, rect.X + half, rect.Y, rect.X + half, rect.Bottom);
+        return bmp;
+    }
+
     /// <summary>1 行の文字を入れてもらう小さなダイアログ。キャンセルなら null。</summary>
     public static string? Prompt(IWin32Window owner, string title, string caption, string initial = "", bool secret = false)
     {

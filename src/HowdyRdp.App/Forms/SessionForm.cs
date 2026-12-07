@@ -30,6 +30,15 @@ internal sealed class SessionForm : Form
         Visible = false,
         UseMnemonic = false,
     };
+    /// <summary>帯の左に出す、グループの名前と色 (ホストの色とグループの色が違うとき)。</summary>
+    private readonly Label _bandGroup = new()
+    {
+        Dock = DockStyle.Left,
+        AutoSize = false,
+        TextAlign = ContentAlignment.MiddleCenter,
+        Visible = false,
+        UseMnemonic = false,
+    };
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
@@ -69,6 +78,8 @@ internal sealed class SessionForm : Form
             _backItem.Visible = !_windows.IsPrimary(this);
         };
         _band.Font = new Font(Font, FontStyle.Bold);
+        _bandGroup.Font = _band.Font;
+        _band.Controls.Add(_bandGroup);
         Controls.Add(_tabs);
         Controls.Add(_band);
         Controls.Add(_toolbar);
@@ -236,9 +247,26 @@ internal sealed class SessionForm : Form
             _band.BackColor = c;
             _band.ForeColor = Ui.TextOn(look.Color);
             _band.Height = TextRenderer.MeasureText("あ", _band.Font).Height + (int)(8 * DeviceDpi / 96f);
-            _band.Text = string.IsNullOrEmpty(look.GroupName)
-                ? session.Host.Title
-                : $"{look.GroupName}  |  {session.Host.Title}";
+            // グループの色とホストの色が違えば、左にグループ (場所など)、右にホスト (本番・開発など) を分けて出す
+            var split = !string.IsNullOrEmpty(look.GroupName) && Ui.ToColor(look.GroupColor) is not null && look.GroupColor != look.Color;
+            if (split)
+            {
+                _bandGroup.BackColor = Ui.ToColor(look.GroupColor)!.Value;
+                _bandGroup.ForeColor = Ui.TextOn(look.GroupColor);
+                _bandGroup.Text = look.GroupName;
+                _bandGroup.Width = TextRenderer.MeasureText(look.GroupName, _band.Font).Width + (int)(24 * DeviceDpi / 96f);
+                _band.Padding = new Padding(_bandGroup.Width + (int)(8 * DeviceDpi / 96f), 0, 0, 0);
+                _band.Text = session.Host.Title;
+            }
+            else
+            {
+                _band.Padding = new Padding((int)(8 * DeviceDpi / 96f), 0, 0, 0);
+                _band.Text = string.IsNullOrEmpty(look.GroupName)
+                    ? session.Host.Title
+                    : $"{look.GroupName}  |  {session.Host.Title}";
+            }
+
+            _bandGroup.Visible = split;
             _band.Visible = true;
         }
         else
