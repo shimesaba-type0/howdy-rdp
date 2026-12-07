@@ -30,15 +30,6 @@ internal sealed class SessionForm : Form
         Visible = false,
         UseMnemonic = false,
     };
-    /// <summary>帯の左に出す、グループの名前と色 (ホストの色とグループの色が違うとき)。</summary>
-    private readonly Label _bandGroup = new()
-    {
-        Dock = DockStyle.Left,
-        AutoSize = false,
-        TextAlign = ContentAlignment.MiddleCenter,
-        Visible = false,
-        UseMnemonic = false,
-    };
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
@@ -78,8 +69,6 @@ internal sealed class SessionForm : Form
             _backItem.Visible = !_windows.IsPrimary(this);
         };
         _band.Font = new Font(Font, FontStyle.Bold);
-        _bandGroup.Font = _band.Font;
-        _band.Controls.Add(_bandGroup);
         Controls.Add(_tabs);
         Controls.Add(_band);
         Controls.Add(_toolbar);
@@ -232,8 +221,13 @@ internal sealed class SessionForm : Form
         Text = string.IsNullOrEmpty(current) ? $"{Ui.AppName} - セッション" : $"{prefix}{current} - {Ui.AppName}";
     }
 
+    /// <summary>ウィンドウの外側 (タイトル バーと枠) の色。グループに色があればグループの色、なければホストの色。</summary>
+    internal static string? OuterColorOf(HostLook look) =>
+        Ui.ToColor(look.GroupColor) is not null ? look.GroupColor : look.Color;
+
     /// <summary>
-    /// 選んでいるタブのホストの色を、帯・タイトル バー・ウィンドウの枠に出す。タブの色は描くときに付ける。
+    /// 選んでいるタブの色を出す。外側 (タイトル バーと枠) はグループの色、下の帯とタブはホストの色。
+    /// グループの中にホストがある、と見て分かるようにする。
     /// 取り違え防止のためのもので、リモートの画面の上には何も重ねない。
     /// </summary>
     public void RefreshAppearance()
@@ -247,26 +241,9 @@ internal sealed class SessionForm : Form
             _band.BackColor = c;
             _band.ForeColor = Ui.TextOn(look.Color);
             _band.Height = TextRenderer.MeasureText("あ", _band.Font).Height + (int)(8 * DeviceDpi / 96f);
-            // グループの色とホストの色が違えば、左にグループ (場所など)、右にホスト (本番・開発など) を分けて出す
-            var split = !string.IsNullOrEmpty(look.GroupName) && Ui.ToColor(look.GroupColor) is not null && look.GroupColor != look.Color;
-            if (split)
-            {
-                _bandGroup.BackColor = Ui.ToColor(look.GroupColor)!.Value;
-                _bandGroup.ForeColor = Ui.TextOn(look.GroupColor);
-                _bandGroup.Text = look.GroupName;
-                _bandGroup.Width = TextRenderer.MeasureText(look.GroupName, _band.Font).Width + (int)(24 * DeviceDpi / 96f);
-                _band.Padding = new Padding(_bandGroup.Width + (int)(8 * DeviceDpi / 96f), 0, 0, 0);
-                _band.Text = session.Host.Title;
-            }
-            else
-            {
-                _band.Padding = new Padding((int)(8 * DeviceDpi / 96f), 0, 0, 0);
-                _band.Text = string.IsNullOrEmpty(look.GroupName)
-                    ? session.Host.Title
-                    : $"{look.GroupName}  |  {session.Host.Title}";
-            }
-
-            _bandGroup.Visible = split;
+            // 帯はホストの色 (本番・開発など)。グループの色は外側 (タイトル バーと枠) に出すので、帯にはホストの名前だけ
+            _band.Padding = new Padding((int)(8 * DeviceDpi / 96f), 0, 0, 0);
+            _band.Text = session.Host.Title;
             _band.Visible = true;
         }
         else
@@ -280,7 +257,8 @@ internal sealed class SessionForm : Form
             Height += _band.Visible ? _band.Height : -_band.Height;
         }
 
-        WindowFrame.SetColor(this, look.Color);
+        // 外側 (タイトル バーと枠) はグループの色。グループに色がなければホストの色
+        WindowFrame.SetColor(this, OuterColorOf(look));
         UpdateTitle();
         _tabs.Invalidate();
     }

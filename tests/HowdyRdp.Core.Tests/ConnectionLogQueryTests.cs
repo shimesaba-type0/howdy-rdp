@@ -70,7 +70,7 @@ public class ConnectionLogQueryTests
         using var dir = new TempDir();
         var records = WriteAndRead(dir);
 
-        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Regex, @"^192\.0\.2\.\d+$")], true).Count);
+        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Address, LogMatch.Regex, @"^192\.0\.2\.\d+$")], true).Count);
         Assert.Single(ConnectionLogQuery.Filter(records, [new(LogField.Any, LogMatch.Contains, "認証に失敗")], true));
         Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Any, LogMatch.Contains, "3390")], true).Count);
 
@@ -85,6 +85,7 @@ public class ConnectionLogQueryTests
         var records = WriteAndRead(dir, hideDb: true);
 
         Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Contains, "db01")], true));
+        Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Address, LogMatch.Contains, "db01")], true));
         Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Any, LogMatch.Contains, "db01.example")], true));
         var byId = ConnectionLogQuery.Filter(records, [new(LogField.HostId, LogMatch.Equals, HostEntry.ShortIdOf(Db.Id))], true);
         Assert.Equal(2, byId.Count);
@@ -101,5 +102,49 @@ public class ConnectionLogQueryTests
         var lines = text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, lines.Length);
         Assert.All(lines, l => Assert.True(ConnectionLogQuery.TryParse(l, out _)));
+    }
+
+    [Fact]
+    public void TargetName_AndAddress_AreSeparateFields()
+    {
+        using var dir = new TempDir();
+        var records = WriteAndRead(dir);
+
+        // 接続先名は表示名だけ。アドレス (ホスト名) では引っかからない
+        Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Contains, "192.0.2")], true));
+        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Equals, "web01")], true).Count);
+        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Address, LogMatch.Equals, "db01.example.invalid:3390")], true).Count);
+    }
+
+    [Fact]
+    public void Describe_IsReadable_AndKeepsHiddenFieldsHidden()
+    {
+        using var dir = new TempDir();
+        var records = WriteAndRead(dir, hideDb: true);
+
+        var failed = records.Single(r => r.Entry.Event == ConnectionEvents.Failed);
+        var rows = ConnectionLogQuery.Describe(failed).ToDictionary(r => r.Label, r => r.Value);
+        Assert.Equal("失敗 (failed)", rows["出来事"]);
+        Assert.Equal("(伏せています)", rows["接続先名"]);
+        Assert.Equal("(伏せています)", rows["アドレス"]);
+        Assert.Equal("(伏せています)", rows["ユーザー"]);
+        Assert.StartsWith(HostEntry.ShortIdOf(Db.Id), rows["接続先ホスト ID"]);
+        Assert.Equal("認証に失敗しました", rows["メッセージ"]);
+        Assert.Equal("2026/12/01 10:00:00 (+09:00)", rows["日時"]);
+        Assert.DoesNotContain("db01", ConnectionLogQuery.ToReadableText(failed).Replace(failed.FilePath, ""));
+
+        var web = records.First(r => r.Entry.HostId == Web.Id);
+        var webRows = ConnectionLogQuery.Describe(web).ToDictionary(r => r.Label, r => r.Value);
+        Assert.Equal("web01", webRows["接続先名"]);
+        Assert.Equal("192.0.2.10", webRows["アドレス"]);
+        Assert.Equal("内蔵の保管庫", webRows["パスワードの取り出し元"]);
+        Assert.False(webRows.ContainsKey("接続先を伏せた行"));
+    }
+
+    [Fact]
+    public void LogonFailure_HasJapaneseLabel()
+    {
+        Assert.Equal("パスワードかユーザー名が違う", ConnectionLogQuery.LogonFailureLabel("WrongCredentials"));
+        Assert.Equal("Unknown", ConnectionLogQuery.LogonFailureLabel("Unknown"));
     }
 }

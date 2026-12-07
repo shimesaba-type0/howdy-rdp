@@ -18,8 +18,9 @@ internal sealed class LogViewerForm : Form
     private static readonly (LogField Field, string Text)[] Fields =
     [
         (LogField.Any, "どこか"),
-        (LogField.Target, "接続先"),
-        (LogField.HostId, "ホスト ID"),
+        (LogField.Target, "接続先名"),
+        (LogField.Address, "アドレス"),
+        (LogField.HostId, "接続先ホスト ID"),
         (LogField.Event, "出来事"),
         (LogField.UserName, "ユーザー"),
         (LogField.LogonFailure, "失敗の種類"),
@@ -43,6 +44,16 @@ internal sealed class LogViewerForm : Form
         VirtualMode = true,
         HideSelection = false,
     };
+    private readonly ListView _detail = new()
+    {
+        Dock = DockStyle.Fill,
+        View = View.Details,
+        FullRowSelect = true,
+        HeaderStyle = ColumnHeaderStyle.None,
+        MultiSelect = false,
+    };
+    private readonly SplitContainer _split = new() { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2 };
+    private readonly Label _detailCaption = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0), Text = "行を選ぶと、ここに中身が出ます。" };
     private readonly Label _folder = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
     private readonly DateTimePicker _from = new() { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130 };
     private readonly DateTimePicker _to = new() { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130 };
@@ -60,7 +71,7 @@ internal sealed class LogViewerForm : Form
     {
         _directory = directory;
         Text = $"{Ui.AppName} - 接続ログ";
-        Size = new Size(1100, 640);
+        Size = new Size(1150, 780);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont;
@@ -68,14 +79,34 @@ internal sealed class LogViewerForm : Form
 
         _list.Columns.Add("日時", 150);
         _list.Columns.Add("出来事", 130);
-        _list.Columns.Add("接続先", 220);
-        _list.Columns.Add("ユーザー", 140);
-        _list.Columns.Add("ホスト ID", 80);
-        _list.Columns.Add("時間", 70, HorizontalAlignment.Right);
-        _list.Columns.Add("失敗の種類", 120);
+        _list.Columns.Add("接続先名", 170);
+        _list.Columns.Add("アドレス", 160);
+        _list.Columns.Add("ユーザー", 130);
+        _list.Columns.Add("接続先ホスト ID", 110);
+        _list.Columns.Add("接続時間", 80, HorizontalAlignment.Right);
+        _list.Columns.Add("失敗の種類", 170);
         _list.Columns.Add("メッセージ", 300);
         _list.RetrieveVirtualItem += (_, e) => e.Item = ItemOf(_shown[e.ItemIndex]);
-        _list.ItemActivate += (_, _) => ShowRaw();
+        _list.SelectedIndexChanged += (_, _) => ShowDetail();
+        _list.VirtualItemsSelectionRangeChanged += (_, _) => ShowDetail();
+        _list.ItemActivate += (_, _) => _detail.Focus();
+
+        // 選んだ行の中身 (人が読む形)。生ログはボタンでコピーする
+        _detail.Columns.Add("項目", 150);
+        _detail.Columns.Add("値", 600);
+        _detail.Resize += (_, _) => FitDetailColumn();
+        var detailButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(0, 4, 0, 4) };
+        var copyReadable = new Button { Text = "この行をコピー", AutoSize = true };
+        copyReadable.Click += (_, _) => CopySelected(raw: false);
+        var copyRaw = new Button { Text = "この行の生ログをコピー", AutoSize = true };
+        copyRaw.Click += (_, _) => CopySelected(raw: true);
+        detailButtons.Controls.Add(_detailCaption);
+        detailButtons.Controls.Add(copyReadable);
+        detailButtons.Controls.Add(copyRaw);
+        _split.Panel1.Controls.Add(_list);
+        _split.Panel2.Controls.Add(_detail);
+        _split.Panel2.Controls.Add(detailButtons);
+        _split.Panel2.Padding = new Padding(8, 0, 8, 0);
 
         // 上: フォルダー
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(8, 8, 8, 0) };
@@ -103,7 +134,7 @@ internal sealed class LogViewerForm : Form
         {
             var field = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
             field.Items.AddRange(Fields.Select(f => (object)f.Text).ToArray());
-            field.SelectedIndex = i == 0 ? 0 : i == 1 ? 1 : 3;
+            field.SelectedIndex = i == 0 ? 0 : i == 1 ? 1 : 4;
             var match = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
             match.Items.AddRange(Matches.Select(m => (object)m.Text).ToArray());
             match.SelectedIndex = 0;
@@ -148,12 +179,19 @@ internal sealed class LogViewerForm : Form
         bottom.Controls.Add(_error);
         CancelButton = close;
 
-        Controls.Add(_list);
+        Controls.Add(_split);
         Controls.Add(bottom);
         Controls.Add(filter);
         Controls.Add(top);
 
-        Shown += (_, _) => Reload();
+        Shown += (_, _) =>
+        {
+            // 下の中身の欄は 11 行ぶんくらい
+            var rowHeight = TextRenderer.MeasureText("あ", Font).Height + (int)(6 * DeviceDpi / 96f);
+            _split.SplitterDistance = Math.Max(_split.Panel1MinSize, _split.Height - (rowHeight * 11) - detailButtons.Height);
+            FitDetailColumn();
+            Reload();
+        };
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -164,25 +202,78 @@ internal sealed class LogViewerForm : Form
 
     private static ListViewItem ItemOf(ConnectionLogRecord record)
     {
+        const string Hidden = "(伏せています)";
         var e = record.Entry;
-        var target = e.TargetHidden == true
-            ? "(伏せています)"
-            : string.Join("  ", new[] { e.Host, e.HostName is null ? null : e.Port is null or 3389 ? e.HostName : $"{e.HostName}:{e.Port}" }
-                .Where(s => !string.IsNullOrEmpty(s)).Distinct());
+        var hidden = e.TargetHidden == true;
         var item = new ListViewItem(e.Time.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.CurrentCulture));
         item.SubItems.Add(ConnectionLogQuery.EventLabel(e.Event));
-        item.SubItems.Add(target);
-        item.SubItems.Add(e.TargetHidden == true ? "(伏せています)" : e.UserName ?? "");
+        item.SubItems.Add(hidden ? Hidden : e.Host ?? "");
+        item.SubItems.Add(hidden ? Hidden : ConnectionLogQuery.AddressOf(e));
+        item.SubItems.Add(hidden ? Hidden : e.UserName ?? "");
         item.SubItems.Add(HostEntry.ShortIdOf(e.HostId));
-        item.SubItems.Add(e.DurationSeconds is { } s ? TimeSpan.FromSeconds(s).ToString(s >= 86400 ? @"d\.hh\:mm\:ss" : @"hh\:mm\:ss", CultureInfo.InvariantCulture) : "");
-        item.SubItems.Add(e.LogonFailure ?? "");
+        item.SubItems.Add(ConnectionLogQuery.DurationText(e));
+        item.SubItems.Add(ConnectionLogQuery.LogonFailureLabel(e.LogonFailure));
         item.SubItems.Add((e.Message ?? "").ReplaceLineEndings(" "));
-        if (e.Event is ConnectionEvents.Failed or ConnectionEvents.CredentialNotUsed)
+        item.ForeColor = e.Event switch
         {
-            item.ForeColor = Color.Firebrick;
+            ConnectionEvents.Failed or ConnectionEvents.CredentialNotUsed => Color.Firebrick,
+            ConnectionEvents.Connected => Color.FromArgb(0x1B, 0x6E, 0x34),
+            _ => SystemColors.WindowText,
+        };
+        return item;
+    }
+
+    private ConnectionLogRecord? Selected =>
+        _list.SelectedIndices.Count > 0 && _list.SelectedIndices[0] < _shown.Count ? _shown[_list.SelectedIndices[0]] : null;
+
+    private void ShowDetail()
+    {
+        _detail.BeginUpdate();
+        try
+        {
+            _detail.Items.Clear();
+            if (Selected is not { } record)
+            {
+                _detailCaption.Text = "行を選ぶと、ここに中身が出ます。";
+                return;
+            }
+
+            _detailCaption.Text = $"{record.Entry.Time.LocalDateTime:yyyy/MM/dd HH:mm:ss} の行";
+            foreach (var (label, value) in ConnectionLogQuery.Describe(record))
+            {
+                var item = new ListViewItem(label);
+                item.SubItems.Add(value.ReplaceLineEndings("  "));
+                if (value == "(伏せています)")
+                {
+                    item.ForeColor = SystemColors.GrayText;
+                }
+
+                _detail.Items.Add(item);
+            }
+        }
+        finally
+        {
+            _detail.EndUpdate();
+        }
+    }
+
+    private void FitDetailColumn()
+    {
+        if (_detail.Columns.Count == 2)
+        {
+            _detail.Columns[1].Width = Math.Max(200, _detail.ClientSize.Width - _detail.Columns[0].Width - SystemInformation.VerticalScrollBarWidth);
+        }
+    }
+
+    private void CopySelected(bool raw)
+    {
+        if (Selected is not { } record)
+        {
+            return;
         }
 
-        return item;
+        Clipboard.SetText(raw ? record.RawLine.Trim() + Environment.NewLine : ConnectionLogQuery.ToReadableText(record));
+        _error.Text = raw ? "選んだ行の生ログをコピーしました。" : "選んだ行をコピーしました。";
     }
 
     private void Reload()
@@ -233,6 +324,7 @@ internal sealed class LogViewerForm : Form
 
         _list.VirtualListSize = 0;
         _list.VirtualListSize = _shown.Count;
+        ShowDetail();
         _count.Text = $"{_records.Count} 件中 {_shown.Count} 件";
         if (_shown.Count > 0)
         {
@@ -260,17 +352,6 @@ internal sealed class LogViewerForm : Form
             _directory = dialog.SelectedPath;
             Reload();
         }
-    }
-
-    private void ShowRaw()
-    {
-        if (_list.SelectedIndices.Count == 0)
-        {
-            return;
-        }
-
-        var record = _shown[_list.SelectedIndices[0]];
-        Ui.Info(this, $"{record.FilePath}\n\n{record.RawLine.Trim()}");
     }
 
     private void CopyShown()

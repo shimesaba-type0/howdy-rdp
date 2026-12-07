@@ -14,10 +14,13 @@ public enum LogField
     /// <summary>どこか (すべての項目)。</summary>
     Any,
 
-    /// <summary>接続先 (表示名・ホスト名・ポート)。伏せた行では空。</summary>
+    /// <summary>接続先名 (ホスト一覧の表示名)。伏せた行では空。</summary>
     Target,
 
-    /// <summary>ホスト ID (短い ID でも、ハイフンありでも)。</summary>
+    /// <summary>接続先のアドレス (ホスト名・ポート、「ホスト名:ポート」)。伏せた行では空。</summary>
+    Address,
+
+    /// <summary>接続先ホスト ID (短い ID でも、ハイフンありでも)。</summary>
     HostId,
 
     /// <summary>出来事 (connected、failed など。日本語の名前でも)。</summary>
@@ -71,6 +74,70 @@ public static class ConnectionLogQuery
         ConnectionEvents.PasswordReentered => "パスワード入れ直し",
         _ => evt,
     };
+
+    /// <summary>ログオンの失敗の種類の日本語の名前。</summary>
+    public static string LogonFailureLabel(string? failure) => failure switch
+    {
+        null or "" => "",
+        nameof(RdpLogonFailure.WrongCredentials) => "パスワードかユーザー名が違う",
+        nameof(RdpLogonFailure.LockedOut) => "アカウントがロックされている",
+        nameof(RdpLogonFailure.PasswordExpired) => "パスワードの期限切れ・変更が必要",
+        nameof(RdpLogonFailure.AccountUnusable) => "アカウントが使えない (無効・期限切れ・制限)",
+        _ => failure,
+    };
+
+    /// <summary>パスワードの取り出し元の日本語の名前。</summary>
+    public static string SourceLabel(string? source) => source switch
+    {
+        null or "" => "",
+        nameof(CredentialSourceKind.BuiltIn) => "内蔵の保管庫",
+        nameof(CredentialSourceKind.KeePassXc) => "KeePassXC",
+        _ => source,
+    };
+
+    /// <summary>接続先のアドレス (ポートが 3389 でなければ「ホスト名:ポート」)。伏せた行では空。</summary>
+    public static string AddressOf(ConnectionLogEntry e) =>
+        e.HostName is null ? "" : e.Port is null or 3389 ? e.HostName : $"{e.HostName}:{e.Port}";
+
+    /// <summary>接続していた時間 (時:分:秒)。なければ空。</summary>
+    public static string DurationText(ConnectionLogEntry e) =>
+        e.DurationSeconds is { } s
+            ? TimeSpan.FromSeconds(s).ToString(s >= 86400 ? @"d\.hh\:mm\:ss" : @"hh\:mm\:ss", CultureInfo.InvariantCulture)
+            : "";
+
+    /// <summary>
+    /// 1 行を人が読む形にする (項目名と値)。伏せた項目は「(伏せています)」、ない項目は出さない。
+    /// ログのファイルにある内容だけを使う (ホスト一覧から接続先を引いて足すことはしない)。
+    /// </summary>
+    public static IReadOnlyList<(string Label, string Value)> Describe(ConnectionLogRecord record)
+    {
+        const string Hidden = "(伏せています)";
+        var e = record.Entry;
+        var hidden = e.TargetHidden == true;
+        var rows = new List<(string, string)>
+        {
+            ("日時", e.Time.ToString("yyyy/MM/dd HH:mm:ss (zzz)", CultureInfo.InvariantCulture)),
+            ("出来事", EventLabel(e.Event) == e.Event ? e.Event : $"{EventLabel(e.Event)} ({e.Event})"),
+            ("接続先名", hidden ? Hidden : e.Host ?? ""),
+            ("アドレス", hidden ? Hidden : AddressOf(e)),
+            ("ユーザー", hidden ? Hidden : e.UserName ?? ""),
+            ("接続先ホスト ID", $"{HostEntry.ShortIdOf(e.HostId)}  ({e.HostId:D})"),
+            ("接続 ID", e.ConnectionId is { } c ? c.ToString("D") : ""),
+            ("接続していた時間", DurationText(e)),
+            ("失敗の種類", e.LogonFailure is null ? "" : LogonFailureLabel(e.LogonFailure) == e.LogonFailure ? e.LogonFailure : $"{LogonFailureLabel(e.LogonFailure)} ({e.LogonFailure})"),
+            ("切断の理由コード", e.Reason?.ToString(CultureInfo.InvariantCulture) ?? ""),
+            ("メッセージ", e.Message ?? ""),
+            ("パスワードの取り出し元", SourceLabel(e.Source)),
+            ("接続先を伏せた行", hidden ? "はい (起動時のロック中の行)" : ""),
+            ("アプリのバージョン", e.AppVersion ?? ""),
+            ("ファイル", record.FilePath),
+        };
+        return rows.Where(r => r.Item2.Length > 0).ToList();
+    }
+
+    /// <summary>1 行を「項目: 値」のテキストにする (人が読む形のコピー)。</summary>
+    public static string ToReadableText(ConnectionLogRecord record) =>
+        string.Concat(Describe(record).Select(r => $"{r.Label}: {r.Value.ReplaceLineEndings(" ")}{Environment.NewLine}"));
 
     /// <summary>
     /// フォルダーのログをすべて読む (古い順)。JSON の 1 行として読めない行は飛ばす。
@@ -181,12 +248,12 @@ public static class ConnectionLogQuery
     /// <summary>項目の文字列 (絞り込みと表示に使う)。</summary>
     public static IEnumerable<string> ValuesOf(ConnectionLogEntry e, LogField field) => field switch
     {
-        LogField.Target => NonEmpty(e.Host, e.HostName, e.Port?.ToString(CultureInfo.InvariantCulture),
-            e.HostName is null ? null : e.Port is null or 3389 ? e.HostName : $"{e.HostName}:{e.Port}"),
+        LogField.Target => NonEmpty(e.Host),
+        LogField.Address => NonEmpty(e.HostName, e.Port?.ToString(CultureInfo.InvariantCulture), AddressOf(e), e.HostName is null ? null : $"{e.HostName}:{e.Port ?? 3389}"),
         LogField.HostId => [e.HostId.ToString("D"), e.HostId.ToString("N"), HostEntry.ShortIdOf(e.HostId)],
         LogField.Event => [e.Event, EventLabel(e.Event)],
         LogField.UserName => NonEmpty(e.UserName),
-        LogField.LogonFailure => NonEmpty(e.LogonFailure),
+        LogField.LogonFailure => NonEmpty(e.LogonFailure, LogonFailureLabel(e.LogonFailure)),
         LogField.Message => NonEmpty(e.Message),
         LogField.ConnectionId => e.ConnectionId is { } c ? [c.ToString("D"), c.ToString("N")] : [],
         _ => Enum.GetValues<LogField>().Where(f => f != LogField.Any).SelectMany(f => ValuesOf(e, f))
