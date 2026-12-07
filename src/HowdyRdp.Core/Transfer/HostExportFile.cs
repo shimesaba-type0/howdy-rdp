@@ -55,6 +55,21 @@ public static class HostExportFile
     public const int MaxPassphraseLength = 128;
 
     /// <summary>パスフレーズに使える文字か (A-Z、a-z、0-9、-、_)。</summary>
+    /// <summary>
+    /// エクスポートの既定のファイル名。backup_howdy-rdp_hosts_yyyy-MM-dd_&lt;保護方式&gt;.json。
+    /// 保護方式は plain (暗号化なし)・passphrase・hello (この PC でしか開けない) で、名前を見て分かるようにする。
+    /// </summary>
+    public static string DefaultFileName(ExportProtection protection, DateTime date) =>
+        $"backup_howdy-rdp_hosts_{date:yyyy-MM-dd}_{ProtectionName(protection)}.json";
+
+    /// <summary>ファイル名に入れる保護方式の名前。</summary>
+    public static string ProtectionName(ExportProtection protection) => protection switch
+    {
+        ExportProtection.Passphrase => "passphrase",
+        ExportProtection.Hello => "hello",
+        _ => "plain",
+    };
+
     public static bool IsPassphraseChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     /// <summary>使えない文字がはじめて出てくる位置 (0 から)。なければ -1。</summary>

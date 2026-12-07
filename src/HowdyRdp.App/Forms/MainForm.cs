@@ -665,7 +665,7 @@ internal sealed class MainForm : Form
         {
             Title = "エクスポート先",
             Filter = "howdy-rdp のエクスポート (*.json)|*.json|すべてのファイル (*.*)|*.*",
-            FileName = $"howdy-rdp-hosts-{DateTime.Now:yyyyMMdd}{(form.Protection == ExportProtection.None ? "" : "-encrypted")}.json",
+            FileName = HostExportFile.DefaultFileName(form.Protection, DateTime.Now),
             OverwritePrompt = true,
         };
         if (save.ShowDialog(this) != DialogResult.OK)
