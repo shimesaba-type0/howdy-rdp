@@ -5,35 +5,21 @@ namespace HowdyRdp.App.Forms;
 /// <summary>
 /// RDP のセッションを開くウィンドウ。ホスト一覧とは別のウィンドウで、セッションはこの中にタブで並ぶ。
 /// 最初の大きさは、リモートの画面がそのまま入る大きさ。全画面にはしない。
+/// 上部は OS のタイトル バー (グループの色) と、ホストの色の細い線だけ。
+/// キーを送る・タブの切り替えなどは、リモートの画面の上に重ねる「つまみ」と「バー」(<see cref="SessionOverlay"/>) に置く。
 /// </summary>
 internal sealed class SessionForm : Form
 {
-    /// <summary>タブの幅 (Chromium の標準のタブくらい)。</summary>
-    private const int TabWidth = 240;
+    /// <summary>見出しのないタブ (切り替えはバーで行う)。</summary>
+    private readonly HeaderlessTabControl _tabs = new() { Dock = DockStyle.Fill };
 
-    private readonly TabControl _tabs = new()
-    {
-        Dock = DockStyle.Fill,
-        SizeMode = TabSizeMode.Fixed,
-        DrawMode = TabDrawMode.OwnerDrawFixed,
-        ShowToolTips = true,
-    };
-    private readonly ToolStrip _toolbar = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4, 2, 4, 2) };
-
-    /// <summary>選んでいるタブのホストの色の帯 (ツールバーの下)。画面の上には重ねない。</summary>
-    private readonly Label _band = new()
-    {
-        Dock = DockStyle.Top,
-        AutoSize = false,
-        TextAlign = ContentAlignment.MiddleLeft,
-        Padding = new Padding(8, 0, 0, 0),
-        Visible = false,
-        UseMnemonic = false,
-    };
+    /// <summary>選んでいるタブのホストの色の細い線 (タイトル バーの下)。</summary>
+    private readonly Panel _line = new() { Dock = DockStyle.Top, Height = 4 };
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
     private readonly SessionWindows _windows;
+    private readonly SessionOverlay _overlay;
     private bool _sized;
     private bool _closeWithoutAsking;
 
@@ -44,17 +30,27 @@ internal sealed class SessionForm : Form
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; // リモートの画面はピクセルで合わせる
 
-        _tabs.MouseUp += OnTabsMouseUp;
-        _tabs.DrawItem += OnDrawTab;
-        UpdateTabSize();
-        DpiChanged += (_, _) => UpdateTabSize();
+        _overlay = new SessionOverlay(this, () => _tabs.RectangleToScreen(_tabs.ClientRectangle));
+        _overlay.KeysMenu.Items.Add("Ctrl + Alt + Del", null, (_, _) => SendKeys("Ctrl + Alt + Del", RdpKeys.Ctrl, RdpKeys.Alt, RdpKeys.Delete));
+        _overlay.KeysMenu.Items.Add("Ctrl + Shift + Esc (タスク マネージャー)", null, (_, _) => SendKeys("Ctrl + Shift + Esc", RdpKeys.Ctrl, RdpKeys.Shift, RdpKeys.Escape));
+        _overlay.KeysMenu.Items.Add("Alt + Tab", null, (_, _) => SendKeys("Alt + Tab", RdpKeys.Alt, RdpKeys.Tab));
+        _overlay.OtherMenuOpen = () => _tabMenu.Visible;
+        _overlay.TabSelected += i => { if (i < _tabs.TabCount) _tabs.SelectedIndex = i; };
+        _overlay.TabCloseRequested += i => { if (i < _tabs.TabCount) CloseTab(_tabs.TabPages[i]); };
+        _overlay.TabMenuRequested += (i, point) =>
+        {
+            if (i < _tabs.TabCount)
+            {
+                _tabs.SelectedIndex = i;
+                _tabMenu.Show(point);
+            }
+        };
+        _overlay.DetachRequested += () => WithSelectedSession(_windows.Detach);
+        _overlay.MoveBackRequested += () => WithSelectedSession(_windows.MoveToPrimary);
 
-        var keys = new ToolStripDropDownButton("キーを送る");
-        keys.DropDownItems.Add("Ctrl + Alt + Del", null, (_, _) => SendKeys("Ctrl + Alt + Del", RdpKeys.Ctrl, RdpKeys.Alt, RdpKeys.Delete));
-        keys.DropDownItems.Add("Ctrl + Shift + Esc (タスク マネージャー)", null, (_, _) => SendKeys("Ctrl + Shift + Esc", RdpKeys.Ctrl, RdpKeys.Shift, RdpKeys.Escape));
-        keys.DropDownItems.Add("Alt + Tab", null, (_, _) => SendKeys("Alt + Tab", RdpKeys.Alt, RdpKeys.Tab));
-        _toolbar.Items.Add(keys);
         _tabs.SelectedIndexChanged += (_, _) => RefreshAppearance();
+        UpdateLineHeight();
+        DpiChanged += (_, _) => UpdateLineHeight();
 
         _detachItem.Click += (_, _) => WithSelectedSession(_windows.Detach);
         _backItem.Click += (_, _) => WithSelectedSession(_windows.MoveToPrimary);
@@ -68,10 +64,8 @@ internal sealed class SessionForm : Form
             _detachItem.Enabled = _tabs.TabCount > 1;
             _backItem.Visible = !_windows.IsPrimary(this);
         };
-        _band.Font = new Font(Font, FontStyle.Bold);
         Controls.Add(_tabs);
-        Controls.Add(_band);
-        Controls.Add(_toolbar);
+        Controls.Add(_line);
     }
 
     public IEnumerable<RdpSessionControl> Sessions =>
@@ -102,6 +96,7 @@ internal sealed class SessionForm : Form
         }
 
         UpdateTitle();
+        UpdateOverlay();
     }
 
     public void ShowAndActivate()
@@ -150,6 +145,7 @@ internal sealed class SessionForm : Form
         else
         {
             UpdateTitle();
+            UpdateOverlay();
         }
     }
 
@@ -163,10 +159,8 @@ internal sealed class SessionForm : Form
         _sized = true;
         var area = Screen.FromPoint(near is null ? Cursor.Position : near.Location).WorkingArea;
 
-        // タブの見出しとツールバーの高さぶんを足す
-        var tabHeader = _tabs.ItemSize.Height + 6;
-        var toolbar = _toolbar.PreferredSize.Height + (_band.Visible ? _band.Height : 0);
-        var client = new Size(remote.Width + 4, remote.Height + tabHeader + toolbar + 4);
+        // 上の細い線の高さぶんだけ足す (つまみとバーは画面の上に重ねるので、足さない)
+        var client = new Size(remote.Width, remote.Height + _line.Height);
         var frame = SizeFromClientSize(client);
 
         var width = Math.Min(frame.Width, area.Width);
@@ -197,6 +191,8 @@ internal sealed class SessionForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        _overlay.Dispose();
+
         // RDP コントロールを先に切断・破棄してから、タブを破棄する
         foreach (var session in Sessions.ToList())
         {
@@ -226,42 +222,42 @@ internal sealed class SessionForm : Form
         Ui.ToColor(look.GroupColor) is not null ? look.GroupColor : look.Color;
 
     /// <summary>
-    /// 選んでいるタブの色を出す。外側 (タイトル バーと枠) はグループの色、下の帯とタブはホストの色。
+    /// 選んでいるタブの色を出す。外側 (タイトル バーと枠) はグループの色、下の細い線とつまみ・バーはホストの色。
     /// グループの中にホストがある、と見て分かるようにする。
-    /// 取り違え防止のためのもので、リモートの画面の上には何も重ねない。
     /// </summary>
     public void RefreshAppearance()
     {
         var session = SelectedSession;
         var look = session is null ? HostLook.None : _windows.LookOf(session.Host);
-        var color = Ui.ToColor(look.Color);
-        var wasVisible = _band.Visible;
-        if (color is { } c && session is not null)
-        {
-            _band.BackColor = c;
-            _band.ForeColor = Ui.TextOn(look.Color);
-            _band.Height = TextRenderer.MeasureText("あ", _band.Font).Height + (int)(8 * DeviceDpi / 96f);
-            // 帯はホストの色 (本番・開発など)。グループの色は外側 (タイトル バーと枠) に出すので、帯にはホストの名前だけ
-            _band.Padding = new Padding((int)(8 * DeviceDpi / 96f), 0, 0, 0);
-            _band.Text = session.Host.Title;
-            _band.Visible = true;
-        }
-        else
-        {
-            _band.Visible = false;
-        }
-
-        // 帯の出し入れでリモートの画面が小さくならないよう、ウィンドウの高さで吸収する
-        if (_sized && wasVisible != _band.Visible && WindowState == FormWindowState.Normal)
-        {
-            Height += _band.Visible ? _band.Height : -_band.Height;
-        }
+        _line.BackColor = Ui.ToColor(look.Color) ?? Ui.ToColor(SessionOverlay.NoColor)!.Value;
 
         // 外側 (タイトル バーと枠) はグループの色。グループに色がなければホストの色
         WindowFrame.SetColor(this, OuterColorOf(look));
         UpdateTitle();
-        _tabs.Invalidate();
+        UpdateOverlay();
     }
+
+    /// <summary>つまみとバーの中身 (ホスト名・グループ・タブ) を今の状態に合わせる。</summary>
+    private void UpdateOverlay()
+    {
+        var session = SelectedSession;
+        var look = session is null ? HostLook.None : _windows.LookOf(session.Host);
+        var tabs = _tabs.TabPages.Cast<TabPage>().Select((page, i) =>
+        {
+            var s = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
+            return new OverlayTab(page.Text, s is null ? null : _windows.LookOf(s.Host).Color, i == _tabs.SelectedIndex);
+        }).ToList();
+        _overlay.Update(new OverlayModel(
+            session?.Host.Title ?? "",
+            look.Color,
+            look.GroupName,
+            look.GroupColor,
+            tabs,
+            CanDetach: _tabs.TabCount > 1,
+            CanMoveBack: !_windows.IsPrimary(this)));
+    }
+
+    private void UpdateLineHeight() => _line.Height = Math.Max(2, (int)Math.Round(4 * DeviceDpi / 96f));
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -287,90 +283,12 @@ internal sealed class SessionForm : Form
         });
     }
 
-    private void UpdateTabSize()
-    {
-        var scale = DeviceDpi / 96f;
-        var height = TextRenderer.MeasureText("あ", _tabs.Font).Height + (int)(10 * scale);
-        _tabs.ItemSize = new Size((int)(TabWidth * scale), height);
-    }
-
-    /// <summary>タブの見出し。長い名前は「…」で切る。</summary>
-    private void OnDrawTab(object? sender, DrawItemEventArgs e)
-    {
-        if (e.Index < 0 || e.Index >= _tabs.TabCount)
-        {
-            return;
-        }
-
-        var page = _tabs.TabPages[e.Index];
-        var bounds = e.Bounds;
-
-        // ホストの色があれば、タブの上に色の線、選んでいるタブは薄く塗る
-        var session = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
-        var hex = session is null ? null : _windows.LookOf(session.Host).Color;
-        if (Ui.ToColor(hex) is { } color)
-        {
-            var bar = Math.Max(3, (int)(4 * DeviceDpi / 96f));
-            if (e.Index == _tabs.SelectedIndex)
-            {
-                using var tint = new SolidBrush(Color.FromArgb(48, color));
-                e.Graphics.FillRectangle(tint, bounds);
-            }
-
-            using var brush = new SolidBrush(color);
-            e.Graphics.FillRectangle(brush, bounds.X, bounds.Y, bounds.Width, bar);
-        }
-
-        bounds.Inflate(-6, 0);
-        var font = e.Index == _tabs.SelectedIndex ? new Font(_tabs.Font, FontStyle.Bold) : _tabs.Font;
-        try
-        {
-            TextRenderer.DrawText(
-                e.Graphics,
-                page.Text,
-                font,
-                bounds,
-                SystemColors.ControlText,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-        }
-        finally
-        {
-            if (!ReferenceEquals(font, _tabs.Font))
-            {
-                font.Dispose();
-            }
-        }
-    }
-
     private void WithSelectedSession(Action<RdpSessionControl> action)
     {
         var session = _tabs.SelectedTab?.Controls.OfType<RdpSessionControl>().FirstOrDefault();
         if (session is not null)
         {
             action(session);
-        }
-    }
-
-    private void OnTabsMouseUp(object? sender, MouseEventArgs e)
-    {
-        for (var i = 0; i < _tabs.TabCount; i++)
-        {
-            if (!_tabs.GetTabRect(i).Contains(e.Location))
-            {
-                continue;
-            }
-
-            if (e.Button == MouseButtons.Middle)
-            {
-                CloseTab(_tabs.TabPages[i]);
-            }
-            else if (e.Button == MouseButtons.Right)
-            {
-                _tabs.SelectedIndex = i;
-                _tabMenu.Show(_tabs, e.Location);
-            }
-
-            return;
         }
     }
 
@@ -403,6 +321,27 @@ internal sealed class SessionForm : Form
         else
         {
             UpdateTitle();
+            UpdateOverlay();
         }
+    }
+}
+
+/// <summary>
+/// 見出しも枠もないタブ。タブの中身がそのまま全体に広がる (切り替えはバーで行う)。
+/// TCM_ADJUSTRECT に答えないことで、見出しの分の場所を取らない。
+/// </summary>
+internal sealed class HeaderlessTabControl : TabControl
+{
+    private const int TcmAdjustRect = 0x1328;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == TcmAdjustRect && !DesignMode)
+        {
+            m.Result = 1;
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 }

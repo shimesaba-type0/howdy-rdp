@@ -144,7 +144,13 @@ internal sealed class SessionWindows
     private SessionForm Create()
     {
         var form = new SessionForm(this);
-        form.FormClosed += (_, _) => _forms.Remove(form);
+        form.FormClosed += (_, _) =>
+        {
+            _forms.Remove(form);
+
+            // メインのウィンドウが変わることがあるので、バーの「メインのウィンドウに戻す」を合わせ直す
+            RefreshAppearance();
+        };
         _forms.Add(form);
         return form;
     }
