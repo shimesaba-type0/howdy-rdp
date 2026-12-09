@@ -51,6 +51,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `targetHidden` | 起動時のロック中で、接続先を伏せた行なら `true` |
 | `source` | パスワードの保管先 (`BuiltIn` / `KeePassXc`) |
 | `reason` | RDP コントロールの切断理由のコード |
+| `extendedReason` | RDP コントロールの拡張理由コード (`ExtendedDisconnectReason`)。0 (理由なし) のときは書かない |
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
 | `message` | 画面に出した説明 |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
@@ -61,6 +62,9 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | 値 | 意味 |
 | --- | --- |
 | `connecting` | パスワードを取り出して、接続を始めた |
+| `reached` | 接続先に届いた (通信がつながった。ログオンはまだ) |
+| `server_warning_shown` | 接続先の確認の警告 (証明書を確かめられない など) が出た。「はい」を押すまで接続は進まない |
+| `server_warning_closed` | 接続先の確認の警告が閉じられた。「はい」なら続けて `connected`、「いいえ」なら `failed` が残る |
 | `connected` | リモートにログオンできた |
 | `disconnected` | ログオンしたあとで切断された (自分で切断、相手側でログオフ、回線が切れた など) |
 | `failed` | ログオンまで行かずに失敗した |

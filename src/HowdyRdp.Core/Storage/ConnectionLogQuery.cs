@@ -66,6 +66,9 @@ public static class ConnectionLogQuery
     public static string EventLabel(string evt) => evt switch
     {
         ConnectionEvents.Connecting => "接続開始",
+        ConnectionEvents.Reached => "接続先に到達",
+        ConnectionEvents.ServerWarningShown => "接続先の確認の警告",
+        ConnectionEvents.ServerWarningClosed => "警告を閉じた",
         ConnectionEvents.Connected => "ログオン",
         ConnectionEvents.Disconnected => "切断",
         ConnectionEvents.Failed => "失敗",
@@ -126,6 +129,7 @@ public static class ConnectionLogQuery
             ("接続していた時間", DurationText(e)),
             ("失敗の種類", e.LogonFailure is null ? "" : LogonFailureLabel(e.LogonFailure) == e.LogonFailure ? e.LogonFailure : $"{LogonFailureLabel(e.LogonFailure)} ({e.LogonFailure})"),
             ("切断の理由コード", e.Reason?.ToString(CultureInfo.InvariantCulture) ?? ""),
+            ("拡張理由コード", e.ExtendedReason?.ToString(CultureInfo.InvariantCulture) ?? ""),
             ("メッセージ", e.Message ?? ""),
             ("パスワードの取り出し元", SourceLabel(e.Source)),
             ("接続先を伏せた行", hidden ? "はい (起動時のロック中の行)" : ""),

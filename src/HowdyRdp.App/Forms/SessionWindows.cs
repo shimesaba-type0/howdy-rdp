@@ -57,6 +57,15 @@ internal sealed class SessionWindows
         var session = new RdpSessionControl(host, options);
         session.Connecting += (_, _) =>
             _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connecting, session.Host, session.ConnectionId));
+        session.Reached += (_, _) =>
+            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Reached, session.Host, session.ConnectionId));
+        session.ServerWarningShown += (_, _) =>
+        {
+            _status($"{session.Host.Title}: 接続先の確認の画面が出ています。");
+            _log.Write(ConnectionLogEntry.For(ConnectionEvents.ServerWarningShown, session.Host, session.ConnectionId));
+        };
+        session.ServerWarningClosed += (_, _) =>
+            _log.Write(ConnectionLogEntry.For(ConnectionEvents.ServerWarningClosed, session.Host, session.ConnectionId));
         session.LoggedIn += (_, _) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: false);
@@ -72,6 +81,10 @@ internal sealed class SessionWindows
                 session.Host,
                 session.ConnectionId);
             entry.Reason = session.LastDisconnectReason;
+            if (session.LastExtendedReason != 0)
+            {
+                entry.ExtendedReason = session.LastExtendedReason;
+            }
             if (session.LastLogonFailure != RdpLogonFailure.None)
             {
                 entry.LogonFailure = session.LastLogonFailure.ToString();

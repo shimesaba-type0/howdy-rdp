@@ -11,6 +11,18 @@ public static class ConnectionEvents
     /// <summary>パスワードを取り出して、接続を始めた。</summary>
     public const string Connecting = "connecting";
 
+    /// <summary>接続先に届いた (通信がつながった。ログオンはまだ)。</summary>
+    public const string Reached = "reached";
+
+    /// <summary>
+    /// 接続先の確認の警告 (証明書を確かめられない など) が出た。
+    /// 「はい」を押すまで接続は先へ進まない。
+    /// </summary>
+    public const string ServerWarningShown = "server_warning_shown";
+
+    /// <summary>接続先の確認の警告が閉じられた (「はい」か「いいえ」かは、このあとの行で分かる)。</summary>
+    public const string ServerWarningClosed = "server_warning_closed";
+
     /// <summary>リモートにログオンできた。</summary>
     public const string Connected = "connected";
 
@@ -64,6 +76,9 @@ public sealed class ConnectionLogEntry
 
     /// <summary>RDP コントロールの切断理由のコード。</summary>
     public int? Reason { get; set; }
+
+    /// <summary>RDP コントロールの拡張理由コード (ExtendedDisconnectReason)。0 (理由なし) のときは書かない。</summary>
+    public int? ExtendedReason { get; set; }
 
     /// <summary>ログオンの失敗の種類 (WrongCredentials、LockedOut など)。ログオンの失敗でなければ null。</summary>
     public string? LogonFailure { get; set; }

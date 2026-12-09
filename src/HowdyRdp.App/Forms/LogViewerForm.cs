@@ -218,6 +218,7 @@ internal sealed class LogViewerForm : Form
         {
             ConnectionEvents.Failed or ConnectionEvents.CredentialNotUsed => Color.Firebrick,
             ConnectionEvents.Connected => Color.FromArgb(0x1B, 0x6E, 0x34),
+            ConnectionEvents.ServerWarningShown => Color.FromArgb(0xA0, 0x52, 0x00),
             _ => SystemColors.WindowText,
         };
         return item;

@@ -24,6 +24,12 @@ internal sealed class RdpSessionControl : UserControl
 
 #if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
+
+    /// <summary>接続を始める前から出ていた窓 (警告を探すときに除く)。</summary>
+    private IReadOnlySet<IntPtr> _windowsBefore = new HashSet<IntPtr>();
+
+    /// <summary>接続先の確認の警告を前に出している最中なら、その処理。</summary>
+    private RdpWarningFocus? _warningFocus;
 #endif
 
     public RdpSessionControl(HostEntry host, RdpOptions options)
@@ -100,6 +106,9 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>最後の切断の理由コード。</summary>
     public int LastDisconnectReason { get; private set; }
 
+    /// <summary>最後の切断の拡張理由コード (RDP コントロールの ExtendedDisconnectReason)。分からなければ 0。</summary>
+    public int LastExtendedReason { get; private set; }
+
     /// <summary>最後の切断がログオンの失敗なら、その種類。</summary>
     public RdpLogonFailure LastLogonFailure { get; private set; }
 
@@ -111,6 +120,15 @@ internal sealed class RdpSessionControl : UserControl
 
     /// <summary>タブやウィンドウを閉じてセッションを終えた (接続中または接続しかけだったとき)。</summary>
     public event EventHandler? Closed;
+
+    /// <summary>接続先に届いた (通信がつながった。ログオンはまだ)。</summary>
+    public event EventHandler? Reached;
+
+    /// <summary>接続先の確認の警告 (証明書を確かめられない など) が出た。</summary>
+    public event EventHandler? ServerWarningShown;
+
+    /// <summary>接続先の確認の警告が閉じられた。</summary>
+    public event EventHandler? ServerWarningClosed;
 
     /// <summary>ログオンまで終わった。</summary>
     public event EventHandler? LoggedIn;
@@ -150,6 +168,7 @@ internal sealed class RdpSessionControl : UserControl
         ConnectionId = Guid.NewGuid();
         LoggedInAt = null;
         LastLogonFailure = RdpLogonFailure.None;
+        LastExtendedReason = 0;
         IsActive = true;
         Connecting?.Invoke(this, EventArgs.Empty);
         HideOverlay();
@@ -327,6 +346,7 @@ internal sealed class RdpSessionControl : UserControl
 #if !NO_RDP_COM
     private void StartRdp(string password)
     {
+        _windowsBefore = RdpWarningFocus.Snapshot();
         var rdp = new AxMsRdpClient9NotSafeForScripting { Dock = DockStyle.Fill };
         Controls.Add(rdp);
         rdp.BringToFront();
@@ -348,6 +368,43 @@ internal sealed class RdpSessionControl : UserControl
             // 接続中にウィンドウの大きさが変わっていたら合わせる
             _resizeTimer.Stop();
             _resizeTimer.Start();
+        };
+        rdp.OnConnected += (_, _) =>
+        {
+            if (!_closed && ReferenceEquals(rdp, _rdp))
+            {
+                Reached?.Invoke(this, EventArgs.Empty);
+            }
+        };
+
+        // 接続先の確認の警告 (証明書を確かめられない など)。「はい」を押すまで接続は進まない。
+        // 警告がほかの窓の後ろに出ると、答えられないまま接続先が待ちきれずに切断する (理由コード 2308)。
+        // 警告を前に出し、グレーの画面にも書いておく。「はい」「いいえ」はユーザーが選ぶ (こちらでは答えない)。
+        rdp.OnAuthenticationWarningDisplayed += (_, _) =>
+        {
+            if (_closed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
+            ShowNotice("接続先の確認の画面 (「リモート デスクトップ接続」) が出ています。\n" +
+                "内容を確かめて、つなぐなら「はい」を押してください。\n" +
+                "見当たらないときは、タスクバーの「リモート デスクトップ接続」を選んでください。\n" +
+                "しばらく答えないと、接続先が待ちきれずに切断します。");
+            StopWarningFocus();
+            _warningFocus = RdpWarningFocus.Start(_windowsBefore);
+            ServerWarningShown?.Invoke(this, EventArgs.Empty);
+        };
+        rdp.OnAuthenticationWarningDismissed += (_, _) =>
+        {
+            StopWarningFocus();
+            if (_closed || !ReferenceEquals(rdp, _rdp))
+            {
+                return;
+            }
+
+            HideNotice();
+            ServerWarningClosed?.Invoke(this, EventArgs.Empty);
         };
         rdp.OnDisconnected += (_, e) => OnRdpDisconnected(rdp, e.discReason);
         rdp.OnFatalError += (_, e) => OnRdpDisconnected(rdp, -1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
@@ -484,9 +541,19 @@ internal sealed class RdpSessionControl : UserControl
             return;
         }
 
+        StopWarningFocus();
         var wasConnected = IsConnected;
         IsConnected = false;
         LastDisconnectReason = reason;
+        try
+        {
+            LastExtendedReason = (int)rdp.ExtendedDisconnectReason;
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            LastExtendedReason = 0;
+        }
+
         LastLogonFailure = wasConnected ? RdpLogonFailure.None : RdpLogonFailures.Classify(reason);
         if (message is null && LastLogonFailure != RdpLogonFailure.None)
         {
@@ -542,6 +609,7 @@ internal sealed class RdpSessionControl : UserControl
     /// </summary>
     private void DisposeRdp()
     {
+        StopWarningFocus();
         if (_rdp is null)
         {
             return;
@@ -574,6 +642,37 @@ internal sealed class RdpSessionControl : UserControl
         }
     }
 #endif
+
+#if !NO_RDP_COM
+    private void StopWarningFocus()
+    {
+        _warningFocus?.Dispose();
+        _warningFocus = null;
+    }
+#endif
+
+    /// <summary>接続中の画面 (グレーの画面) の上に、ボタンなしで説明だけを出す。</summary>
+    private void ShowNotice(string message)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        HideOverlay();
+        _overlay.Text = message;
+        _overlay.Visible = true;
+        _overlay.BringToFront();
+    }
+
+    /// <summary>ShowNotice の説明を消す (ボタンつきの切断の画面は消さない)。</summary>
+    private void HideNotice()
+    {
+        if (!IsDisposed && !_reconnectButton.Visible)
+        {
+            _overlay.Visible = false;
+        }
+    }
 
     private void ShowOverlay(string message, bool showReconnect, bool showEdit = false)
     {
