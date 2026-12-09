@@ -114,7 +114,7 @@ public class ImportGroupedHostsTests
         // 一覧を変えてから戻す
         var changed = repo.Find(inGroup.Id)!.Clone();
         changed.GroupId = null;
-        changed.Notes = null;
+        changed.Notes = "";
         repo.Upsert(changed);
 
         Assert.Equal(3, HostImporter.Preview(repo, doc).Conflicts);

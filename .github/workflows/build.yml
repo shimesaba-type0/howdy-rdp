@@ -87,7 +87,7 @@ jobs:
           Get-FileHash publish\howdy-rdp.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  howdy-rdp.exe" } | Out-File publish\SHA256SUMS.txt -Encoding ascii
           Get-Content publish\SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: howdy-rdp-${{ env.APP_VERSION }}-win-x64
           path: publish/
