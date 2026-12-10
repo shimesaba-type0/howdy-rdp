@@ -231,7 +231,8 @@ internal sealed class MainForm : Form
 
     private void OpenLogViewer()
     {
-        using var viewer = new LogViewerForm(_log.Directory);
+        // 伏せた行 (起動時のロック中の行) にも接続先名を出す。表示名だけを渡す (ホスト名・IP は渡さない)。
+        using var viewer = new LogViewerForm(_log.Directory, id => _hosts.Find(id)?.DisplayName);
         viewer.ShowDialog(this);
     }
 

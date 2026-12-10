@@ -14,7 +14,10 @@ public enum LogField
     /// <summary>どこか (すべての項目)。</summary>
     Any,
 
-    /// <summary>接続先名 (ホスト一覧の表示名)。伏せた行では空。</summary>
+    /// <summary>
+    /// 接続先名 (ホスト一覧の表示名)。ログにある名前と、ホスト ID から引いた今の表示名の両方を見る。
+    /// 伏せた行でも、今のホスト一覧に表示名があれば、その名前で探せる。
+    /// </summary>
     Target,
 
     /// <summary>接続先のアドレス (ホスト名・ポート、「ホスト名:ポート」)。伏せた行では空。</summary>
@@ -51,10 +54,16 @@ public sealed record LogCondition(LogField Field, LogMatch Match, string Value);
 
 /// <summary>
 /// 接続ログの読み込みと絞り込み。ログビューアーの中身 (画面に依存しない部分)。
-/// 伏せた行 (起動時のロック中の行) は、ファイルにある内容だけを見る。ホスト一覧から接続先を引いて足すことはしない。
+/// 伏せた行 (起動時のロック中の行) の接続先名は、表示するときにホスト ID から今のホスト一覧の表示名を引く
+/// (<see cref="TargetNameOf"/>)。ログのファイルには書かない。アドレスとユーザーは伏せたまま。
 /// </summary>
 public static class ConnectionLogQuery
 {
+    /// <summary>伏せた項目の表示。</summary>
+    public const string HiddenText = "(伏せています)";
+
+    /// <summary>ホスト一覧から引いた名前に付ける印 (詳細とコピーで使う)。</summary>
+    public const string LookedUpSuffix = " (今のホスト一覧の名前)";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -109,19 +118,42 @@ public static class ConnectionLogQuery
             : "";
 
     /// <summary>
-    /// 1 行を人が読む形にする (項目名と値)。伏せた項目は「(伏せています)」、ない項目は出さない。
-    /// ログのファイルにある内容だけを使う (ホスト一覧から接続先を引いて足すことはしない)。
+    /// 接続先名。伏せていない行はログにある名前。伏せた行は、nameOf でホスト ID から引いた今の表示名
+    /// (lookedUp = true)。引けなければ (ホストを消した、表示名がない) 「(伏せています)」。
     /// </summary>
-    public static IReadOnlyList<(string Label, string Value)> Describe(ConnectionLogRecord record)
+    public static string TargetNameOf(ConnectionLogEntry e, Func<Guid, string?>? nameOf, out bool lookedUp)
     {
-        const string Hidden = "(伏せています)";
+        lookedUp = false;
+        if (e.TargetHidden != true)
+        {
+            return e.Host ?? "";
+        }
+
+        var name = LookUp(e, nameOf);
+        if (name is null)
+        {
+            return HiddenText;
+        }
+
+        lookedUp = true;
+        return name;
+    }
+
+    /// <summary>
+    /// 1 行を人が読む形にする (項目名と値)。伏せた項目は「(伏せています)」、ない項目は出さない。
+    /// 伏せた行の接続先名だけは、nameOf があれば今のホスト一覧の表示名を出す (印付き)。アドレスとユーザーは伏せたまま。
+    /// </summary>
+    public static IReadOnlyList<(string Label, string Value)> Describe(ConnectionLogRecord record, Func<Guid, string?>? nameOf = null)
+    {
+        const string Hidden = HiddenText;
         var e = record.Entry;
         var hidden = e.TargetHidden == true;
+        var target = TargetNameOf(e, nameOf, out var lookedUp);
         var rows = new List<(string, string)>
         {
             ("日時", e.Time.ToString("yyyy/MM/dd HH:mm:ss (zzz)", CultureInfo.InvariantCulture)),
             ("出来事", EventLabel(e.Event) == e.Event ? e.Event : $"{EventLabel(e.Event)} ({e.Event})"),
-            ("接続先名", hidden ? Hidden : e.Host ?? ""),
+            ("接続先名", lookedUp ? target + LookedUpSuffix : target),
             ("アドレス", hidden ? Hidden : AddressOf(e)),
             ("ユーザー", hidden ? Hidden : e.UserName ?? ""),
             ("接続先ホスト ID", $"{HostEntry.ShortIdOf(e.HostId)}  ({e.HostId:D})"),
@@ -140,8 +172,8 @@ public static class ConnectionLogQuery
     }
 
     /// <summary>1 行を「項目: 値」のテキストにする (人が読む形のコピー)。</summary>
-    public static string ToReadableText(ConnectionLogRecord record) =>
-        string.Concat(Describe(record).Select(r => $"{r.Label}: {r.Value.ReplaceLineEndings(" ")}{Environment.NewLine}"));
+    public static string ToReadableText(ConnectionLogRecord record, Func<Guid, string?>? nameOf = null) =>
+        string.Concat(Describe(record, nameOf).Select(r => $"{r.Label}: {r.Value.ReplaceLineEndings(" ")}{Environment.NewLine}"));
 
     /// <summary>
     /// フォルダーのログをすべて読む (古い順)。JSON の 1 行として読めない行は飛ばす。
@@ -212,15 +244,17 @@ public static class ConnectionLogQuery
     /// 絞り込む。日付 (from - to、to はその日の終わりまで) はいつも「かつ」。
     /// 条件は matchAll なら「すべて満たす (AND)」、そうでなければ「どれかを満たす (OR)」。値が空の条件は使わない。
     /// 正規表現が正しくなければ <see cref="ArgumentException"/> (メッセージに理由)。
+    /// nameOf があれば、接続先名はホスト ID から引いた今の表示名でも探す (伏せた行も)。
     /// </summary>
     public static IReadOnlyList<ConnectionLogRecord> Filter(
         IEnumerable<ConnectionLogRecord> records,
         IReadOnlyList<LogCondition> conditions,
         bool matchAll,
         DateTime? from = null,
-        DateTime? to = null)
+        DateTime? to = null,
+        Func<Guid, string?>? nameOf = null)
     {
-        var active = conditions.Where(c => c.Value.Trim().Length > 0).Select(Compile).ToList();
+        var active = conditions.Where(c => c.Value.Trim().Length > 0).Select(c => Compile(c, nameOf)).ToList();
         var start = from?.Date;
         var end = to?.Date.AddDays(1);
         return records.Where(r =>
@@ -249,10 +283,13 @@ public static class ConnectionLogQuery
     public static string ToRawText(IEnumerable<ConnectionLogRecord> records) =>
         string.Concat(records.Select(r => r.RawLine.Trim() + Environment.NewLine));
 
-    /// <summary>項目の文字列 (絞り込みと表示に使う)。</summary>
-    public static IEnumerable<string> ValuesOf(ConnectionLogEntry e, LogField field) => field switch
+    /// <summary>
+    /// 項目の文字列 (絞り込みと表示に使う)。接続先名は、ログにある名前と、nameOf で引いた今の表示名。
+    /// 伏せた行のアドレスとユーザーは空のまま。
+    /// </summary>
+    public static IEnumerable<string> ValuesOf(ConnectionLogEntry e, LogField field, Func<Guid, string?>? nameOf = null) => field switch
     {
-        LogField.Target => NonEmpty(e.Host),
+        LogField.Target => NonEmpty(e.Host, LookUp(e, nameOf)),
         LogField.Address => NonEmpty(e.HostName, e.Port?.ToString(CultureInfo.InvariantCulture), AddressOf(e), e.HostName is null ? null : $"{e.HostName}:{e.Port ?? 3389}"),
         LogField.HostId => [e.HostId.ToString("D"), e.HostId.ToString("N"), HostEntry.ShortIdOf(e.HostId)],
         LogField.Event => [e.Event, EventLabel(e.Event)],
@@ -260,11 +297,23 @@ public static class ConnectionLogQuery
         LogField.LogonFailure => NonEmpty(e.LogonFailure, LogonFailureLabel(e.LogonFailure)),
         LogField.Message => NonEmpty(e.Message),
         LogField.ConnectionId => e.ConnectionId is { } c ? [c.ToString("D"), c.ToString("N")] : [],
-        _ => Enum.GetValues<LogField>().Where(f => f != LogField.Any).SelectMany(f => ValuesOf(e, f))
+        _ => Enum.GetValues<LogField>().Where(f => f != LogField.Any).SelectMany(f => ValuesOf(e, f, nameOf))
             .Concat(NonEmpty(e.Time.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture), e.Source, e.AppVersion)),
     };
 
-    private static Func<ConnectionLogEntry, bool> Compile(LogCondition condition)
+    /// <summary>ホスト ID から今の表示名を引く。空白だけの名前や、引けないときは null。</summary>
+    private static string? LookUp(ConnectionLogEntry e, Func<Guid, string?>? nameOf)
+    {
+        if (nameOf is null)
+        {
+            return null;
+        }
+
+        var name = nameOf(e.HostId);
+        return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+    }
+
+    private static Func<ConnectionLogEntry, bool> Compile(LogCondition condition, Func<Guid, string?>? nameOf)
     {
         var value = condition.Value.Trim();
         switch (condition.Match)
@@ -280,13 +329,13 @@ public static class ConnectionLogQuery
                     throw new ArgumentException($"正規表現が正しくありません: {value}\n{ex.Message}", ex);
                 }
 
-                return e => ValuesOf(e, condition.Field).Any(v => SafeIsMatch(regex, v));
+                return e => ValuesOf(e, condition.Field, nameOf).Any(v => SafeIsMatch(regex, v));
             case LogMatch.Equals:
-                return e => ValuesOf(e, condition.Field).Any(v => string.Equals(v, value, StringComparison.CurrentCultureIgnoreCase));
+                return e => ValuesOf(e, condition.Field, nameOf).Any(v => string.Equals(v, value, StringComparison.CurrentCultureIgnoreCase));
             case LogMatch.NotContains:
-                return e => !ValuesOf(e, condition.Field).Any(v => v.Contains(value, StringComparison.CurrentCultureIgnoreCase));
+                return e => !ValuesOf(e, condition.Field, nameOf).Any(v => v.Contains(value, StringComparison.CurrentCultureIgnoreCase));
             default:
-                return e => ValuesOf(e, condition.Field).Any(v => v.Contains(value, StringComparison.CurrentCultureIgnoreCase));
+                return e => ValuesOf(e, condition.Field, nameOf).Any(v => v.Contains(value, StringComparison.CurrentCultureIgnoreCase));
         }
     }
 

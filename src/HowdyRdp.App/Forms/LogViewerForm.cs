@@ -9,7 +9,7 @@ namespace HowdyRdp.App.Forms;
 /// <summary>
 /// 接続ログのビューアー。ログのフォルダーの行を表にし、検索・絞り込み (AND/OR、正規表現、期間) ができる。
 /// 表示している行は、元の JSON Lines のままコピー・保存できる (AI に渡すときなど)。
-/// 伏せた行 (起動時のロック中の行) は、ファイルにあるとおりに出す。接続先を引いて足すことはしない。
+/// 伏せた行 (起動時のロック中の行) は、接続先名だけホスト ID から今のホスト一覧の表示名を引いて出す。アドレスとユーザーは伏せたまま。
 /// </summary>
 internal sealed class LogViewerForm : Form
 {
@@ -64,12 +64,17 @@ internal sealed class LogViewerForm : Form
     private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, Padding = new Padding(0, 6, 0, 0) };
     private readonly System.Windows.Forms.Timer _debounce = new() { Interval = 300 };
     private string _directory;
+    private readonly Func<Guid, string?>? _nameOf;
     private IReadOnlyList<ConnectionLogRecord> _records = [];
     private IReadOnlyList<ConnectionLogRecord> _shown = [];
 
-    public LogViewerForm(string directory)
+    /// <param name="nameOf">
+    /// ホスト ID から今の表示名を引く (伏せた行の接続先名に使う)。アドレスやホスト名は返さないこと。
+    /// </param>
+    public LogViewerForm(string directory, Func<Guid, string?>? nameOf = null)
     {
         _directory = directory;
+        _nameOf = nameOf;
         Text = $"{Ui.AppName} - 接続ログ";
         Size = new Size(1150, 780);
         StartPosition = FormStartPosition.CenterParent;
@@ -200,14 +205,14 @@ internal sealed class LogViewerForm : Form
         base.OnFormClosed(e);
     }
 
-    private static ListViewItem ItemOf(ConnectionLogRecord record)
+    private ListViewItem ItemOf(ConnectionLogRecord record)
     {
-        const string Hidden = "(伏せています)";
+        const string Hidden = ConnectionLogQuery.HiddenText;
         var e = record.Entry;
         var hidden = e.TargetHidden == true;
         var item = new ListViewItem(e.Time.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.CurrentCulture));
         item.SubItems.Add(ConnectionLogQuery.EventLabel(e.Event));
-        item.SubItems.Add(hidden ? Hidden : e.Host ?? "");
+        item.SubItems.Add(ConnectionLogQuery.TargetNameOf(e, _nameOf, out _));
         item.SubItems.Add(hidden ? Hidden : ConnectionLogQuery.AddressOf(e));
         item.SubItems.Add(hidden ? Hidden : e.UserName ?? "");
         item.SubItems.Add(HostEntry.ShortIdOf(e.HostId));
@@ -240,11 +245,11 @@ internal sealed class LogViewerForm : Form
             }
 
             _detailCaption.Text = $"{record.Entry.Time.LocalDateTime:yyyy/MM/dd HH:mm:ss} の行";
-            foreach (var (label, value) in ConnectionLogQuery.Describe(record))
+            foreach (var (label, value) in ConnectionLogQuery.Describe(record, _nameOf))
             {
                 var item = new ListViewItem(label);
                 item.SubItems.Add(value.ReplaceLineEndings("  "));
-                if (value == "(伏せています)")
+                if (value == ConnectionLogQuery.HiddenText)
                 {
                     item.ForeColor = SystemColors.GrayText;
                 }
@@ -273,7 +278,7 @@ internal sealed class LogViewerForm : Form
             return;
         }
 
-        Clipboard.SetText(raw ? record.RawLine.Trim() + Environment.NewLine : ConnectionLogQuery.ToReadableText(record));
+        Clipboard.SetText(raw ? record.RawLine.Trim() + Environment.NewLine : ConnectionLogQuery.ToReadableText(record, _nameOf));
         _error.Text = raw ? "選んだ行の生ログをコピーしました。" : "選んだ行をコピーしました。";
     }
 
@@ -311,7 +316,8 @@ internal sealed class LogViewerForm : Form
                 conditions,
                 _all.Checked,
                 _from.Checked ? _from.Value : null,
-                _to.Checked ? _to.Value : null);
+                _to.Checked ? _to.Value : null,
+                _nameOf);
             if (!_error.Text.StartsWith("読めなかった", StringComparison.Ordinal))
             {
                 _error.Text = "";

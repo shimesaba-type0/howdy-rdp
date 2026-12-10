@@ -141,6 +141,75 @@ public class ConnectionLogQueryTests
         Assert.False(webRows.ContainsKey("接続先を伏せた行"));
     }
 
+    // ログビューアーが渡すのと同じ形 (表示名だけを返す)
+    private static string? DisplayNameOf(Guid id, params HostEntry[] hosts) =>
+        hosts.FirstOrDefault(h => h.Id == id)?.DisplayName;
+
+    [Fact]
+    public void HiddenRows_ShowAndFilterByCurrentDisplayName_ButKeepAddressAndUserHidden()
+    {
+        using var dir = new TempDir();
+        var records = WriteAndRead(dir, hideDb: true);
+        Func<Guid, string?> nameOf = id => DisplayNameOf(id, Web, Db);
+
+        var byName = ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Equals, "db01")], true, nameOf: nameOf);
+        Assert.Equal(2, byName.Count);
+        Assert.All(byName, r => Assert.True(r.Entry.TargetHidden));
+        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Any, LogMatch.Contains, "db01")], true, nameOf: nameOf).Count);
+
+        // アドレスとユーザーは引かない
+        Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Address, LogMatch.Contains, "db01")], true, nameOf: nameOf));
+        Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.Any, LogMatch.Contains, "db01.example")], true, nameOf: nameOf));
+        Assert.Empty(ConnectionLogQuery.Filter(records, [new(LogField.UserName, LogMatch.Contains, "admin")], true, nameOf: nameOf));
+
+        var failed = byName.Single(r => r.Entry.Event == ConnectionEvents.Failed);
+        var rows = ConnectionLogQuery.Describe(failed, nameOf).ToDictionary(r => r.Label, r => r.Value);
+        Assert.Equal("db01" + ConnectionLogQuery.LookedUpSuffix, rows["接続先名"]);
+        Assert.Equal(ConnectionLogQuery.HiddenText, rows["アドレス"]);
+        Assert.Equal(ConnectionLogQuery.HiddenText, rows["ユーザー"]);
+        Assert.Equal("db01", ConnectionLogQuery.TargetNameOf(failed.Entry, nameOf, out var lookedUp));
+        Assert.True(lookedUp);
+        var text = ConnectionLogQuery.ToReadableText(failed, nameOf);
+        Assert.Contains("接続先名: db01", text);
+        Assert.DoesNotContain("db01.example", text);
+        Assert.DoesNotContain("admin", text);
+
+        // 名前を引いても、生ログ (ファイルの行) は変わらない
+        Assert.DoesNotContain("db01", ConnectionLogQuery.ToRawText(byName));
+    }
+
+    [Fact]
+    public void HiddenRows_StayHidden_WhenHostIsGoneOrHasNoDisplayName()
+    {
+        using var dir = new TempDir();
+        var records = WriteAndRead(dir, hideDb: true);
+        var failed = records.Single(r => r.Entry.Event == ConnectionEvents.Failed);
+
+        // 消したホスト
+        Assert.Equal(ConnectionLogQuery.HiddenText, ConnectionLogQuery.TargetNameOf(failed.Entry, id => DisplayNameOf(id, Web), out var gone));
+        Assert.False(gone);
+
+        // 表示名のないホスト (ホスト名を代わりに出さない)
+        var noName = new HostEntry { Id = Db.Id, DisplayName = " ", HostName = Db.HostName };
+        Assert.Equal(ConnectionLogQuery.HiddenText, ConnectionLogQuery.TargetNameOf(failed.Entry, id => DisplayNameOf(id, noName), out var blank));
+        Assert.False(blank);
+        Assert.Equal(ConnectionLogQuery.HiddenText, ConnectionLogQuery.Describe(failed, id => DisplayNameOf(id, noName)).Single(r => r.Label == "接続先名").Value);
+    }
+
+    [Fact]
+    public void ShownRows_KeepLoggedName_AndAlsoMatchCurrentName()
+    {
+        using var dir = new TempDir();
+        var records = WriteAndRead(dir);
+        var renamed = new HostEntry { Id = Web.Id, DisplayName = "web01-new", HostName = Web.HostName };
+        Func<Guid, string?> nameOf = id => DisplayNameOf(id, renamed, Db);
+
+        var web = records.First(r => r.Entry.HostId == Web.Id);
+        Assert.Equal("web01", ConnectionLogQuery.TargetNameOf(web.Entry, nameOf, out var lookedUp));
+        Assert.False(lookedUp);
+        Assert.Equal(2, ConnectionLogQuery.Filter(records, [new(LogField.Target, LogMatch.Equals, "web01-new")], true, nameOf: nameOf).Count);
+    }
+
     [Fact]
     public void LogonFailure_HasJapaneseLabel()
     {
