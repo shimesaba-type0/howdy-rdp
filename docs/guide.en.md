@@ -48,8 +48,9 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 ## What you need
 
-- Windows 11 (x64)
-- **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). Without Hello, passwords can be neither stored nor taken out.
+> [!IMPORTANT]
+> - Windows 11 (x64)
+> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). Without Hello, passwords can be neither stored nor taken out.
 
 ### Download and start
 
