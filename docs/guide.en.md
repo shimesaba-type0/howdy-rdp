@@ -2,13 +2,13 @@
 
 [日本語](guide.md) ・ [やさしい にほんご](guide.easy-ja.md)
 
-howdy-rdp is a Remote Desktop (RDP) client for Windows. It asks for Windows Hello every time you connect, before it uses a stored password.
+howdy-rdp is a Remote Desktop client for Windows 11. It uses Windows Hello to store and retrieve your passwords safely, and connects over RDP safely.
 
 > It just stores passwords safely, takes them out safely, and connects over RDP.
 
 **The app's screens are in Japanese only.** This guide writes each button and field in Japanese, as it appears on screen, followed by an English translation, for example 「接続」 (Connect). Match the Japanese text with what you see.
 
-This guide follows the screens of about version 0.1.38. The detailed pages are in Japanese: [startup lock](startup-lock.md), [backup](backup.md), [connection log](connection-log.md), [session window](session-window.md).
+This guide follows the screens of about version 0.1.44. The detailed pages are in Japanese: [startup lock](startup-lock.md), [backup](backup.md), [connection log](connection-log.md), [session window](session-window.md).
 
 ## Contents
 
@@ -40,7 +40,7 @@ This guide follows the screens of about version 0.1.38. The detailed pages are i
 
 ## What it cannot do yet
 
-- Taking passwords from KeePassXC, 1Password or Bitwarden (planned after v1)
+- Taking passwords from KeePassXC (planned after v1, as an option). Other password managers are not planned.
 - Split view and screen sharing
 - Network routes (VPN, SSH tunnels) are out of scope. Set them up outside the tool, for example with WireGuard.
 

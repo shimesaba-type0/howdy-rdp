@@ -2,11 +2,11 @@
 
 [English](guide.en.md) ・ [やさしい にほんご](guide.easy-ja.md)
 
-howdy-rdp は、接続のたびに Windows Hello で本人を確かめてから、リモート デスクトップ (RDP) でつなぐツールです。
+howdy-rdp は、Windows Hello を使ってパスワードを安全に保存・呼び出しし、安全に RDP 接続する、Windows 11 向けのリモートデスクトップ クライアントです。
 
 > パスワードを安全に保存して、安全に取り出して RDP するだけ。
 
-この使い方は 0.1.38 のころの画面に合わせて書いています。細かいしくみは、各ページ ([起動時のロック](startup-lock.md)・[バックアップ](backup.md)・[接続ログ](connection-log.md)・[セッションのウィンドウ](session-window.md)) にあります。
+この使い方は 0.1.44 のころの画面に合わせて書いています。細かいしくみは、各ページ ([起動時のロック](startup-lock.md)・[バックアップ](backup.md)・[接続ログ](connection-log.md)・[セッションのウィンドウ](session-window.md)) にあります。
 
 ## 目次
 
@@ -38,7 +38,7 @@ howdy-rdp は、接続のたびに Windows Hello で本人を確かめてから�
 
 ## まだできないこと
 
-- KeePassXC・1Password・Bitwarden からパスワードを取り出す連携 (v1 の後に作る予定)
+- KeePassXC からパスワードを取り出す連携 (オプションとして v1 の後に作る予定)。ほかのパスワード マネージャーとの連携は作りません。
 - 画面の分割表示、画面の共有
 - 経路 (VPN・SSH トンネル) は扱いません。WireGuard など、ツールの外で用意してください。
 
