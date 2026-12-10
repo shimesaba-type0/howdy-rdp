@@ -299,6 +299,36 @@ internal sealed class HostListBox : ListBox
 
     private int S(int logical) => LogicalToDeviceUnits(logical);
 
+    /// <summary>列の幅 (96 DPI での値)。上の見出しの境目をドラッグして変える。</summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public ListLayout Columns { get; set; } = new();
+
+    /// <summary>列の左端 (色の線とすきまのあと)。</summary>
+    internal int FirstColumnLeft => S(5) + S(10);
+
+    /// <summary>列と列のすきま。</summary>
+    internal int ColumnGap => S(10);
+
+    /// <summary>名前・タグ・接続先・メモの列の左端 (この一覧の中の x)。</summary>
+    internal int[] ColumnLefts()
+    {
+        var name = FirstColumnLeft;
+        var tags = name + S(Columns.NameWidth) + ColumnGap;
+        var address = tags + S(Columns.TagsWidth) + ColumnGap;
+        var memo = address + S(Columns.AddressWidth) + ColumnGap;
+        return [name, tags, address, memo];
+    }
+
+    /// <summary>
+    /// 1 行の文字の幅。省略 (…) や上下中央の指定を付けずに、広い枠で測る。
+    /// 0.1.43 では Size.Empty と省略の指定で測っていたため、1 文字ぶんほどの幅が返り、名前などが「j…」に切れていた。
+    /// </summary>
+    internal static int TextWidth(IDeviceContext g, string text, Font font) =>
+        text.Length == 0 ? 0 : TextRenderer.MeasureText(g, text, font, new Size(int.MaxValue, int.MaxValue), MeasureFlags).Width;
+
+    private const TextFormatFlags MeasureFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+
     private void DrawGroup(Graphics g, GroupListRow row, Rectangle bounds, bool selected)
     {
         var baseColor = Ui.ToColor(row.Color) ?? Neutral;
@@ -322,12 +352,12 @@ internal sealed class HostListBox : ListBox
         x += S(18);
 
         var nameFont = row.IsChild ? _smallBold! : _bold!;
-        var nameWidth = Math.Min(TextRenderer.MeasureText(g, row.Name, nameFont, Size.Empty, flags).Width, Math.Max(0, bounds.Right - x - S(120)));
+        var nameWidth = Math.Min(TextWidth(g, row.Name, nameFont), Math.Max(0, bounds.Right - x - S(120)));
         TextRenderer.DrawText(g, row.Name, nameFont, new Rectangle(x, bounds.Top, nameWidth, bounds.Height), text, flags);
         x += nameWidth + S(8);
 
         var count = $"{row.Count} 台";
-        var countWidth = TextRenderer.MeasureText(g, count, Font, Size.Empty, flags).Width;
+        var countWidth = TextWidth(g, count, Font);
         TextRenderer.DrawText(g, count, Font, new Rectangle(x, bounds.Top, countWidth, bounds.Height), text, flags);
         x += countWidth + S(8);
 
@@ -362,20 +392,20 @@ internal sealed class HostListBox : ListBox
 
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
         var host = row.Host;
-        var gap = S(10);
-        var x = bounds.Left + S(5) + gap;
+        var gap = ColumnGap;
+        var x = bounds.Left + FirstColumnLeft;
 
         // 名前 (+ 同じ接続先がほかにもあれば、ユーザーの札)
-        var nameCol = S(180);
+        var nameCol = S(Columns.NameWidth);
         var userChip = 0;
         var user = host.UserName.Length > 0 ? host.UserName : "(ユーザーなし)";
         if (row.ShowUser)
         {
-            userChip = Math.Min(TextRenderer.MeasureText(g, user, _small!, Size.Empty, flags).Width + S(22), nameCol - S(40));
+            userChip = Math.Min(TextWidth(g, user, _small!) + S(22), nameCol - S(40));
         }
 
         var nameMax = nameCol - (userChip > 0 ? userChip + S(6) : 0);
-        var nameWidth = Math.Min(TextRenderer.MeasureText(g, host.Title, _bold!, Size.Empty, flags).Width, nameMax);
+        var nameWidth = Math.Min(TextWidth(g, host.Title, _bold!), nameMax);
         TextRenderer.DrawText(g, host.Title, _bold!, new Rectangle(x, bounds.Top, nameWidth, bounds.Height), Dark, flags);
         if (userChip > 0)
         {
@@ -388,20 +418,20 @@ internal sealed class HostListBox : ListBox
         x += nameCol + gap;
 
         // タグ (入るぶんだけ。残りは「+2」で、乗せると出る)
-        var tagWidth = Math.Max(S(64), (int)((ClientSize.Width - S(468)) * 0.6));
+        var tagWidth = S(Columns.TagsWidth);
         DrawTags(g, index, row.Tags, new Rectangle(x, bounds.Top, tagWidth, bounds.Height));
         x += tagWidth + gap;
 
         // 接続先 (ポートを変えたときだけ「:13389」の札)
-        var addrCol = S(170);
+        var addrCol = S(Columns.AddressWidth);
         var pill = 0;
         var portText = $":{host.Port}";
         if (host.Port != 3389)
         {
-            pill = TextRenderer.MeasureText(g, portText, _monoSmallBold!, Size.Empty, flags).Width + S(8);
+            pill = TextWidth(g, portText, _monoSmallBold!) + S(8);
         }
 
-        var hostWidth = Math.Min(TextRenderer.MeasureText(g, host.HostName, _mono!, Size.Empty, flags).Width, addrCol - (pill > 0 ? pill + S(4) : 0));
+        var hostWidth = Math.Min(TextWidth(g, host.HostName, _mono!), addrCol - (pill > 0 ? pill + S(4) : 0));
         TextRenderer.DrawText(g, host.HostName, _mono!, new Rectangle(x, bounds.Top, hostWidth, bounds.Height), Address, flags);
         if (pill > 0)
         {
@@ -420,7 +450,7 @@ internal sealed class HostListBox : ListBox
         if (row.Connected)
         {
             var text = "接続中";
-            var w = TextRenderer.MeasureText(g, text, _smallBold!, Size.Empty, flags).Width + S(12);
+            var w = TextWidth(g, text, _smallBold!) + S(12);
             var r = new Rectangle(bounds.Right - S(10) - connCol, bounds.Top + ((bounds.Height - S(16)) / 2), Math.Min(w, connCol), S(16));
             FillRound(g, r, S(8), Color.FromArgb(0xDD, 0xF3, 0xE4), Color.FromArgb(0xDD, 0xF3, 0xE4), dashed: false);
             TextRenderer.DrawText(g, text, _smallBold!, r, Color.FromArgb(0x1B, 0x6B, 0x35), flags | TextFormatFlags.HorizontalCenter);
@@ -441,7 +471,7 @@ internal sealed class HostListBox : ListBox
         }
 
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
-        int ChipWidth(string text, Font font) => TextRenderer.MeasureText(g, text, font, Size.Empty, flags).Width + S(14);
+        int ChipWidth(string text, Font font) => TextWidth(g, text, font) + S(14);
         Font FontOf((string Name, string? Color) t) => t.Color is null ? _small! : _smallBold!;
 
         var gap = S(4);

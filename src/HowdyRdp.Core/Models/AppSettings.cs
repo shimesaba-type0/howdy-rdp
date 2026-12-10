@@ -23,8 +23,12 @@ public sealed class AppSettings
     /// <summary>ホスト一覧のウィンドウの位置と大きさ (前回閉じたとき)。</summary>
     public WindowPlacement? MainWindow { get; set; }
 
+    /// <summary>ホスト一覧の列の幅と、右の詳細の幅 (境目をドラッグして変えたもの)。0.1.44 から。</summary>
+    public ListLayout MainList { get; set; } = new();
+
     public AppSettings Normalize()
     {
+        MainList = (MainList ?? new ListLayout()).Normalize();
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();
         Log = (Log ?? new LogSettings()).Normalize();
 
@@ -49,4 +53,44 @@ public sealed class WindowPlacement
     public int Height { get; set; }
 
     public bool Maximized { get; set; }
+}
+
+/// <summary>
+/// ホスト一覧の列の幅と、詳細の幅。96 DPI での値 (画面の拡大率に合わせて広げて使う)。
+/// メモの列は、残りの幅をぜんぶ使う。
+/// </summary>
+public sealed class ListLayout
+{
+    public const int DefaultName = 200;
+    public const int DefaultTags = 160;
+    public const int DefaultAddress = 170;
+    public const int DefaultDetail = 360;
+
+    public const int MinColumn = 60;
+    public const int MaxColumn = 600;
+    public const int MinDetail = 260;
+    public const int MaxDetail = 900;
+
+    public int NameWidth { get; set; } = DefaultName;
+
+    public int TagsWidth { get; set; } = DefaultTags;
+
+    public int AddressWidth { get; set; } = DefaultAddress;
+
+    public int DetailWidth { get; set; } = DefaultDetail;
+
+    public ListLayout Normalize()
+    {
+        NameWidth = Fix(NameWidth, DefaultName, MinColumn, MaxColumn);
+        TagsWidth = Fix(TagsWidth, DefaultTags, MinColumn, MaxColumn);
+        AddressWidth = Fix(AddressWidth, DefaultAddress, MinColumn, MaxColumn);
+        DetailWidth = Fix(DetailWidth, DefaultDetail, MinDetail, MaxDetail);
+        return this;
+    }
+
+    public ListLayout Clone() => (ListLayout)MemberwiseClone();
+
+    /// <summary>0 以下 (古い設定で項目がない) なら既定値、範囲の外なら端に寄せる。</summary>
+    private static int Fix(int value, int fallback, int min, int max) =>
+        value <= 0 ? fallback : Math.Clamp(value, min, max);
 }

@@ -87,6 +87,7 @@ Toolbar buttons:
   - **Tags:** colored tags come first. Tags that do not fit become 「+N」; hover over it to see them all.
   - **Port:** a port other than 3389 appears after the target as a yellow 「:port」.
   - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
+- **Changing widths:** drag the borders in the header above the list (「名前」 Name, 「タグ」 Tags, 「接続先」 Target, 「メモ」 Notes) to change column widths. Double-click a border to reset that column. The border between the list and the details can be dragged too. Both widths are remembered for next time.
 - Double-click or Enter connects. The Delete key deletes (after you confirm).
 - Right-click: 「接続」 (Connect), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
 

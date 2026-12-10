@@ -23,6 +23,9 @@ internal sealed class MainForm : Form
 
     private readonly HostListBox _list = new() { Dock = DockStyle.Fill };
     private readonly HostDetailPanel _detail = new() { Dock = DockStyle.Right, Width = 360 };
+    private readonly Splitter _splitter = new() { Dock = DockStyle.Right, Width = 5, BackColor = Color.FromArgb(0xE4, 0xE2, 0xDC) };
+    private readonly Panel _listPanel = new() { Dock = DockStyle.Fill };
+    private HostListHeader? _header;
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
     private readonly ToolStripTextBox _search = new() { Width = 230 };
     private readonly ToolStripStatusLabel _lockChip = Chip();
@@ -60,6 +63,7 @@ internal sealed class MainForm : Form
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Size = new Size(1100, 600);
+        MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RestorePlacement();
@@ -121,7 +125,18 @@ internal sealed class MainForm : Form
 
     private void BuildList()
     {
-        _detail.Width = LogicalToDeviceUnits(360);
+        // 列の幅と詳細の幅は、前回ドラッグで変えたもの (なければ既定)
+        var layout = (_settings.Current.MainList ?? new ListLayout()).Clone().Normalize();
+        _list.Columns = layout;
+        _detail.Width = LogicalToDeviceUnits(layout.DetailWidth);
+        _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
+        _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
+        _splitter.MinExtra = LogicalToDeviceUnits(320);
+        _splitter.SplitterMoved += (_, _) => SaveListLayout();
+        _header = new HostListHeader(_list);
+        _header.ColumnsChanged += (_, _) => SaveListLayout();
+        _listPanel.Controls.Add(_list);
+        _listPanel.Controls.Add(_header);
         _list.HostActivated += async (_, host) => await ConnectAsync(host, existing: null);
         _list.GroupToggled += (_, row) => ToggleGroup(row);
         _list.SelectedIndexChanged += (_, _) => ShowSelectedDetail();
@@ -181,9 +196,37 @@ internal sealed class MainForm : Form
         _search.TextChanged += (_, _) => RefreshList();
         tools.Items.Add(_search);
 
-        Controls.Add(_list);
+        Controls.Add(_listPanel);
+        Controls.Add(_splitter);
         Controls.Add(_detail);
         Controls.Add(tools);
+
+        // ドッキングは Controls の後ろから順に決まる。一覧 (Fill) を最後にして、ツールバー・下の欄・詳細・境目に重ならないようにする
+        _detail.BringToFront();
+        _splitter.BringToFront();
+        _listPanel.BringToFront();
+        _list.BringToFront();
+    }
+
+    /// <summary>列の幅と詳細の幅を、設定に書いておく (次に開いたときも同じ幅で出す)。</summary>
+    private void SaveListLayout()
+    {
+        var layout = _list.Columns.Clone();
+        layout.DetailWidth = (int)Math.Round(_detail.Width * 96.0 / DeviceDpi);
+        layout.Normalize();
+        var settings = _settings.Current;
+        settings.MainList = layout;
+        try
+        {
+            _settings.Save(settings);
+        }
+        catch (IOException)
+        {
+            // 覚えられなくても、今の幅のまま使える
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>

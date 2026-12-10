@@ -337,7 +337,7 @@ internal sealed class HostDetailPanel : UserControl
                 var x = left;
                 foreach (var tag in d.Tags)
                 {
-                    var w = Math.Min(width, TextRenderer.MeasureText(tag.Name, _tag!, Size.Empty, Line).Width + S(22));
+                    var w = Math.Min(width, TextRenderer.MeasureText(tag.Name, _tag!, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + S(22));
                     if (x > left && x + w > left + width)
                     {
                         x = left;
@@ -475,13 +475,13 @@ internal sealed class HostDetailPanel : UserControl
             var port = h.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (h.Port == 3389)
             {
-                var w = TextRenderer.MeasureText(g, port, _monoSmall!, Size.Empty, Line).Width;
+                var w = HostListBox.TextWidth(g, port, _monoSmall!);
                 TextRenderer.DrawText(g, port, _monoSmall!, new Rectangle(valueX, y, w, S(22)), Muted, Line);
                 TextRenderer.DrawText(g, "標準", _small!, new Rectangle(valueX + w + S(6), y, valueWidth - w - S(6), S(22)), Muted, Line);
             }
             else
             {
-                var w = TextRenderer.MeasureText(g, port, _mono!, Size.Empty, Line).Width + S(12);
+                var w = HostListBox.TextWidth(g, port, _mono!) + S(12);
                 var pill = new Rectangle(valueX, y + S(1), w, S(20));
                 HostListBox.FillRound(g, pill, S(4), Color.FromArgb(0xFF, 0xF1, 0xCC), Color.FromArgb(0xE8, 0xCF, 0x8A), dashed: false);
                 var brown = Color.FromArgb(0x6B, 0x4A, 0x00);
