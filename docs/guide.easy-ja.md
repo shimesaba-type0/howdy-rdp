@@ -53,14 +53,15 @@
 Windows Hello が ないと、パスワードを しまう ことも 出す ことも できません。
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) の ページを ひらきます。
-   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` と `SHA256SUMS.txt` を ダウンロードします。
-2. （任意）ファイルが 正しいか たしかめます。
-   - ダウンロードした フォルダーで PowerShell を ひらいて、下の 2 行を うちます。
-   - 出てきた 2 つの 英数字 (64 文字) が おなじなら、だいじょうぶです。大文字と 小文字の ちがいは 気に しなくて いいです。
+   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` を ダウンロードします。
+2. （任意）ダウンロードした ファイルが、GitHub に ある ものと おなじか たしかめます。
+   - ダウンロードした フォルダーで PowerShell を ひらいて、下の 1 行を うちます。
+   - 出てきた 英数字 (64 文字) を コピーします。
+   - GitHub の リリースの ページを ひらいて、「Ctrl + F」(さがす) に はりつけます。
+   - 「SHA256 (howdy-rdp.exe)」の ところが 見つかれば、だいじょうぶです。
 
    ```powershell
    (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
-   Get-Content .\SHA256SUMS.txt
    ```
 
 3. `howdy-rdp.exe` を ひらきます。インストールは いりません。

@@ -51,15 +51,23 @@ howdy-rdp は、RDP のパスワードを Windows Hello で守って保存し、
 
 ### 入手と起動
 
-1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` と `SHA256SUMS.txt` をダウンロードします。
+1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` をダウンロードします。
    - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
-2. **（任意）ファイルを確かめる:** ダウンロードしたフォルダーで PowerShell を開き、次の 2 行を実行します。出てきた 2 つの英数字 (64 文字) が同じなら、ファイルは壊れても差し替えられてもいません。大文字・小文字の違いは気にしなくてかまいません。
+2. **（任意）ファイルを確かめる:** ダウンロードした exe が、GitHub で公開しているファイルと同じかを確かめられます。ダウンロードしたフォルダーで PowerShell を開き、どちらかの方法で比べます。
+   - **目で比べる:** 次の 1 行で出た 64 文字をコピーし、GitHub のリリースページを開いて、ブラウザーの検索 (Ctrl+F) に貼り付けます。本文の「SHA256 (howdy-rdp.exe)」の値に当たれば同じファイルです (大文字・小文字の違いは検索では気にしなくてかまいません)。
 
-   ```powershell
-   (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
-   Get-Content .\SHA256SUMS.txt
-   ```
+     ```powershell
+     (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+     ```
 
+   - **まとめて比べる:** 次の 2 行で、GitHub 上の `SHA256SUMS.txt` を取ってきて比べます。`True` なら同じファイル、`False` なら違うファイルです。最新でない版を確かめるときは、`latest/download` を `download/v1.0.0` のように変えます。
+
+     ```powershell
+     Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt -OutFile SHA256SUMS.github.txt
+     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash -SimpleMatch -Quiet
+     ```
+
+   - Assets の `SHA256SUMS.txt` をダウンロードして比べるだけでは、exe といっしょに差し替えられていたときに気づけません。GitHub のページか、GitHub から直接取ってきた値と比べてください。
 3. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
    - 署名していない exe なので、初回は SmartScreen の「Windows によって PC が保護されました」が出ます。上の手順で確かめたファイルなら、「詳細情報」を押してから「実行」を押すと起動します。2 回目からは出ません。
 4. バージョンは、ホスト一覧のタイトル (`howdy-rdp <バージョン> - ホスト一覧`) に出ます。

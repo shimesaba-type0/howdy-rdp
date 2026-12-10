@@ -132,5 +132,19 @@ jobs:
           set -eu
           ls -l publish
           (cd publish && sha256sum -c SHA256SUMS.txt)
+          # リリースの本文に exe の SHA256 を載せる (ダウンロードした exe と、GitHub 上の値を比べられるように)。
+          # コードブロックにすると、GitHub がコピーのボタンを付ける。自動で作る変更点の一覧は、この後ろに付く。
+          hash="$(cut -d ' ' -f 1 publish/SHA256SUMS.txt)"
+          {
+            echo "## SHA256 (howdy-rdp.exe)"
+            echo
+            echo '```text'
+            echo "$hash"
+            echo '```'
+            echo
+            echo "ダウンロードした exe の値と同じか確かめられます。手順は [使い方](https://github.com/$REPO/blob/main/docs/guide.md#入手と起動) にあります。"
+            echo "You can check the downloaded exe against this value. See the [user guide](https://github.com/$REPO/blob/main/docs/guide.en.md#download-and-start)."
+          } > notes.md
+          cat notes.md
           gh release create "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt \
-            --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --generate-notes
+            --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --notes-file notes.md --generate-notes
