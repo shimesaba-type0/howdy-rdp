@@ -169,13 +169,14 @@ public class ConnectionLogQueryTests
         Assert.Equal(ConnectionLogQuery.HiddenText, rows["ユーザー"]);
         Assert.Equal("db01", ConnectionLogQuery.TargetNameOf(failed.Entry, nameOf, out var lookedUp));
         Assert.True(lookedUp);
-        var text = ConnectionLogQuery.ToReadableText(failed, nameOf);
+        // ファイルの場所は除く (Windows の CI ではユーザー名 runneradmin がパスに入る)
+        var text = ConnectionLogQuery.ToReadableText(failed, nameOf).Replace(failed.FilePath, "");
         Assert.Contains("接続先名: db01", text);
         Assert.DoesNotContain("db01.example", text);
         Assert.DoesNotContain("admin", text);
 
         // 名前を引いても、生ログ (ファイルの行) は変わらない
-        Assert.DoesNotContain("db01", ConnectionLogQuery.ToRawText(byName));
+        Assert.All(byName, r => Assert.DoesNotContain("db01", r.RawLine));
     }
 
     [Fact]
