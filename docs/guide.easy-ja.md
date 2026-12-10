@@ -48,10 +48,20 @@
 ## はじめに
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) の ページを ひらきます。
-   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` を ダウンロードします。
-2. `howdy-rdp.exe` を ひらきます。インストールは いりません。
-   - さいしょに Windows が 「あぶないかも」と 出す ことが あります (SmartScreen)。
-3. 「追加」で ホストを ふやします。
+   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` と `SHA256SUMS.txt` を ダウンロードします。
+2. ファイルが 正しいか たしかめます (した ほうが いいです)。
+   - ダウンロードした フォルダーで PowerShell を ひらいて、下の 2 行を うちます。
+   - 出てきた 2 つの 英数字 (64 文字) が おなじなら、だいじょうぶです。大文字と 小文字の ちがいは 気に しなくて いいです。
+
+   ```powershell
+   (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+3. `howdy-rdp.exe` を ひらきます。インストールは いりません。
+   - さいしょに 「Windows によって PC が保護されました」と 出ます (SmartScreen)。この ツールには 署名 (だれが 作ったかの しるし) が ないからです。
+   - 2. で たしかめた ファイルなら、「詳細情報」を おして、「実行」を おします。つぎからは 出ません。
+4. 「追加」で ホストを ふやします。
 
 ## ホストを ふやす
 

@@ -53,10 +53,16 @@ howdy-rdp は、Windows Hello を使ってパスワードを安全に保存・�
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` と `SHA256SUMS.txt` をダウンロードします。
    - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
-2. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
-   - 署名していない exe なので、初回は SmartScreen の警告が出ます。
-   - `SHA256SUMS.txt` で、ファイルが壊れていないか確かめられます。
-3. バージョンは、ホスト一覧のタイトル (`howdy-rdp <バージョン> - ホスト一覧`) に出ます。
+2. **ファイルを確かめる (おすすめ):** ダウンロードしたフォルダーで PowerShell を開き、次の 2 行を実行します。出てきた 2 つの英数字 (64 文字) が同じなら、ファイルは壊れても差し替えられてもいません。大文字・小文字の違いは気にしなくてかまいません。
+
+   ```powershell
+   (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+3. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
+   - 署名していない exe なので、初回は SmartScreen の「Windows によって PC が保護されました」が出ます。上の手順で確かめたファイルなら、「詳細情報」を押してから「実行」を押すと起動します。2 回目からは出ません。
+4. バージョンは、ホスト一覧のタイトル (`howdy-rdp <バージョン> - ホスト一覧`) に出ます。
 
 ## ホスト一覧の画面
 

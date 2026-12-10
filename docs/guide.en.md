@@ -55,10 +55,16 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download `howdy-rdp.exe` and `SHA256SUMS.txt` under **Assets**.
    - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-0.1.<number>-win-x64`). They need a GitHub sign-in and expire after a while.
-2. Run `howdy-rdp.exe`. No installation is needed (a single file that includes the .NET runtime).
-   - The exe is not signed, so SmartScreen warns you the first time.
-   - `SHA256SUMS.txt` lets you check that the file is intact.
-3. The version appears in the window title: `howdy-rdp <version> - ホスト一覧` (host list).
+2. **Check the file (recommended):** open PowerShell in the download folder and run these two lines. If the two 64-character values are the same, the file is intact and has not been replaced. Upper and lower case do not matter.
+
+   ```powershell
+   (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+3. Run `howdy-rdp.exe`. No installation is needed (a single file that includes the .NET runtime).
+   - The exe is not signed, so the first time SmartScreen shows "Windows protected your PC" (「Windows によって PC が保護されました」). If you checked the file as above, press "More info" (「詳細情報」) and then "Run anyway" (「実行」). It does not appear again.
+4. The version appears in the window title: `howdy-rdp <version> - ホスト一覧` (host list).
 
 ## The host list window
 
