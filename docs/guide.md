@@ -2,7 +2,7 @@
 
 [English](guide.en.md) ・ [やさしい にほんご](guide.easy-ja.md)
 
-howdy-rdp は、Windows Hello を使ってパスワードを安全に保存・呼び出しし、安全に RDP 接続する、Windows 11 向けのリモートデスクトップ クライアントです。
+howdy-rdp は、RDP のパスワードを Windows Hello で守って保存し、接続するときも Windows Hello で取り出す。そこだけちょっと新しい、Windows 11 向けの RDP クライアントです。
 
 > パスワードを安全に保存して、安全に取り出して RDP するだけ。
 

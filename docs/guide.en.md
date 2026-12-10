@@ -2,7 +2,7 @@
 
 [日本語](guide.md) ・ [やさしい にほんご](guide.easy-ja.md)
 
-howdy-rdp is a Remote Desktop client for Windows 11. It uses Windows Hello to store and retrieve your passwords safely, and connects over RDP safely.
+howdy-rdp stores your RDP passwords protected by Windows Hello, and takes them out with Windows Hello again when you connect. That one part is a little new; otherwise it is a plain RDP client for Windows 11.
 
 > It just stores passwords safely, takes them out safely, and connects over RDP.
 
