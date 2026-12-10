@@ -47,13 +47,13 @@ howdy-rdp は、RDP のパスワードを Windows Hello で守って保存し、
 ## 用意するもの
 
 - Windows 11 (x64)
-- Windows Hello (顔・指紋・PIN のどれか) が使えること
+- **Windows Hello を有効にしておくこと:** 顔・指紋・PIN のどれか 1 つ以上 (設定 → アカウント → サインイン オプション)。Hello がないと、パスワードを保存も取り出しもできません。
 
 ### 入手と起動
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` と `SHA256SUMS.txt` をダウンロードします。
    - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
-2. **ファイルを確かめる (おすすめ):** ダウンロードしたフォルダーで PowerShell を開き、次の 2 行を実行します。出てきた 2 つの英数字 (64 文字) が同じなら、ファイルは壊れても差し替えられてもいません。大文字・小文字の違いは気にしなくてかまいません。
+2. **（任意）ファイルを確かめる:** ダウンロードしたフォルダーで PowerShell を開き、次の 2 行を実行します。出てきた 2 つの英数字 (64 文字) が同じなら、ファイルは壊れても差し替えられてもいません。大文字・小文字の違いは気にしなくてかまいません。
 
    ```powershell
    (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash

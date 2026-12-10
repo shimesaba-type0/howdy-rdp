@@ -19,14 +19,14 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 できること・画面ごとの使い方・注意事項は、使い方のページにまとめています: [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
 
+**前提:** Windows 11 (x64) で、Windows Hello (顔・指紋・PIN) のどれか 1 つ以上を有効にしておいてください (設定 → アカウント → サインイン オプション)。Hello がないと、パスワードを保存も取り出しもできません。
+
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` と `SHA256SUMS.txt` をダウンロードします。バージョンはホスト一覧のタイトルにも出ます。どのコミットのビルドかは、exe のプロパティ (詳細) の製品バージョンと接続ログに残ります。
    - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
-2. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
+2. （任意）ファイルを確かめます。PowerShell で `(Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash` を実行し、`SHA256SUMS.txt` の値と同じなら、ファイルは壊れても差し替えられてもいません。手順は[使い方](docs/guide.md#入手と起動)にあります。
+3. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
    - 署名していない exe なので、初回は SmartScreen の「Windows によって PC が保護されました」が出ます。「詳細情報」→「実行」で起動します。
-   - その前に、`SHA256SUMS.txt` の値と `(Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash` (PowerShell) が同じかを確かめてください。手順は[使い方](docs/guide.md#入手と起動)にあります。
-3. 「追加」でホストを登録します。保管先が「内蔵」なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
-
-必要なもの: Windows 11 (x64)、Windows Hello (顔・指紋・PIN のどれか)。
+4. 「追加」でホストを登録します。保管先が「内蔵」なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
 
 ## データの置き場所
 

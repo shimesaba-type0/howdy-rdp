@@ -49,13 +49,13 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 ## What you need
 
 - Windows 11 (x64)
-- Windows Hello (face, fingerprint or PIN) set up
+- **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). Without Hello, passwords can be neither stored nor taken out.
 
 ### Download and start
 
 1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download `howdy-rdp.exe` and `SHA256SUMS.txt` under **Assets**.
    - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-0.1.<number>-win-x64`). They need a GitHub sign-in and expire after a while.
-2. **Check the file (recommended):** open PowerShell in the download folder and run these two lines. If the two 64-character values are the same, the file is intact and has not been replaced. Upper and lower case do not matter.
+2. **(Optional) Check the file:** open PowerShell in the download folder and run these two lines. If the two 64-character values are the same, the file is intact and has not been replaced. Upper and lower case do not matter.
 
    ```powershell
    (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
