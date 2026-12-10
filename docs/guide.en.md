@@ -32,7 +32,7 @@ This guide follows the screens of about version 0.1.38. The detailed pages are i
 
 - **Windows Hello on every connection:** a stored password comes out only after Hello (face, fingerprint or PIN). You can also skip Hello for N minutes.
 - **Password storage:** passwords are encrypted with this PC's Hello key. They are never put in Windows Credential Manager.
-- **Host list:** add, edit, delete and search hosts; groups, colors and notes.
+- **Host list:** the list on the left, the selected host's details on the right. Add, edit, delete and search hosts; tags (such as production or AD), groups (up to 2 levels), colors and notes.
 - **Tabs:** sessions open as tabs in a window separate from the host list. You can move a tab to its own window and back.
 - **Startup lock:** encrypts the whole host list. You open it at startup with Hello or a master password.
 - **Backup:** three kinds (everything, hosts only, settings only), optionally encrypted with a passphrase or Hello.
@@ -64,23 +64,50 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 <!-- Screenshot slot: images/main.png (the whole host list window) -->
 
+The host list is on the left, and the selected host's details are on the right.
+
 Toolbar buttons:
 
 | Button | What it does |
 | --- | --- |
-| 「接続」 (Connect) | Connects to the selected host. Double-clicking a row or pressing Enter does the same |
-| 「追加」 (Add) | Adds a host |
+| 「＋ 追加」 (Add) | Adds a host. If a group is selected, the new host goes into it |
 | 「編集 (F2)」 (Edit) | Edits the selected host. Also 「編集…」 on the right-click menu |
-| 「削除」 (Delete) | Deletes the selected host (or press Delete). Its stored password is deleted too |
-| 「グループ…」 (Groups) | Add, rename, delete and reorder groups |
+| 「グループ…」 (Groups) | Add, rename, recolor, re-parent, delete and reorder groups |
+| 「タグの色…」 (Tag colors) | Gives tags a color (see [Tags and groups](#tags-and-groups)) |
 | 「バックアップ」 (Backup) → 「エクスポート…」 (Export) / 「インポート…」 (Import) | Make or restore a backup |
 | 「ログ」 (Log) | Opens the log viewer |
 | 「設定」 (Settings) | Opens settings |
-| 「検索」 (Search) | Filters by name or host. The first 4 or more characters of a host ID also work |
+| Search box (top right) | Filters by name, target (host name:port) or tag. The first 4 or more characters of a host ID also work |
 
-The list columns are 「名前」 (Name), 「ホスト」 (Host), 「ユーザー」 (User), 「メモ」 (Notes), 「保管先」 (Password storage) and 「最終接続」 (Last connected). Hover over a note to see all of it. Right-click → 「グループへ移す」 (Move to group) changes a host's group.
+### The list
 
-The status bar shows the Hello setting (「本人確認: 接続のたびに」 every connection, or 「N 分は省略」 skip for N minutes), the startup lock type, and how many passwords are stored.
+- Each group has a header band in the group's color, with the number of hosts (「N 台」) on the right. Click a band to collapse or expand it (or use Enter, Space, ← and →). Child group bands are indented. Hosts without a group are under 「グループなし」 (No group).
+- Each row shows, from the left: the host color line, the name, tags, the target and the first line of the notes.
+  - **User tag:** only when you have several hosts with the same target (host name and port) but different users, the user name appears right after the name.
+  - **Tags:** colored tags come first. Tags that do not fit become 「+N」; hover over it to see them all.
+  - **Port:** a port other than 3389 appears after the target as a yellow 「:port」.
+  - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
+- Double-click or Enter connects. The Delete key deletes (after you confirm).
+- Right-click: 「接続」 (Connect), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
+
+### The details
+
+- The band at the top is the group (「parent / child」 for a child group); the line under it is the host color. The name and all tags follow.
+- **Target box:** the target, port and user, shown large right above the connect button. A port other than 3389 is marked 「標準 (3389) から変更」 (changed from the standard 3389). Check the target here before you connect.
+- **Connect button:** 「▶ name に接続」 (Connect to name), with 「user → target」 under it.
+- **While connected:** a green band says 「接続中です。」 (Connected) with the connect time and how long it has been. The connect button turns grey and does nothing.
+- Below that: password storage, last connected, host ID, and the full notes.
+- At the bottom, 「編集 (F2)」 edits and 「削除…」 deletes (choose 「やめる」 (Cancel) or 「name を削除」 (Delete name) right there).
+
+The status bar shows the startup lock, the Hello setting (「接続のたびに」 every connection, or 「N 分は省略」 skip for N minutes), how many passwords are stored, and how many sessions are connected.
+
+### Tags and groups
+
+- **Tags:** in the host's 「タグ」 (Tags) field, type tags separated by 「,」 or 「、」, such as `本番, AD, 監視` (production, AD, monitoring). There is no limit on how many (each tag up to 24 characters).
+- **Tag colors:** 「タグの色…」 (Tag colors) sets a color per tag. A tag with the same name has the same color on every host. **Only 2 tags per host get a color**; the third and later show in grey.
+- **Host color:** if a host has no color of its own, the first colored tag's color is used, and then the group color. This color is used for the line on the left of the list, in the details, and in the session window.
+- **Groups:** made with 「グループ…」 (Groups). **Up to 2 levels** (「この下に追加…」 adds a child group, 「親を変える…」 changes the parent). A child group without a color uses its parent's color. Collapsing a parent also hides its children.
+- Deleting a group moves its hosts to the parent group (or to 「グループなし」 if there is no parent), and its child groups move up a level. No hosts are deleted.
 
 ## First steps
 
@@ -98,10 +125,11 @@ The status bar shows the Hello setting (「本人確認: 接続のたびに」 e
 | Field | What to enter |
 | --- | --- |
 | 「表示名」 (Display name) | The name shown in the list, such as `web01`. If empty, the host name is shown |
-| 「ホスト名」 (Host name) | A host name or IP address (IPv4 or IPv6). If you type `server:3390`, the port moves to the port field |
+| 「ホスト名か IP アドレス」 (Host name or IP address) | IPv4 or IPv6 also works. If you type `server:3390`, the port moves to the port field |
 | 「ポート」 (Port) | 3389 by default |
 | 「ユーザー名」 (User name) | `DOMAIN\user` or `user` |
-| 「グループと色」 (Group and color) | The group, and the host's color (「色…」). Without a host color, the group color is used |
+| 「タグ」 (Tags) | Tags separated by commas, such as `本番, AD`. Colors are set with 「タグの色…」 |
+| 「グループとホストの色」 (Group and host color) | The group, and the host's color (「色…」). Without a host color, the first colored tag's color is used, and then the group color |
 | 「パスワードの保管先」 (Password storage) | Only 「内蔵」 (built-in) for now |
 | 「パスワード」 (Password) | Enter it and press 「保存」 (Save): Hello confirms, then it is encrypted. Leave it empty to be asked when you connect |
 | 「接続の設定」 (Connection settings) | 「既定の設定を使う」 (use the defaults) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on |
@@ -112,7 +140,7 @@ The status bar shows the Hello setting (「本人確認: 接続のたびに」 e
 
 ## Connecting
 
-Select a host and press 「接続」 (Connect), or double-click it, or press Enter.
+Select a host and press 「▶ name に接続」 (Connect) in the details on the right, or double-click the row, or press Enter.
 
 ```mermaid
 flowchart LR
@@ -132,7 +160,7 @@ flowchart LR
 - If no password is stored, 「パスワードの入力」 (Enter password) appears. Keep 「内蔵に保存する (Windows Hello で確認して暗号化)」 (save in built-in storage, confirmed with Hello and encrypted) ticked and press 「接続」 to save it as well.
 - With "skip for N minutes", Hello is not asked again within that time. Locking the PC ends the skip.
 - The password goes straight to the RDP control (Windows' own RDP component). It is never written to a file.
-- Connecting to the same host again opens a second connection in a new tab.
+- Opening a host that is already connected (double-click, Enter, or 「接続」 on the right-click menu) does not connect again; it switches to that host's tab. If the host's tab is still open but disconnected, it reconnects in that tab.
 
 ### First connection: the certificate warning
 
@@ -157,8 +185,8 @@ For a new server, or one whose certificate cannot be verified, the 「リモー�
 
 The top of the window is kept thin so the remote screen gets more room. Details (Japanese): [session-window.md](session-window.md).
 
-- **Title bar:** the group color. Move, maximize and close as usual here.
-- **Thin line:** the host color.
+- **Title bar:** the group color (a child group without a color uses its parent's). Move, maximize and close as usual here.
+- **Thin line:** the host color (or the first colored tag's color).
 - **Handle (`⋮⋮ name キー▾ 固定 ▾`):** floats over the remote screen. Drag `⋮⋮` to move it left or right. After 3 seconds it folds into a thin line; hover to bring it back.
   - 「キー ▾」 (Keys): sends Ctrl + Alt + Del, Ctrl + Shift + Esc or Alt + Tab to the remote PC.
   - `▾`: opens the bar with the tabs. Click a tab to switch. Right-click for 「別のウィンドウで開く」 (open in a separate window), 「メインのウィンドウに戻す」 (back to the main window) and 「タブを閉じる」 (close tab).
@@ -195,7 +223,7 @@ Choose it in 「設定」 → 「全般」 → 「起動時のロック…」.
 | Kind | Contents |
 | --- | --- |
 | 「すべて」 (Everything, default) | Host list, passwords (if chosen) and settings. Enough to restore everything |
-| 「ホスト一覧だけ」 (Hosts only) | Groups, hosts, passwords (if chosen) |
+| 「ホスト一覧だけ」 (Hosts only) | Groups, hosts, tag colors, passwords (if chosen) |
 | 「設定だけ」 (Settings only) | Hello skip, connection defaults, log, lock screen preference. No secrets |
 
 **File encryption**
@@ -244,7 +272,7 @@ Everything is in `%APPDATA%\howdy-rdp\`.
 
 | File | Contents |
 | --- | --- |
-| `hosts.json` | Host list, groups, colors, notes (no passwords). Fully encrypted when the startup lock is on |
+| `hosts.json` | Host list, groups, tags, colors, notes (no passwords). Fully encrypted when the startup lock is on |
 | `settings.json` | Settings. Plain text. No targets |
 | `vault.json` | Stored passwords, encrypted per host |
 | `hosts-locked-<date-time>.json` | The locked host list, kept when you start with an empty list because you could not open the lock |
