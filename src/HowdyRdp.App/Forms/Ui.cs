@@ -5,8 +5,7 @@ internal static class Ui
 {
     public const string AppName = "howdy-rdp";
 
-    /// <summary>画面に出すバージョン。CI のビルドでは「0.1.12 (abc1234)」の形になる。</summary>
-    /// <summary>画面に出すバージョン (0.1.11)。</summary>
+    /// <summary>画面に出すバージョン (0.1.11、リリースでは 1.0.0 や 1.0.0-rc.1)。</summary>
     public static string AppVersion { get; } = ReadVersion();
 
     /// <summary>どのコミットのビルドか追えるバージョン (0.1.11+コミット)。接続ログに書く。</summary>
