@@ -41,6 +41,9 @@ internal sealed class SessionWindows
         }
     }
 
+    /// <summary>接続の状態が変わった (接続を始めた・ログオンした・切断した・閉じた)。ホスト一覧の「接続中」を合わせ直すため。</summary>
+    public event EventHandler? SessionsChanged;
+
     public IEnumerable<RdpSessionControl> Sessions =>
         _forms.Where(f => !f.IsDisposed).SelectMany(f => f.Sessions).ToList();
 
@@ -56,7 +59,10 @@ internal sealed class SessionWindows
     {
         var session = new RdpSessionControl(host, options);
         session.Connecting += (_, _) =>
+        {
             _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connecting, session.Host, session.ConnectionId));
+            SessionsChanged?.Invoke(this, EventArgs.Empty);
+        };
         session.Reached += (_, _) =>
             _log.Write(ConnectionLogEntry.For(ConnectionEvents.Reached, session.Host, session.ConnectionId));
         session.ServerWarningShown += (_, _) =>
@@ -71,6 +77,7 @@ internal sealed class SessionWindows
             FormOf(session)?.RefreshSession(session, disconnected: false);
             _status($"{session.Host.Title} にログオンしました。");
             _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connected, session.Host, session.ConnectionId));
+            SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.Disconnected += (_, message) =>
         {
@@ -93,6 +100,7 @@ internal sealed class SessionWindows
             entry.Message = message.Replace('\n', ' ');
             entry.DurationSeconds = DurationOf(session);
             _log.Write(entry);
+            SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.Closed += (_, _) =>
         {
@@ -100,6 +108,7 @@ internal sealed class SessionWindows
             entry.Message = session.LoggedInAt is null ? "接続の途中でタブやウィンドウを閉じました。" : "タブやウィンドウを閉じて切断しました。";
             entry.DurationSeconds = DurationOf(session);
             _log.Write(entry);
+            SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.ReconnectRequested += async (_, _) =>
         {
@@ -117,6 +126,25 @@ internal sealed class SessionWindows
             }
         };
         return session;
+    }
+
+    /// <summary>
+    /// このホストのタブ。接続中 (接続を始めてから切断するまで) のものを先に、なければ切断したまま開いているもの。どちらもなければ null。
+    /// </summary>
+    public RdpSessionControl? FindSession(Guid hostId)
+    {
+        var sessions = Sessions.Where(s => !s.IsDisposed && s.Host.Id == hostId).ToList();
+        return sessions.FirstOrDefault(s => s.IsActive) ?? sessions.FirstOrDefault();
+    }
+
+    /// <summary>そのタブを前に出す (ウィンドウを前に出して、タブを選ぶ)。</summary>
+    public void Activate(RdpSessionControl session)
+    {
+        if (FormOf(session) is { } form)
+        {
+            form.SelectSession(session);
+            form.ShowAndActivate();
+        }
     }
 
     /// <summary>タブを新しいウィンドウへ切り離す。接続はそのまま (つなぎ直さない)。</summary>

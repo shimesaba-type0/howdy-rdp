@@ -8,7 +8,10 @@ using Microsoft.Win32;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>メイン画面 (ホスト一覧)。接続したセッションは別のウィンドウ (<see cref="SessionForm"/>) にタブで開く。</summary>
+/// <summary>
+/// メイン画面 (ホスト一覧)。左はグループごとの一覧、右は選んだホストの詳細と大きな接続ボタン。
+/// 接続したセッションは別のウィンドウ (<see cref="SessionForm"/>) にタブで開く。同じホストのタブがあれば、もう 1 本はつながず、そのタブに切り替える。
+/// </summary>
 internal sealed class MainForm : Form
 {
     private readonly HostRepository _hosts;
@@ -18,22 +21,18 @@ internal sealed class MainForm : Form
     private readonly ConnectionLog _log;
     private readonly IVaultKeyProvider _hostLockKeys;
 
-    private readonly ListView _list = new()
-    {
-        Dock = DockStyle.Fill,
-        View = View.Details,
-        FullRowSelect = true,
-        MultiSelect = false,
-        HideSelection = false,
-    };
-    private readonly ImageList _swatches = new() { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
+    private readonly HostListBox _list = new() { Dock = DockStyle.Fill };
+    private readonly HostDetailPanel _detail = new() { Dock = DockStyle.Right, Width = 360 };
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
-    private readonly ToolStripTextBox _search = new() { Width = 200 };
-    private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly ToolStripTextBox _search = new() { Width = 230 };
+    private readonly ToolStripStatusLabel _lockChip = Chip();
+    private readonly ToolStripStatusLabel _helloChip = Chip();
+    private readonly ToolStripStatusLabel _vaultChip = Chip();
+    private readonly ToolStripStatusLabel _connectedChip = Chip();
+    private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleRight };
     private readonly SessionWindows _windows;
-    private readonly ToolTip _notesTip = new();
-    private readonly System.Windows.Forms.Timer _notesTimer = new() { Interval = 500 };
-    private ListViewItem? _notesItem;
+    private readonly System.Windows.Forms.Timer _clock = new() { Interval = 30_000 };
+    private bool _ungroupedCollapsed;
     private bool _busy;
 
     public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log, IVaultKeyProvider hostLockKeys)
@@ -46,25 +45,55 @@ internal sealed class MainForm : Form
         _sources = sources;
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
+        _windows.SessionsChanged += (_, _) =>
+        {
+            // タブを閉じたときは、閉じ終わってから数え直す
+            if (IsHandleCreated && !IsDisposed)
+            {
+                BeginInvoke(() =>
+                {
+                    RefreshList();
+                    UpdateStatus();
+                });
+            }
+        };
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
-        Size = new Size(1100, 560);
+        Size = new Size(1100, 600);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RestorePlacement();
 
         BuildList();
 
-        var statusStrip = new StatusStrip();
+        var statusStrip = new StatusStrip { SizingGrip = true };
+        statusStrip.Items.Add(_lockChip);
+        statusStrip.Items.Add(_helloChip);
+        statusStrip.Items.Add(_vaultChip);
+        statusStrip.Items.Add(_connectedChip);
         statusStrip.Items.Add(_status);
         Controls.Add(statusStrip);
 
         RefreshList();
         UpdateStatus();
 
+        // 接続中の「何分」を進める
+        _clock.Tick += (_, _) => _detail.RefreshTime();
+        _clock.Start();
+        DpiChanged += (_, _) => BeginInvoke(() => RefreshList());
+
         // PC をロックしたら、Hello の省略に使っている鍵をメモリから消す
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
+
+    /// <summary>下の帯の札 (起動時のロック・本人確認・内蔵・接続中)。</summary>
+    private static ToolStripStatusLabel Chip() => new()
+    {
+        BorderSides = ToolStripStatusLabelBorderSides.All,
+        BorderStyle = Border3DStyle.Etched,
+        Margin = new Padding(2, 3, 2, 2),
+        Padding = new Padding(4, 0, 4, 0),
+    };
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -81,8 +110,7 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
-        _notesTimer.Dispose();
-        _notesTip.Dispose();
+        _clock.Dispose();
         SavePlacement();
         _windows.CloseAll();
 
@@ -93,26 +121,15 @@ internal sealed class MainForm : Form
 
     private void BuildList()
     {
-        _list.Columns.Add("名前", 200);
-        _list.Columns.Add("ホスト", 240);
-        _list.Columns.Add("ユーザー", 160);
-        _list.Columns.Add("メモ", 220);
-        _list.Columns.Add("保管先", 110);
-        _list.Columns.Add("最終接続", 140);
-        _list.SmallImageList = _swatches;
-        // ListView の項目のツールチップは、詳細表示では文字が切れているときしか出ないので、メモは自分で出す
-        _list.ShowItemToolTips = false;
-        _list.MouseMove += (_, e) => TrackNotes(_list.GetItemAt(e.X, e.Y));
-        _list.MouseLeave += (_, _) => TrackNotes(null);
-        _list.MouseDown += (_, _) => HideNotes();
-        _notesTimer.Tick += (_, _) => ShowNotes();
-        _list.GroupCollapsedStateChanged += OnGroupCollapsedStateChanged;
-        _list.ItemActivate += async (_, _) => await ConnectSelectedAsync();
+        _detail.Width = LogicalToDeviceUnits(360);
+        _list.HostActivated += async (_, host) => await ConnectAsync(host, existing: null);
+        _list.GroupToggled += (_, row) => ToggleGroup(row);
+        _list.SelectedIndexChanged += (_, _) => ShowSelectedDetail();
         _list.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Delete)
             {
-                DeleteSelected();
+                DeleteSelected(confirm: true);
             }
             else if (e.KeyCode == Keys.F2)
             {
@@ -120,12 +137,22 @@ internal sealed class MainForm : Form
             }
         };
 
+        _detail.ConnectClicked += async (_, _) =>
+        {
+            if (_detail.Detail is { } d)
+            {
+                await ConnectAsync(d.Host, existing: null);
+            }
+        };
+        _detail.EditClicked += async (_, _) => await EditSelectedAsync();
+        _detail.DeleteConfirmed += (_, _) => DeleteSelected(confirm: false);
+
         // 右クリックでも接続・編集・削除できるように
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
         menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
         menu.Items.Add(_moveMenu);
-        menu.Items.Add(new ToolStripMenuItem("削除", null, (_, _) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
+        menu.Items.Add(new ToolStripMenuItem("削除…", null, (_, _) => DeleteSelected(confirm: true)) { ShortcutKeyDisplayString = "Del" });
         menu.Opening += (_, e) =>
         {
             var host = SelectedHost();
@@ -138,95 +165,177 @@ internal sealed class MainForm : Form
         _list.ContextMenuStrip = menu;
 
         var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
-        tools.Items.Add(new ToolStripButton("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
-        tools.Items.Add(new ToolStripButton("追加", null, async (_, _) => await AddHostAsync()));
+        tools.Items.Add(new ToolStripButton("＋ 追加", null, async (_, _) => await AddHostAsync()));
         tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
-        tools.Items.Add(new ToolStripButton("削除", null, (_, _) => DeleteSelected()));
         tools.Items.Add(new ToolStripSeparator());
         tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
+        tools.Items.Add(new ToolStripButton("タグの色…", null, (_, _) => OpenTagColors()));
         var backup = new ToolStripDropDownButton("バックアップ");
         backup.DropDownItems.Add("エクスポート…", null, async (_, _) => await ExportAsync());
         backup.DropDownItems.Add("インポート…", null, async (_, _) => await ImportAsync());
         tools.Items.Add(backup);
         tools.Items.Add(new ToolStripButton("ログ", null, (_, _) => OpenLogViewer()));
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
-        tools.Items.Add(new ToolStripLabel("検索") { Alignment = ToolStripItemAlignment.Right });
         _search.Alignment = ToolStripItemAlignment.Right;
+        _search.TextBox.PlaceholderText = "名前・接続先・タグ・ID で探す";
         _search.TextChanged += (_, _) => RefreshList();
-        tools.Items.Insert(tools.Items.Count - 1, _search);
+        tools.Items.Add(_search);
 
         Controls.Add(_list);
+        Controls.Add(_detail);
         Controls.Add(tools);
     }
 
-    private void RefreshList()
+    /// <summary>
+    /// 一覧を作り直す。グループの見出し (親、その下に子) の下にホストを名前順で。
+    /// 親を閉じると子もまとめて隠れる。探しているときは閉じたグループも開いて出す。
+    /// </summary>
+    private void RefreshList(Guid? select = null)
     {
-        var selectedId = SelectedHost()?.Id;
+        var selectedKey = select is { } id ? id : HostListBox.KeyOf(_list.SelectedItem as HostListRow);
         var query = _search.Text.Trim();
-        HideNotes();
-        _notesItem = null;
-        _list.BeginUpdate();
-        _list.Items.Clear();
-        _list.Groups.Clear();
+        var searching = query.Length > 0;
 
-        // グループがあるときだけ、グループごとに分けて出す (開閉できる)
-        var groups = _hosts.Groups;
-        _list.ShowGroups = groups.Count > 0;
-        var listGroups = new Dictionary<Guid, ListViewGroup>();
-        foreach (var group in groups)
+        var all = _hosts.All;
+        var shown = all.Where(h => !searching || Matches(h, query))
+            .OrderBy(h => h.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(h => h.UserName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var connected = _windows.Sessions.Where(s => s.IsConnected && !s.IsDisposed).Select(s => s.Host.Id).ToHashSet();
+
+        HostItemRow RowOf(HostEntry h) => new()
         {
-            var lvg = new ListViewGroup(group.Name)
-            {
-                Tag = group,
-                CollapsedState = query.Length == 0 && group.Collapsed ? ListViewGroupCollapsedState.Collapsed : ListViewGroupCollapsedState.Expanded,
-            };
-            listGroups[group.Id] = lvg;
-            _list.Groups.Add(lvg);
-        }
+            Host = h,
+            LineColor = _hosts.LineColorOf(h),
+            Tags = _hosts.TagsOf(h),
+            ShowUser = HasTwin(h, all),
+            Connected = connected.Contains(h.Id),
+        };
 
-        var ungrouped = new ListViewGroup("グループなし") { CollapsedState = ListViewGroupCollapsedState.Expanded };
-        _list.Groups.Add(ungrouped);
-
-        foreach (var host in _hosts.All.OrderBy(h => h.Title, StringComparer.CurrentCultureIgnoreCase))
+        var rows = new List<HostListRow>();
+        var groups = _hosts.OrderedGroups;
+        foreach (var group in groups.Where(g => g.ParentId is null))
         {
-            if (query.Length > 0
-                && !host.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                && !host.HostName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                && !MatchesId(host, query))
+            var inside = shown.Where(h => _hosts.IsInGroup(h, group.Id)).ToList();
+            if (inside.Count == 0)
             {
                 continue;
             }
 
-            var item = new ListViewItem(host.Title, SwatchKey(host)) { Tag = host };
-            item.SubItems.Add(host.Port == 3389 ? host.HostName : $"{host.HostName}:{host.Port}");
-            item.SubItems.Add(host.UserName);
-            item.SubItems.Add(FirstLine(host.Notes));
-            item.SubItems.Add(CredentialSourceRegistry.DisplayNameOf(host.Source));
-            item.SubItems.Add(host.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "");
-            item.Group = host.GroupId is { } gid && listGroups.TryGetValue(gid, out var lvg) ? lvg : ungrouped;
-            item.Selected = host.Id == selectedId;
-            _list.Items.Add(item);
+            var collapsed = !searching && group.Collapsed;
+            rows.Add(GroupRowOf(group, inside.Count, collapsed));
+            if (collapsed)
+            {
+                continue;
+            }
+
+            rows.AddRange(inside.Where(h => h.GroupId == group.Id).Select(RowOf));
+            foreach (var child in _hosts.ChildrenOf(group.Id))
+            {
+                var mine = inside.Where(h => h.GroupId == child.Id).ToList();
+                if (mine.Count == 0)
+                {
+                    continue;
+                }
+
+                var childCollapsed = !searching && child.Collapsed;
+                rows.Add(GroupRowOf(child, mine.Count, childCollapsed));
+                if (!childCollapsed)
+                {
+                    rows.AddRange(mine.Select(RowOf));
+                }
+            }
         }
 
-        // 中身のないグループは ListView が出さない。グループの管理は「グループ…」から
-        if (_list.SelectedItems.Count == 0 && _list.Items.Count > 0)
+        var loose = shown.Where(h => _hosts.GroupOf(h) is null).ToList();
+        if (loose.Count > 0)
         {
-            _list.Items[0].Selected = true;
+            // グループがひとつもなければ、見出しは出さない
+            if (groups.Count > 0)
+            {
+                var collapsed = !searching && _ungroupedCollapsed;
+                rows.Add(new GroupListRow { Group = null, Name = "グループなし", Count = loose.Count, Collapsed = collapsed });
+                if (!collapsed)
+                {
+                    rows.AddRange(loose.Select(RowOf));
+                }
+            }
+            else
+            {
+                rows.AddRange(loose.Select(RowOf));
+            }
         }
 
-        _list.EndUpdate();
+        _list.SetRows(rows, selectedKey);
+        ShowSelectedDetail();
     }
 
-    /// <summary>一覧のメモ列に出す 1 行目。続きがあれば「…」。全文はマウスを載せると出る。</summary>
-    private static string FirstLine(string? notes)
+    private GroupListRow GroupRowOf(HostGroup group, int count, bool collapsed) => new()
     {
-        if (string.IsNullOrEmpty(notes))
+        Group = group,
+        Name = group.Name,
+        Color = _hosts.ColorOfGroup(group),
+        IsChild = group.ParentId is not null,
+        InheritsColor = group.ParentId is not null && HostColors.Normalize(group.Color) is null && _hosts.ColorOfGroup(group) is not null,
+        Count = count,
+        Collapsed = collapsed,
+    };
+
+    /// <summary>名前・接続先 (ホスト名:ポート)・タグ・ホスト ID の先頭で探す。</summary>
+    private static bool Matches(HostEntry host, string query) =>
+        host.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || $"{host.HostName}:{host.Port}".Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || HostTags.Matches(host.Tags, query)
+        || MatchesId(host, query);
+
+    /// <summary>同じ接続先 (ホスト名・ポート) で、ユーザーなどが違うホストがほかにもある。</summary>
+    private static bool HasTwin(HostEntry host, IReadOnlyList<HostEntry> all) =>
+        all.Any(o => o.Id != host.Id && o.Port == host.Port && string.Equals(o.HostName, host.HostName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>見出しを開閉する。開閉は保存する (「グループなし」はこの起動の間だけ)。</summary>
+    private void ToggleGroup(GroupListRow row)
+    {
+        if (_search.Text.Trim().Length > 0)
         {
-            return "";
+            return;
         }
 
-        var lines = notes.Split(["\r\n", "\n"], StringSplitOptions.None);
-        return lines.Length > 1 ? lines[0] + " …" : lines[0];
+        if (row.Group is null)
+        {
+            _ungroupedCollapsed = !_ungroupedCollapsed;
+        }
+        else if (_hosts.FindGroup(row.Group.Id) is { } current)
+        {
+            var copy = current.Clone();
+            copy.Collapsed = !current.Collapsed;
+            _hosts.UpdateGroup(copy);
+        }
+
+        RefreshList();
+    }
+
+    /// <summary>選んだホストの詳細を出す (見出しを選んだときは「選んでください」)。</summary>
+    private void ShowSelectedDetail()
+    {
+        var host = SelectedHost();
+        if (host is null)
+        {
+            _detail.ShowDetail(null);
+            return;
+        }
+
+        var group = _hosts.GroupOf(host);
+        var session = _windows.FindSession(host.Id);
+        var source = CredentialSourceRegistry.DisplayNameOf(host.Source);
+        _detail.ShowDetail(new HostDetail(
+            host,
+            _hosts.PathOf(group),
+            _hosts.ColorOfGroup(group),
+            _hosts.LineColorOf(host),
+            _hosts.TagsOf(host),
+            HasTwin(host, _hosts.All),
+            session is { IsConnected: true } ? session.LoggedInAt ?? DateTimeOffset.Now : null,
+            host.Source == CredentialSourceKind.BuiltIn ? $"{source} (Windows Hello で保護)" : source));
     }
 
     private void OpenLogViewer()
@@ -236,83 +345,11 @@ internal sealed class MainForm : Form
         viewer.ShowDialog(this);
     }
 
-    /// <summary>マウスの下の行が変わったら、メモを出し直す (少し止まってから出す)。</summary>
-    private void TrackNotes(ListViewItem? item)
-    {
-        if (ReferenceEquals(item, _notesItem))
-        {
-            return;
-        }
-
-        HideNotes();
-        _notesItem = item;
-        if (item?.Tag is HostEntry { Notes: { Length: > 0 } })
-        {
-            _notesTimer.Start();
-        }
-    }
-
-    private void ShowNotes()
-    {
-        _notesTimer.Stop();
-        if (_notesItem?.Tag is not HostEntry { Notes: { Length: > 0 } notes } || _notesItem.ListView is null)
-        {
-            return;
-        }
-
-        var at = _list.PointToClient(Cursor.Position);
-        _notesTip.Show(notes, _list, at.X + 12, at.Y + 20, 30_000);
-    }
-
-    private void HideNotes()
-    {
-        _notesTimer.Stop();
-        _notesTip.Hide(_list);
-    }
-
     /// <summary>ホスト ID (ログの hostId) の先頭 4 文字以上で探せるようにする。ハイフンはあってもなくてもよい。</summary>
     private static bool MatchesId(HostEntry host, string query)
     {
         var q = query.Replace("-", "", StringComparison.Ordinal);
         return q.Length >= 4 && host.Id.ToString("N").StartsWith(q, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// 色見本の画像のキー。グループの色とホストの色が両方あって違えば、左半分がグループ、右半分がホスト。
-    /// 色がなければ空の画像 (行の高さと字の位置をそろえるため)。
-    /// </summary>
-    private string SwatchKey(HostEntry host)
-    {
-        var groupColor = HostColors.Normalize(_hosts.GroupOf(host)?.Color);
-        var hostColor = HostColors.Normalize(host.Color);
-        var key = $"{groupColor ?? "-"}/{hostColor ?? "-"}";
-        if (!_swatches.Images.ContainsKey(key))
-        {
-            _swatches.Images.Add(key, Ui.Swatch(groupColor, hostColor, 16));
-        }
-
-        return key;
-    }
-
-    private void OnGroupCollapsedStateChanged(object? sender, ListViewGroupEventArgs e)
-    {
-        if (_search.Text.Trim().Length > 0 || e.GroupIndex < 0 || e.GroupIndex >= _list.Groups.Count)
-        {
-            return;
-        }
-
-        var lvg = _list.Groups[e.GroupIndex];
-        if (lvg.Tag is HostGroup group)
-        {
-            var collapsed = lvg.CollapsedState == ListViewGroupCollapsedState.Collapsed;
-            if (group.Collapsed != collapsed && _hosts.FindGroup(group.Id) is { } current)
-            {
-                var copy = current.Clone();
-                copy.Collapsed = collapsed;
-                _hosts.UpdateGroup(copy);
-                lvg.Tag = copy;
-            }
-        }
     }
 
     private void BuildMoveMenu(HostEntry host)
@@ -330,15 +367,15 @@ internal sealed class MainForm : Form
         }
 
         Add("(グループなし)", null);
-        foreach (var group in _hosts.Groups)
+        foreach (var group in _hosts.OrderedGroups)
         {
-            Add(group.Name, group.Id);
+            Add(_hosts.PathOf(group), group.Id);
         }
 
         _moveMenu.DropDownItems.Add(new ToolStripSeparator());
         _moveMenu.DropDownItems.Add("新しいグループ…", null, (_, _) =>
         {
-            var name = Ui.Prompt(this, "グループの追加", "グループの名前 (例: 本番、検証)");
+            var name = Ui.Prompt(this, "グループの追加", "グループの名前 (例: 九州、検証ラボ)");
             if (name is not null)
             {
                 var group = _hosts.AddGroup(name);
@@ -346,6 +383,13 @@ internal sealed class MainForm : Form
                 AfterGroupsChanged();
             }
         });
+    }
+
+    private void OpenTagColors()
+    {
+        using var form = new TagColorsForm(_hosts);
+        form.ShowDialog(this);
+        AfterGroupsChanged();
     }
 
     private void OpenGroups()
@@ -362,18 +406,19 @@ internal sealed class MainForm : Form
         _windows.RefreshAppearance();
     }
 
-    /// <summary>ホストの見た目 (色とグループ名)。セッションのウィンドウが使う。いつも今のホスト一覧から引く。</summary>
+    /// <summary>ホストの見た目 (色とグループの道すじ)。セッションのウィンドウが使う。いつも今のホスト一覧から引く。</summary>
     private HostLook LookOf(HostEntry host)
     {
         var current = _hosts.Find(host.Id) ?? host;
         var group = _hosts.GroupOf(current);
-        return new HostLook(_hosts.ColorOf(current), group?.Name, HostColors.Normalize(group?.Color));
+        return new HostLook(_hosts.ColorOf(current), group is null ? null : _hosts.PathOf(group), _hosts.ColorOfGroup(group));
     }
 
     private void UpdateStatus(string? message = null)
     {
         var minutes = _settings.Current.HelloSkipMinutes;
         var hello = minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
+        var connected = _windows.Sessions.Count(s => s.IsConnected && !s.IsDisposed);
         var locked = _hosts.Lock switch
         {
             HostListLockKind.HelloOrMasterPassword => "起動時のロック: Hello かマスターパスワード",
@@ -381,16 +426,26 @@ internal sealed class MainForm : Form
             HostListLockKind.MasterPassword => "起動時のロック: マスターパスワード",
             _ => "起動時のロック: なし",
         };
-        var baseText = $"内蔵: Hello 鍵で暗号化 ({_vault.Count} 件)   {hello}   {locked}";
-        _status.Text = message is null ? baseText : $"{message}   |   {baseText}";
+        _lockChip.Text = locked;
+        _helloChip.Text = hello;
+        _vaultChip.Text = $"内蔵 {_vault.Count} 件";
+        _vaultChip.ToolTipText = "内蔵のパスワードは Windows Hello の鍵で暗号化しています。";
+        _connectedChip.Text = $"接続中 {connected}";
+        _connectedChip.ForeColor = connected > 0 ? Color.FromArgb(0x1B, 0x4D, 0x2C) : SystemColors.ControlText;
+        if (message is not null)
+        {
+            _status.Text = message;
+        }
     }
 
-    private HostEntry? SelectedHost() =>
-        _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as HostEntry : null;
+    private HostEntry? SelectedHost() => _list.SelectedHost;
+
+    /// <summary>新しいホストを入れるグループ (選んでいるホストか見出しのグループ)。</summary>
+    private Guid? SelectedGroupId() => SelectedHost()?.GroupId ?? _list.SelectedGroupRow?.Group?.Id;
 
     private async Task AddHostAsync()
     {
-        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp, _hosts.Groups, SelectedHost()?.GroupId);
+        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp, _hosts, SelectedGroupId());
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -398,7 +453,7 @@ internal sealed class MainForm : Form
 
         _hosts.Upsert(form.Host);
         await SavePasswordIfGivenAsync(form.Host, form.NewPassword);
-        RefreshList();
+        RefreshList(form.Host.Id);
         UpdateStatus();
     }
 
@@ -419,7 +474,7 @@ internal sealed class MainForm : Form
     private async Task<bool> EditHostAsync(HostEntry host, IWin32Window owner)
     {
         host = _hosts.Find(host.Id) ?? host;
-        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts.Groups);
+        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts);
         if (form.ShowDialog(owner) != DialogResult.OK)
         {
             return false;
@@ -449,10 +504,11 @@ internal sealed class MainForm : Form
         return true;
     }
 
-    private void DeleteSelected()
+    /// <summary>選んだホストを消す。詳細の「削除…」はその場で確認済みなので、confirm は false。</summary>
+    private void DeleteSelected(bool confirm)
     {
         var host = SelectedHost();
-        if (host is null || !Ui.Confirm(this, $"「{host.Title}」を削除しますか? 内蔵に保存したパスワードも消えます。", MessageBoxIcon.Warning))
+        if (host is null || (confirm && !Ui.Confirm(this, $"「{host.Title}」を削除しますか? 内蔵に保存したパスワードも消えます。", MessageBoxIcon.Warning)))
         {
             return;
         }
@@ -889,8 +945,22 @@ internal sealed class MainForm : Form
             return;
         }
 
-        _busy = true;
         host = _hosts.Find(host.Id) ?? host; // 編集したあとなら、新しいホスト名や設定で接続する
+
+        // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す
+        if (existing is null && _windows.FindSession(host.Id) is { } open)
+        {
+            if (open.IsActive)
+            {
+                _windows.Activate(open);
+                UpdateStatus($"{host.Title} は接続中です。そのタブに切り替えました (もう 1 本はつなぎません)。");
+                return;
+            }
+
+            existing = open;
+        }
+
+        _busy = true;
         string? password = null;
         try
         {

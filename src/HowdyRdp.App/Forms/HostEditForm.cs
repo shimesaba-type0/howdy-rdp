@@ -1,5 +1,6 @@
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
+using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
 
@@ -27,6 +28,7 @@ internal sealed class HostEditForm : Form
     private readonly PictureBox _colorSwatch = new() { Size = new Size(20, 20), Margin = new Padding(0, 5, 4, 0) };
     private readonly Label _colorText = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
     private readonly Button _colorButton = new() { Text = "色…", AutoSize = true };
+    private readonly TextBox _tags = new() { Width = 360, PlaceholderText = "例: 本番, AD, 監視 (「,」か「、」で区切る)" };
     private readonly TextBox _notes = new()
     {
         Width = 360,
@@ -35,21 +37,24 @@ internal sealed class HostEditForm : Form
         AcceptsReturn = true,
         ScrollBars = ScrollBars.Vertical,
         MaxLength = HostEntry.MaxNotesLength,
-        PlaceholderText = "用途、担当、注意点など (ホスト一覧ではマウスを載せると出ます)",
+        PlaceholderText = "用途、担当、注意点など (ホスト一覧の右の詳細に全文が出ます)",
     };
     private readonly RdpOptions _defaults;
+    private readonly HostRepository? _repo;
     private RdpOptions? _custom;
     private string? _color;
 
-    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults, IReadOnlyList<HostGroup>? groups = null, Guid? initialGroup = null)
+    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults, HostRepository? hosts = null, Guid? initialGroup = null)
     {
         Host = existing?.Clone() ?? new HostEntry { GroupId = initialGroup };
         _defaults = defaults;
+        _repo = hosts;
         _color = HostColors.Normalize(Host.Color);
-        _group.Items.Add(new GroupItem(null));
-        foreach (var g in groups ?? [])
+        _group.Width = 240;
+        _group.Items.Add(new GroupItem(null, "(グループなし)"));
+        foreach (var g in hosts?.OrderedGroups ?? [])
         {
-            _group.Items.Add(new GroupItem(g));
+            _group.Items.Add(new GroupItem(g, hosts!.PathOf(g)));
         }
 
         _group.SelectedItem = _group.Items.Cast<GroupItem>().FirstOrDefault(i => i.Group?.Id == Host.GroupId) ?? _group.Items[0];
@@ -73,6 +78,8 @@ internal sealed class HostEditForm : Form
         _port.Value = Math.Clamp(Host.Port, 1, 65535);
         _userName.Text = Host.UserName;
         _notes.Text = Host.Notes ?? "";
+        _tags.Text = HostTags.Format(Host.Tags);
+        _tags.TextChanged += (_, _) => UpdateColor();
         _source.SelectedItem = _source.Items.Cast<SourceItem>().First(i => i.Kind == Host.Source);
 
         _password.PlaceholderText = hasStoredPassword ? "保存済み (変えるときだけ入力)" : "";
@@ -97,7 +104,7 @@ internal sealed class HostEditForm : Form
 
         var hostRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
         var hostCol = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty };
-        hostCol.Controls.Add(Ui.Caption("ホスト名 (IPv4・IPv6 も可。「:ポート」をつけるとポートの欄に移します)"));
+        hostCol.Controls.Add(Ui.Caption("ホスト名か IP アドレス (「:ポート」をつけるとポートの欄に移します)"));
         hostCol.Controls.Add(_hostName);
         var portCol = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty };
         portCol.Controls.Add(Ui.Caption("ポート"));
@@ -109,7 +116,11 @@ internal sealed class HostEditForm : Form
 
         layout.Controls.Add(Ui.Caption("ユーザー名"));
         layout.Controls.Add(_userName);
-        layout.Controls.Add(Ui.Caption("グループと色"));
+        layout.Controls.Add(Ui.Caption("タグ (本番・開発・AD・監視 など、いくつでも。色はホスト一覧の「タグの色…」で決めます)"));
+        layout.Controls.Add(_tags);
+        layout.Controls.Add(Ui.Note($"色が付くのは 1 ホスト {HostTags.MaxColored} 個まで (色つきが先頭に並びます)。ホストの線の色は、ホストの色を決めていなければ、色つきタグの 1 個目の色です。", 380));
+
+        layout.Controls.Add(Ui.Caption("グループとホストの色"));
         var groupRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
         groupRow.Controls.Add(_group);
         groupRow.Controls.Add(new Label { Width = 12 });
@@ -239,6 +250,7 @@ internal sealed class HostEditForm : Form
         Host.Rdp = _useCustom.Checked ? (_custom ?? _defaults).Clone() : null;
         Host.GroupId = ((GroupItem?)_group.SelectedItem)?.Group?.Id;
         Host.Color = _color;
+        Host.Tags = HostTags.Parse(_tags.Text);
         Host.Notes = _notes.Text;
         return true;
     }
@@ -260,7 +272,7 @@ internal sealed class HostEditForm : Form
 
     private void PickColor()
     {
-        using var picker = new ColorPickerForm($"ホストの色 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _color, "グループの色を使う");
+        using var picker = new ColorPickerForm($"ホストの色 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _color, "タグかグループの色を使う");
         if (picker.ShowDialog(this) == DialogResult.OK)
         {
             _color = picker.Selected;
@@ -271,12 +283,15 @@ internal sealed class HostEditForm : Form
     private void UpdateColor()
     {
         var group = ((GroupItem?)_group.SelectedItem)?.Group;
-        var effective = _color ?? HostColors.Normalize(group?.Color);
+        var groupColor = _repo?.ColorOfGroup(group) ?? HostColors.Normalize(group?.Color);
+        var tag = _repo is null ? default : HostTags.Arrange(HostTags.Parse(_tags.Text), _repo.ColorOfTag).FirstOrDefault(t => t.Color is not null);
+        var effective = _color ?? tag.Color ?? groupColor;
         _colorSwatch.Image?.Dispose();
         _colorSwatch.Image = Ui.Swatch(effective, 20);
-        _colorText.Text = _color is not null
-            ? $"このホストの色: {HostColors.NameOf(_color)}"
-            : group?.Color is not null ? $"グループの色: {HostColors.NameOf(group.Color)}" : "色なし";
+        _colorText.Text = _color is not null ? $"このホストの色: {HostColors.NameOf(_color)}"
+            : tag.Color is not null ? $"タグ「{tag.Name}」の色: {HostColors.NameOf(tag.Color)}"
+            : groupColor is not null ? $"グループの色: {HostColors.NameOf(groupColor)}"
+            : "色なし";
     }
 
     private void EditCustomOptions()
@@ -325,9 +340,9 @@ internal sealed class HostEditForm : Form
         _keePassPanel.Visible = kind == CredentialSourceKind.KeePassXc;
     }
 
-    private sealed record GroupItem(HostGroup? Group)
+    private sealed record GroupItem(HostGroup? Group, string Text)
     {
-        public override string ToString() => Group?.Name ?? "(グループなし)";
+        public override string ToString() => Text;
     }
 
     private sealed record SourceItem(CredentialSourceKind Kind)

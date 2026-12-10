@@ -13,6 +13,7 @@ public sealed class HostRepository : IDisposable
     private readonly string _path;
     private readonly List<HostEntry> _hosts;
     private readonly List<HostGroup> _groups;
+    private readonly List<TagColor> _tagColors;
     private HostListKey? _key;
 
     /// <summary>ホスト一覧を開く。ロックされたファイルなら key が要る (なければ、鍵が違えば <see cref="HostListUnlockException"/>)。</summary>
@@ -23,6 +24,7 @@ public sealed class HostRepository : IDisposable
         _key = key;
         _hosts = doc?.Hosts ?? [];
         _groups = doc?.Groups ?? [];
+        _tagColors = doc?.TagColors ?? [];
         Repair();
 
         // 0.1.24 - 0.1.25 の形で暗号化したファイルは、開けたらすぐ今の形で書き直す
@@ -98,8 +100,12 @@ public sealed class HostRepository : IDisposable
 
     public IReadOnlyList<HostEntry> All => _hosts;
 
-    /// <summary>グループ。並びは一覧に出す順。</summary>
+    /// <summary>グループ (保存してある並び)。一覧に出す順は <see cref="OrderedGroups"/>。</summary>
     public IReadOnlyList<HostGroup> Groups => _groups;
+
+    /// <summary>一覧に出す順のグループ。いちばん上の段のグループの並びで、それぞれのすぐ後にその子を並べる。</summary>
+    public IReadOnlyList<HostGroup> OrderedGroups =>
+        _groups.Where(g => g.ParentId is null).SelectMany(g => new[] { g }.Concat(ChildrenOf(g.Id))).ToList();
 
     public HostEntry? Find(Guid id) => _hosts.FirstOrDefault(h => h.Id == id);
 
@@ -107,9 +113,64 @@ public sealed class HostRepository : IDisposable
 
     public HostGroup? GroupOf(HostEntry host) => FindGroup(host.GroupId);
 
-    /// <summary>実際に使う色。ホストの色があればそれ、なければグループの色。どちらもなければ null。</summary>
-    public string? ColorOf(HostEntry host) =>
-        HostColors.Normalize(host.Color) ?? HostColors.Normalize(GroupOf(host)?.Color);
+    /// <summary>親のグループ。いちばん上の段なら null。</summary>
+    public HostGroup? ParentOf(HostGroup group) => FindGroup(group.ParentId);
+
+    /// <summary>子のグループ (保存してある並び)。</summary>
+    public IReadOnlyList<HostGroup> ChildrenOf(Guid id) => _groups.Where(g => g.ParentId == id).ToList();
+
+    /// <summary>グループの道すじ。子なら「親 / 子」。null なら ""。</summary>
+    public string PathOf(HostGroup? group) =>
+        group is null ? "" : ParentOf(group) is { } parent ? $"{parent.Name} / {group.Name}" : group.Name;
+
+    /// <summary>グループの色。子で色がなければ親の色。どちらもなければ null。</summary>
+    public string? ColorOfGroup(HostGroup? group) =>
+        group is null ? null : HostColors.Normalize(group.Color) ?? HostColors.Normalize(ParentOf(group)?.Color);
+
+    /// <summary>ホストがこのグループに入っているか (子のグループに入っているものも含む)。</summary>
+    public bool IsInGroup(HostEntry host, Guid groupId) =>
+        host.GroupId == groupId || GroupOf(host)?.ParentId == groupId;
+
+    /// <summary>実際に使う色 (セッションの窓の線など)。ホストの線の色があればそれ、なければグループの色。どちらもなければ null。</summary>
+    public string? ColorOf(HostEntry host) => LineColorOf(host) ?? ColorOfGroup(GroupOf(host));
+
+    /// <summary>ホストの線の色。ホストの色があればそれ、なければ色つきタグの 1 個目の色。どちらもなければ null。</summary>
+    public string? LineColorOf(HostEntry host) =>
+        HostColors.Normalize(host.Color) ?? TagsOf(host).Select(t => t.Color).FirstOrDefault(c => c is not null);
+
+    /// <summary>タグの色。色がなければ null。</summary>
+    public IReadOnlyList<TagColor> TagColors => _tagColors;
+
+    public string? ColorOfTag(string tag) =>
+        _tagColors.FirstOrDefault(t => string.Equals(t.Name, tag, StringComparison.OrdinalIgnoreCase))?.Color;
+
+    /// <summary>ホストのタグを出す順と色で (色つきが先頭、色は 2 個まで)。</summary>
+    public IReadOnlyList<(string Name, string? Color)> TagsOf(HostEntry host) => HostTags.Arrange(host.Tags, ColorOfTag);
+
+    /// <summary>どこかのホストに付いているタグと、色を決めたタグ (名前順)。</summary>
+    public IReadOnlyList<string> AllTags =>
+        _hosts.SelectMany(h => h.Tags).Concat(_tagColors.Select(t => t.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>タグの色を決める。color が null なら色なしに戻す。</summary>
+    public void SetTagColor(string tag, string? color)
+    {
+        var name = HostTags.Normalize([tag]).FirstOrDefault();
+        if (name is null)
+        {
+            return;
+        }
+
+        _tagColors.RemoveAll(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (HostColors.Normalize(color) is { } hex)
+        {
+            _tagColors.Add(new TagColor { Name = name, Color = hex });
+        }
+
+        Save();
+    }
 
     public void Upsert(HostEntry host)
     {
@@ -119,6 +180,7 @@ public sealed class HostRepository : IDisposable
         }
 
         host.Color = HostColors.Normalize(host.Color);
+        host.Tags = HostTags.Normalize(host.Tags);
         host.Notes = CleanNotes(host.Notes);
         var index = _hosts.FindIndex(h => h.Id == host.Id);
         if (index >= 0)
@@ -157,15 +219,16 @@ public sealed class HostRepository : IDisposable
         Save();
     }
 
-    public HostGroup AddGroup(string name, string? color = null)
+    /// <summary>グループを足す。parentId を渡すと、その下 (子) に足す。親がいちばん上の段でなければ、いちばん上の段に足す。</summary>
+    public HostGroup AddGroup(string name, string? color = null, Guid? parentId = null)
     {
-        var group = new HostGroup { Name = CleanName(name), Color = HostColors.Normalize(color) };
+        var group = new HostGroup { Name = CleanName(name), Color = HostColors.Normalize(color), ParentId = CanHaveChildren(parentId) ? parentId : null };
         _groups.Add(group);
         Save();
         return group;
     }
 
-    /// <summary>Id ごとグループを足す (インポート用)。同じ Id があれば足さない。</summary>
+    /// <summary>Id ごとグループを足す (インポート用)。同じ Id があれば足さない。親は先に足しておく (なければいちばん上の段にする)。</summary>
     public void AddGroup(HostGroup group)
     {
         if (FindGroup(group.Id) is not null)
@@ -175,11 +238,16 @@ public sealed class HostRepository : IDisposable
 
         group.Name = CleanName(group.Name);
         group.Color = HostColors.Normalize(group.Color);
+        if (!CanHaveChildren(group.ParentId) || group.ParentId == group.Id)
+        {
+            group.ParentId = null;
+        }
+
         _groups.Add(group);
         Save();
     }
 
-    /// <summary>名前・色・開閉を変える。</summary>
+    /// <summary>名前・色・開閉を変える。親は変えない (<see cref="SetParent"/> で変える)。</summary>
     public void UpdateGroup(HostGroup group)
     {
         var index = _groups.FindIndex(g => g.Id == group.Id);
@@ -190,45 +258,98 @@ public sealed class HostRepository : IDisposable
 
         group.Name = CleanName(group.Name);
         group.Color = HostColors.Normalize(group.Color);
+        group.ParentId = _groups[index].ParentId;
         _groups[index] = group;
         Save();
     }
 
-    /// <summary>グループを消す。中のホストは消さず、グループなしにする。</summary>
-    public bool RemoveGroup(Guid id)
+    /// <summary>
+    /// 親を変える (null でいちばん上の段へ)。入れ子は 2 段までなので、子のあるグループは子にできず、子の下にも入れられない。
+    /// </summary>
+    /// <returns>変えたら true。変えられなければ false。</returns>
+    public bool SetParent(Guid id, Guid? parentId)
     {
-        var removed = _groups.RemoveAll(g => g.Id == id) > 0;
-        if (!removed)
+        var group = FindGroup(id);
+        if (group is null || group.ParentId == parentId)
         {
             return false;
         }
 
-        foreach (var host in _hosts.Where(h => h.GroupId == id))
+        if (parentId is not null && (parentId == id || !CanHaveChildren(parentId) || ChildrenOf(id).Count > 0))
         {
-            host.GroupId = null;
+            return false;
+        }
+
+        group.ParentId = parentId;
+
+        // 新しい親の下では、子の並びの最後へ。いちばん上の段へ戻すときは、保存してある並びの同じ場所のまま
+        if (parentId is { } p)
+        {
+            _groups.Remove(group);
+            var at = _groups.FindLastIndex(g => g.Id == p || g.ParentId == p) + 1;
+            _groups.Insert(Math.Clamp(at, 0, _groups.Count), group);
         }
 
         Save();
         return true;
     }
 
-    /// <summary>グループの並びを 1 つ動かす (-1 で上、+1 で下)。</summary>
+    /// <summary>子を持てるグループか (いちばん上の段にあるグループ)。</summary>
+    public bool CanHaveChildren(Guid? id) => FindGroup(id) is { ParentId: null };
+
+    /// <summary>
+    /// グループを消す。中のホストは消さず、親のグループへ移す (いちばん上の段なら、グループなしにする)。
+    /// 子のグループは消さず、いちばん上の段へ移す。
+    /// </summary>
+    public bool RemoveGroup(Guid id)
+    {
+        var group = FindGroup(id);
+        if (group is null)
+        {
+            return false;
+        }
+
+        _groups.Remove(group);
+        foreach (var host in _hosts.Where(h => h.GroupId == id))
+        {
+            host.GroupId = group.ParentId;
+        }
+
+        foreach (var child in _groups.Where(g => g.ParentId == id))
+        {
+            child.ParentId = null;
+        }
+
+        Save();
+        return true;
+    }
+
+    /// <summary>グループの並びを 1 つ動かす (-1 で上、+1 で下)。同じ親の中 (いちばん上の段どうし、同じ親の子どうし) で入れ替える。</summary>
     public void MoveGroup(Guid id, int offset)
     {
-        var index = _groups.FindIndex(g => g.Id == id);
-        var target = index + offset;
-        if (index < 0 || target < 0 || target >= _groups.Count)
+        var group = FindGroup(id);
+        if (group is null || offset == 0)
         {
             return;
         }
 
-        (_groups[index], _groups[target]) = (_groups[target], _groups[index]);
+        var siblings = _groups.Where(g => g.ParentId == group.ParentId).ToList();
+        var index = siblings.IndexOf(group);
+        var target = index + Math.Sign(offset);
+        if (target < 0 || target >= siblings.Count)
+        {
+            return;
+        }
+
+        var a = _groups.IndexOf(group);
+        var b = _groups.IndexOf(siblings[target]);
+        (_groups[a], _groups[b]) = (_groups[b], _groups[a]);
         Save();
     }
 
     public void Save()
     {
-        var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts };
+        var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts, TagColors = _tagColors };
         if (_key is null)
         {
             JsonFile.Write(_path, doc);
@@ -290,14 +411,42 @@ public sealed class HostRepository : IDisposable
         return trimmed.Length == 0 ? "新しいグループ" : trimmed;
     }
 
-    /// <summary>手で書き換えたファイルなどで、無いグループを指していたらグループなしにする。</summary>
+    /// <summary>
+    /// 手で書き換えたファイルなどを直す。無いグループを指していたらグループなし、無い親や 3 段目になる親はいちばん上の段にする。
+    /// </summary>
     private void Repair()
     {
         foreach (var group in _groups)
         {
             group.Name = CleanName(group.Name);
             group.Color = HostColors.Normalize(group.Color);
+            if (group.ParentId == group.Id || (group.ParentId is not null && FindGroup(group.ParentId) is null))
+            {
+                group.ParentId = null;
+            }
         }
+
+        // 親にも親があるもの (3 段目や、互いを親にしたもの) は、直す前の形で決めてから、いちばん上の段へ
+        var tooDeep = _groups.Where(g => FindGroup(g.ParentId) is { ParentId: not null }).ToList();
+        foreach (var group in tooDeep)
+        {
+            group.ParentId = null;
+        }
+
+        // タグの色: 名前を整え、色の形が正しいものだけ、同じ名前は最初の 1 つだけ残す
+        var colors = new List<TagColor>();
+        foreach (var t in _tagColors)
+        {
+            var name = HostTags.Normalize([t?.Name ?? ""]).FirstOrDefault();
+            var hex = HostColors.Normalize(t?.Color);
+            if (name is not null && hex is not null && !colors.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                colors.Add(new TagColor { Name = name, Color = hex });
+            }
+        }
+
+        _tagColors.Clear();
+        _tagColors.AddRange(colors);
 
         foreach (var host in _hosts)
         {
@@ -307,6 +456,7 @@ public sealed class HostRepository : IDisposable
             }
 
             host.Color = HostColors.Normalize(host.Color);
+            host.Tags = HostTags.Normalize(host.Tags);
             host.Notes = CleanNotes(host.Notes);
         }
     }
@@ -326,5 +476,7 @@ public sealed class HostRepository : IDisposable
         public List<HostGroup> Groups { get; set; } = [];
 
         public List<HostEntry> Hosts { get; set; } = [];
+
+        public List<TagColor> TagColors { get; set; } = [];
     }
 }

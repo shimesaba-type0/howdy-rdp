@@ -38,6 +38,9 @@ public sealed class HostExportDocument
 
     public List<HostEntry> Hosts { get; set; } = [];
 
+    /// <summary>タグの色 (0.1.42 から)。古いファイルにはない。</summary>
+    public List<TagColor>? TagColors { get; set; }
+
     /// <summary>内蔵のパスワード (この PC の Hello の鍵で暗号化したまま)。含めないときは null。</summary>
     public VaultDocument? Passwords { get; set; }
 

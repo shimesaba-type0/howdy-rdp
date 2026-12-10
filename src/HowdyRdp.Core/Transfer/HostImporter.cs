@@ -59,6 +59,7 @@ public static class HostImporter
             Kind = kind,
             AppVersion = appVersion,
             Groups = withHosts ? repo.Groups.Select(g => g.Clone()).ToList() : [],
+            TagColors = withHosts ? repo.TagColors.Select(t => t.Clone()).ToList() : null,
             Hosts = withHosts ? repo.All.Select(h => h.Clone()).ToList() : [],
             Passwords = withHosts ? passwords : null,
             Settings = withSettings ? settings : null,
@@ -153,15 +154,22 @@ public static class HostImporter
         var result = new ImportResult();
         var hasPassword = (doc.Passwords?.Items.Keys ?? Enumerable.Empty<string>()).Concat(doc.PasswordsForPassphrase?.Keys ?? Enumerable.Empty<string>()).ToHashSet();
 
-        // グループ: 同じ Id か同じ名前があればそれを使う。なければ足す
+        // グループ: 同じ Id か、同じ段の同じ名前 (子なら同じ親の下の同じ名前) があればそれを使う。なければ足す。
+        // 親を先に取り込み、子の親はこの PC での親に付け替える
         var groupMap = new Dictionary<Guid, Guid>();
-        foreach (var g in doc.Groups)
+        var docIds = doc.Groups.Select(g => g.Id).ToHashSet();
+        var ordered = doc.Groups.Where(g => g.ParentId is null || !docIds.Contains(g.ParentId.Value) || g.ParentId == g.Id)
+            .Concat(doc.Groups.Where(g => g.ParentId is { } p && p != g.Id && docIds.Contains(p)))
+            .ToList();
+        foreach (var g in ordered)
         {
+            Guid? parent = g.ParentId is { } pid && pid != g.Id && groupMap.TryGetValue(pid, out var mappedParent) ? mappedParent : null;
             var existing = repo.FindGroup(g.Id)
-                ?? repo.Groups.FirstOrDefault(x => string.Equals(x.Name.Trim(), g.Name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+                ?? repo.Groups.FirstOrDefault(x => x.ParentId == parent && string.Equals(x.Name.Trim(), g.Name.Trim(), StringComparison.CurrentCultureIgnoreCase));
             if (existing is null)
             {
                 var copy = g.Clone();
+                copy.ParentId = parent;
                 repo.AddGroup(copy);
                 groupMap[g.Id] = copy.Id;
                 result.GroupsAdded++;
@@ -175,6 +183,15 @@ public static class HostImporter
                     updated.Color = g.Color;
                     repo.UpdateGroup(updated);
                 }
+            }
+        }
+
+        // タグの色: この PC で色を決めていないタグは足す。上書きのときは、ファイルの色にする
+        foreach (var tag in doc.TagColors ?? [])
+        {
+            if (repo.ColorOfTag(tag.Name) is null || mode == ImportConflictMode.Overwrite)
+            {
+                repo.SetTagColor(tag.Name, tag.Color);
             }
         }
 

@@ -33,8 +33,11 @@ public sealed class HostEntry
     /// <summary>入っているグループ。null ならグループなし。</summary>
     public Guid? GroupId { get; set; }
 
-    /// <summary>このホストの色 ("#RRGGBB")。null ならグループの色を使う。</summary>
+    /// <summary>このホストの色 ("#RRGGBB")。null なら、色つきタグの 1 個目の色、それもなければグループの色を使う。</summary>
     public string? Color { get; set; }
+
+    /// <summary>タグ (本番・開発・AD・監視 など)。色はタグの名前ごとにホスト一覧で決める (<see cref="TagColor"/>)。</summary>
+    public List<string> Tags { get; set; } = [];
 
     /// <summary>メモ (複数行)。ホスト一覧ではツールチップで見られる。空なら "" 。</summary>
     public string Notes { get; set; } = "";
@@ -73,6 +76,7 @@ public sealed class HostEntry
     {
         var copy = (HostEntry)MemberwiseClone();
         copy.Rdp = Rdp?.Clone();
+        copy.Tags = [.. Tags ?? []];
         return copy;
     }
 }
