@@ -51,11 +51,12 @@ howdy-rdp は、接続のたびに Windows Hello で本人を確かめてから�
 
 ### 入手と起動
 
-1. GitHub の **Actions** → **build** の最新の実行を開き、**Artifacts** の `howdy-rdp-0.1.<番号>-win-x64` をダウンロードして展開します。
+1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` と `SHA256SUMS.txt` をダウンロードします。
+   - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
 2. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
    - 署名していない exe なので、初回は SmartScreen の警告が出ます。
    - `SHA256SUMS.txt` で、ファイルが壊れていないか確かめられます。
-3. バージョンは、ホスト一覧のタイトル (`howdy-rdp 0.1.<番号> - ホスト一覧`) に出ます。
+3. バージョンは、ホスト一覧のタイトル (`howdy-rdp <バージョン> - ホスト一覧`) に出ます。
 
 ## ホスト一覧の画面
 

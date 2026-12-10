@@ -38,7 +38,8 @@
 
 ## はじめに
 
-1. GitHub の **Actions** から `howdy-rdp-0.1.<ばんごう>-win-x64` を ダウンロードします。
+1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) の ページを ひらきます。
+   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` を ダウンロードします。
 2. `howdy-rdp.exe` を ひらきます。インストールは いりません。
    - さいしょに Windows が 「あぶないかも」と 出す ことが あります (SmartScreen)。
 3. 「追加」で ホストを ふやします。
