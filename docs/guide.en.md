@@ -48,7 +48,7 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 ## What you need
 
-- Windows 10 2004 or later, or Windows 11 (x64)
+- Windows 11 (x64)
 - Windows Hello (face, fingerprint or PIN) set up
 
 ### Download and start

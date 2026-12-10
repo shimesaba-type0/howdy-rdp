@@ -46,7 +46,7 @@ howdy-rdp は、接続のたびに Windows Hello で本人を確かめてから�
 
 ## 用意するもの
 
-- Windows 10 2004 以降か Windows 11 (x64)
+- Windows 11 (x64)
 - Windows Hello (顔・指紋・PIN のどれか) が使えること
 
 ### 入手と起動
