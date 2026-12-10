@@ -1,0 +1,333 @@
+# howdy-rdp user guide
+
+[日本語](guide.md) ・ [やさしい にほんご](guide.easy-ja.md)
+
+howdy-rdp stores your RDP passwords protected by Windows Hello, and takes them out with Windows Hello again when you connect. That one part is a little new; otherwise it is a plain RDP client for Windows 11.
+
+> It just stores passwords safely, takes them out safely, and connects over RDP.
+
+**The app's screens are in Japanese only.** This guide writes each button and field in Japanese, as it appears on screen, followed by an English translation, for example 「接続」 (Connect). Match the Japanese text with what you see.
+
+This guide follows the screens of about version 0.1.44. The detailed pages are in Japanese: [startup lock](startup-lock.md), [backup](backup.md), [connection log](connection-log.md), [session window](session-window.md).
+
+## Contents
+
+- [What it can do](#what-it-can-do)
+- [What it cannot do yet](#what-it-cannot-do-yet)
+- [What you need](#what-you-need)
+- [The host list window](#the-host-list-window)
+- [First steps](#first-steps)
+- [Adding a host](#adding-a-host)
+- [Connecting](#connecting)
+- [The session window](#the-session-window)
+- [Startup lock](#startup-lock)
+- [Backup and import](#backup-and-import)
+- [Connection log and log viewer](#connection-log-and-log-viewer)
+- [Settings](#settings)
+- [Where data is stored, and how it is encrypted](#where-data-is-stored-and-how-it-is-encrypted)
+- [Cautions](#cautions)
+- [Troubleshooting](#troubleshooting)
+
+## What it can do
+
+- **Windows Hello on every connection:** a stored password comes out only after Hello (face, fingerprint or PIN). You can also skip Hello for N minutes.
+- **Password storage:** passwords are encrypted with this PC's Hello key. They are never put in Windows Credential Manager.
+- **Host list:** the list on the left, the selected host's details on the right. Add, edit, delete and search hosts; tags (such as production or AD), groups (up to 2 levels), colors and notes.
+- **Tabs:** sessions open as tabs in a window separate from the host list. You can move a tab to its own window and back.
+- **Startup lock:** encrypts the whole host list. You open it at startup with Hello or a master password.
+- **Backup:** three kinds (everything, hosts only, settings only), optionally encrypted with a passphrase or Hello.
+- **Connection log:** records when and where you connected and disconnected. The log viewer lets you search it.
+
+## What it cannot do yet
+
+- Taking passwords from KeePassXC (planned after v1, as an option). Other password managers are not planned.
+- Split view and screen sharing
+- Network routes (VPN, SSH tunnels) are out of scope. Set them up outside the tool, for example with WireGuard.
+
+Plans are listed under "今後の更新案" (Future plans) at the bottom of the [README](../README.md#今後の更新案) (in Japanese).
+
+## What you need
+
+> [!IMPORTANT]
+> - Windows 11 (x64)
+> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). Without Hello, passwords can be neither stored nor taken out.
+
+### Download and start
+
+1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download `howdy-rdp.exe` under **Assets**.
+   - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-0.1.<number>-win-x64`). They need a GitHub sign-in and expire after a while.
+2. **(Optional) Check the file:** you can check that the downloaded exe is the same file that is published on GitHub. Open PowerShell in the download folder and use either way:
+   - **By eye:** copy the 64 characters that this line prints, open the release page on GitHub, and paste them into the browser's search (Ctrl+F). If it finds the value under "SHA256 (howdy-rdp.exe)", it is the same file (browser search ignores upper and lower case).
+
+     ```powershell
+     (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+     ```
+
+   - **In one go:** these two lines fetch `SHA256SUMS.txt` from GitHub and compare. `True` means the same file, `False` means a different file. For an older version, change `latest/download` to, for example, `download/v1.0.0`.
+
+     ```powershell
+     Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt -OutFile SHA256SUMS.github.txt
+     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash -SimpleMatch -Quiet
+     ```
+
+   - Comparing only with a `SHA256SUMS.txt` you downloaded does not catch a case where both files were replaced. Compare with the value on the GitHub page, or fetched straight from GitHub.
+3. Run `howdy-rdp.exe`. No installation is needed (a single file that includes the .NET runtime).
+   - The exe is not signed, so the first time SmartScreen shows "Windows protected your PC" (「Windows によって PC が保護されました」). If you checked the file as above, press "More info" (「詳細情報」) and then "Run anyway" (「実行」). It does not appear again.
+4. The version appears in the window title: `howdy-rdp <version> - ホスト一覧` (host list).
+
+## The host list window
+
+<!-- Screenshot slot: images/main.png (the whole host list window) -->
+
+The host list is on the left, and the selected host's details are on the right.
+
+Toolbar buttons:
+
+| Button | What it does |
+| --- | --- |
+| 「＋ 追加」 (Add) | Adds a host. If a group is selected, the new host goes into it |
+| 「編集 (F2)」 (Edit) | Edits the selected host. Also 「編集…」 on the right-click menu |
+| 「グループ…」 (Groups) | Add, rename, recolor, re-parent, delete and reorder groups |
+| 「タグの色…」 (Tag colors) | Gives tags a color (see [Tags and groups](#tags-and-groups)) |
+| 「バックアップ」 (Backup) → 「エクスポート…」 (Export) / 「インポート…」 (Import) | Make or restore a backup |
+| 「ログ」 (Log) | Opens the log viewer |
+| 「設定」 (Settings) | Opens settings |
+| Search box (top right) | Filters by name, target (host name:port) or tag. The first 4 or more characters of a host ID also work |
+
+### The list
+
+- Each group has a header band in the group's color, with the number of hosts (「N 台」) on the right. Click a band to collapse or expand it (or use Enter, Space, ← and →). Child group bands are indented. Hosts without a group are under 「グループなし」 (No group).
+- Each row shows, from the left: the host color line, the name, tags, the target and the first line of the notes.
+  - **User tag:** only when you have several hosts with the same target (host name and port) but different users, the user name appears right after the name.
+  - **Tags:** colored tags come first. Tags that do not fit become 「+N」; hover over it to see them all.
+  - **Port:** a port other than 3389 appears after the target as a yellow 「:port」.
+  - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
+- **Changing widths:** drag the borders in the header above the list (「名前」 Name, 「タグ」 Tags, 「接続先」 Target, 「メモ」 Notes) to change column widths. Double-click a border to reset that column. The border between the list and the details can be dragged too. Both widths are remembered for next time.
+- Double-click or Enter connects. The Delete key deletes (after you confirm).
+- Right-click: 「接続」 (Connect), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
+
+### The details
+
+- The band at the top is the group (「parent / child」 for a child group); the line under it is the host color. The name and all tags follow.
+- **Target box:** the target, port and user, shown large right above the connect button. A port other than 3389 is marked 「標準 (3389) から変更」 (changed from the standard 3389). Check the target here before you connect.
+- **Connect button:** 「▶ name に接続」 (Connect to name), with 「user → target」 under it.
+- **While connected:** a green band says 「接続中です。」 (Connected) with the connect time and how long it has been. The connect button turns grey and does nothing.
+- Below that: password storage, last connected, host ID, and the full notes.
+- At the bottom, 「編集 (F2)」 edits and 「削除…」 deletes (choose 「やめる」 (Cancel) or 「name を削除」 (Delete name) right there).
+
+The status bar shows the startup lock, the Hello setting (「接続のたびに」 every connection, or 「N 分は省略」 skip for N minutes), how many passwords are stored, and how many sessions are connected.
+
+### Tags and groups
+
+- **Tags:** in the host's 「タグ」 (Tags) field, type tags separated by 「,」 or 「、」, such as `本番, AD, 監視` (production, AD, monitoring). There is no limit on how many (each tag up to 24 characters).
+- **Tag colors:** 「タグの色…」 (Tag colors) sets a color per tag. A tag with the same name has the same color on every host. **Only 2 tags per host get a color**; the third and later show in grey.
+- **Host color:** if a host has no color of its own, the first colored tag's color is used, and then the group color. This color is used for the line on the left of the list, in the details, and in the session window.
+- **Groups:** made with 「グループ…」 (Groups). **Up to 2 levels** (「この下に追加…」 adds a child group, 「親を変える…」 changes the parent). A child group without a color uses its parent's color. Collapsing a parent also hides its children.
+- Deleting a group moves its hosts to the parent group (or to 「グループなし」 if there is no parent), and its child groups move up a level. No hosts are deleted.
+
+## First steps
+
+1. **Hello setting:** in 「設定」 (Settings) → 「全般」 (General) → 「本人確認 (Windows Hello)」, choose 「接続のたびに確認する」 (ask on every connection, the default) or 「一度確認したら N 分は省略する」 (skip for N minutes after one check).
+2. **Startup lock (recommended):** 「設定」 → 「全般」 → 「起動時のロック…」 (Startup lock) encrypts the host list. See [Startup lock](#startup-lock).
+3. **Add hosts** with 「追加」 (Add).
+4. **Back up** once you have added hosts.
+
+## Adding a host
+
+<!-- Screenshot slot: images/host-edit.png (the Add host dialog) -->
+
+「追加」 opens 「ホストの追加」 (Add host).
+
+| Field | What to enter |
+| --- | --- |
+| 「表示名」 (Display name) | The name shown in the list, such as `web01`. If empty, the host name is shown |
+| 「ホスト名か IP アドレス」 (Host name or IP address) | IPv4 or IPv6 also works. If you type `server:3390`, the port moves to the port field |
+| 「ポート」 (Port) | 3389 by default |
+| 「ユーザー名」 (User name) | `DOMAIN\user` or `user` |
+| 「タグ」 (Tags) | Tags separated by commas, such as `本番, AD`. Colors are set with 「タグの色…」 |
+| 「グループとホストの色」 (Group and host color) | The group, and the host's color (「色…」). Without a host color, the first colored tag's color is used, and then the group color |
+| 「パスワードの保管先」 (Password storage) | Only 「内蔵」 (built-in) for now |
+| 「パスワード」 (Password) | Enter it and press 「保存」 (Save): Hello confirms, then it is encrypted. Leave it empty to be asked when you connect |
+| 「接続の設定」 (Connection settings) | 「既定の設定を使う」 (use the defaults) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on |
+| 「メモ」 (Notes) | Purpose, owner, cautions. Multiple lines |
+| 「ホスト ID」 (Host ID) | A fixed ID, the same as `hostId` in the connection log. 「コピー」 (Copy) copies it |
+
+**The first time you save a password**, Hello asks twice: once to create this PC's key, and once to save.
+
+## Connecting
+
+Select a host and press 「▶ name に接続」 (Connect) in the details on the right, or double-click the row, or press Enter.
+
+```mermaid
+flowchart LR
+    A[Select a host and connect] --> B{Password<br>stored?}
+    B -- yes --> C[Windows Hello]
+    C --> D[Decrypt the password]
+    B -- no --> E[Type the password<br>optionally save it]
+    D --> F[Hand it directly to<br>the RDP control]
+    E --> F
+    F --> G{First time with<br>this server?}
+    G -- yes --> H[You answer the<br>Remote Desktop Connection warning]
+    G -- no --> I[Connected]
+    H --> I
+    F -. record .-> L[(Connection log)]
+```
+
+- If no password is stored, 「パスワードの入力」 (Enter password) appears. Keep 「内蔵に保存する (Windows Hello で確認して暗号化)」 (save in built-in storage, confirmed with Hello and encrypted) ticked and press 「接続」 to save it as well.
+- With "skip for N minutes", Hello is not asked again within that time. Locking the PC ends the skip.
+- The password goes straight to the RDP control (Windows' own RDP component). It is never written to a file.
+- Opening a host that is already connected (double-click, Enter, or 「接続」 on the right-click menu) does not connect again; it switches to that host's tab. If the host's tab is still open but disconnected, it reconnects in that tab.
+
+### First connection: the certificate warning
+
+For a new server, or one whose certificate cannot be verified, the 「リモート デスクトップ接続」 (Remote Desktop Connection) warning appears, as in mstsc. This dialog comes from Windows, so its language follows your Windows.
+
+<!-- Screenshot slot: images/server-warning.png (the Remote Desktop Connection warning) -->
+
+- Check it and press "Yes" (「はい」) to connect. You do not need to tick the box.
+- Tick "Don't ask me again for connections to this computer" and press "Yes" to stop being asked. Windows remembers this per host name you typed (an IP address and a computer name count as different servers).
+- howdy-rdp never answers this warning for you.
+- If the warning hides behind another window, the server gives up after about 20 seconds (reason code 2308). From 0.1.34 the warning is brought to the front and flashes on the taskbar. If you cannot find it, pick "Remote Desktop Connection" on the taskbar.
+
+### If it does not connect
+
+- **Logon failed (wrong password or user name):** 「ホストの設定を編集」 (Edit host settings) appears. Fix and save, then press 「再接続」 (Reconnect).
+- **Disconnected:** choose 「再接続」 (Reconnect) or 「閉じる」 (Close).
+- The reason is also in the [connection log](#connection-log-and-log-viewer).
+
+## The session window
+
+<!-- Screenshot slot: images/session.png (the top of a session window, with the handle) -->
+
+The top of the window is kept thin so the remote screen gets more room. Details (Japanese): [session-window.md](session-window.md).
+
+- **Title bar:** the group color (a child group without a color uses its parent's). Move, maximize and close as usual here.
+- **Thin line:** the host color (or the first colored tag's color).
+- **Handle (`⋮⋮ name キー▾ 固定 ▾`):** floats over the remote screen. Drag `⋮⋮` to move it left or right. After 3 seconds it folds into a thin line; hover to bring it back.
+  - 「キー ▾」 (Keys): sends Ctrl + Alt + Del, Ctrl + Shift + Esc or Alt + Tab to the remote PC.
+  - `▾`: opens the bar with the tabs. Click a tab to switch. Right-click for 「別のウィンドウで開く」 (open in a separate window), 「メインのウィンドウに戻す」 (back to the main window) and 「タブを閉じる」 (close tab).
+  - 「固定」 (Pin): keeps the bar open.
+
+## Startup lock
+
+Encrypts the whole host list (host names, IP addresses, user names, notes and so on) and opens it at startup. Off by default. Details (Japanese): [startup-lock.md](startup-lock.md).
+
+Choose it in 「設定」 → 「全般」 → 「起動時のロック…」.
+
+| Option | At startup |
+| --- | --- |
+| 「ロックしない」 (No lock) | The list opens as is |
+| 「Windows Hello でも、マスターパスワードでも開ける」 (Hello or master password, recommended) | A master password field and a 「Windows Hello」 button |
+| 「Windows Hello だけで開く」 (Hello only) | Hello asks |
+| 「マスターパスワードだけで開く」 (Master password only) | You type the master password |
+
+<!-- Screenshot slot: images/unlock.png (the startup lock screen) -->
+
+- The master password is 32 to 128 characters, using only `A-Z a-z 0-9 - _`.
+- With both methods, you can tick 「Windows Hello を優先する」 (prefer Hello) so Hello asks right away.
+- Opening the startup lock does not unlock connection passwords. Hello is asked again for each connection.
+- **Back up right after you turn the lock on.** If you lose every way to open it, nobody can open the locked host list. Only a backup can bring it back.
+
+## Backup and import
+
+「バックアップ」 → 「エクスポート…」 makes a backup; 「インポート…」 restores one. Details (Japanese): [backup.md](backup.md).
+
+<!-- Screenshot slot: images/export.png (the export dialog) -->
+
+**Kinds**
+
+| Kind | Contents |
+| --- | --- |
+| 「すべて」 (Everything, default) | Host list, passwords (if chosen) and settings. Enough to restore everything |
+| 「ホスト一覧だけ」 (Hosts only) | Groups, hosts, tag colors, passwords (if chosen) |
+| 「設定だけ」 (Settings only) | Hello skip, connection defaults, log, lock screen preference. No secrets |
+
+**File encryption**
+
+| Method | Where it opens |
+| --- | --- |
+| 「暗号化しない」 (Not encrypted) | Anywhere. Readable, including host and user names |
+| 「パスフレーズ」 (Passphrase) | Anywhere, with the passphrase |
+| 「Windows Hello」 | This PC only |
+
+- You can tick 「内蔵に保存したパスワード (N 件) も入れる」 (include the N stored passwords). Only a passphrase file carries passwords to another PC.
+- **Exporting passwords with a passphrase asks for Hello once.** Stored passwords are encrypted with the Hello key, so they must be decrypted with Hello before being re-encrypted with the passphrase.
+- File names look like `backup_howdy-rdp_<kind>_<date-time>_<protection>.json`, for example `backup_howdy-rdp_all_2026-12-07-14-05-03_passphrase.json`.
+- Before importing, a dialog shows what will be restored. For a host that already exists, choose 「上書きする」 (overwrite), 「今のホストを残す」 (keep the current one) or 「両方残す」 (keep both).
+- The startup lock is not restored. Turn it on again in settings on the new PC.
+
+## Connection log and log viewer
+
+howdy-rdp records when and where you connected and disconnected. Passwords are never written. Details (Japanese): [connection-log.md](connection-log.md).
+
+- Location: `%APPDATA%\howdy-rdp\logs\connections-YYYY-MM.jsonl` (one file per month). In 「設定」 → 「ログ」 you can change the folder and file name, or turn logging off.
+- While the startup lock is on, the file does not contain the target (display name, host name, port, user name), only the host ID.
+
+「ログ」 (Log) in the host list opens the log viewer.
+
+<!-- Screenshot slot: images/log-viewer.png (the log viewer) -->
+
+- Combine up to three conditions (field; contains / does not contain / equals / regular expression; all (AND) or any (OR)) and a date range.
+- Select a row to see its details below. 「この行をコピー」 (copy this row) and 「この行の生ログをコピー」 (copy this row's raw log) are available.
+- 「表示中の行をコピー」 (copy shown rows) and 「テキストで保存して開く」 (save as text and open) export the original JSON lines, for example to give to an AI.
+- **Target name on hidden (locked) rows:** from 0.1.37 the viewer looks up the current display name from the host list and lets you filter by it. Address and user stay hidden. The name is not written to the file, so raw exports do not include it.
+
+## Settings
+
+| Tab | Items |
+| --- | --- |
+| 「全般」 (General) | Startup lock; Hello (every connection / skip N minutes); built-in storage (number of stored passwords, 「鍵を作り直す…」 recreate key) |
+| 「接続」 (Connection) | Default connection settings (screen size, audio, clipboard, connection speed and so on). Each host can override them |
+| 「ログ」 (Log) | Whether to log, the folder, the file name pattern |
+
+「鍵を作り直す…」 (Recreate key) is for when the Hello key is gone after reinstalling Windows or resetting Hello or the PIN. All stored passwords are deleted and must be entered again.
+
+## Where data is stored, and how it is encrypted
+
+Everything is in `%APPDATA%\howdy-rdp\`.
+
+| File | Contents |
+| --- | --- |
+| `hosts.json` | Host list, groups, tags, colors, notes (no passwords). Fully encrypted when the startup lock is on |
+| `settings.json` | Settings. Plain text. No targets |
+| `vault.json` | Stored passwords, encrypted per host |
+| `hosts-locked-<date-time>.json` | The locked host list, kept when you start with an empty list because you could not open the lock |
+| `logs\` | Connection logs (plain text) |
+
+```mermaid
+flowchart TB
+    subgraph TPM["This PC's TPM (cannot leave the PC)"]
+        K1[Hello key<br>howdy-rdp-vault-v1]
+        K2[Hello key<br>howdy-rdp-hosts-v1]
+    end
+    MP[Master password]
+    PP[Passphrase]
+    K1 -- Hello on each connection --> V[vault.json<br>passwords]
+    K2 -- Hello at startup --> H[hosts.json<br>host list]
+    MP -- typed at startup --> H
+    PP --> B[Backup file]
+    K1 -. if Windows Hello is chosen .-> B
+    S[settings.json<br>plain, no secrets]
+    L[logs<br>plain, no passwords]
+```
+
+## Cautions
+
+- **Always keep the original passwords in another password manager as well.** The built-in storage is "this PC's copy" that protects each connection with Hello.
+- **Hello keys belong to one PC and one user.** They live in the TPM and cannot leave the PC. After a broken or replaced PC, a Windows reinstall, a Hello or PIN reset, or 「鍵を作り直す」, neither stored passwords nor Hello-encrypted backups can be opened.
+- **Keep a passphrase backup file and its passphrase in separate places.** Together they let anyone take out every password. Without the passphrase, nobody can open the file.
+- **If you lose every way to open the startup lock, the host list cannot be recovered.** Back up after turning it on.
+- **Check the certificate warning before you answer it.** Press "No" for a server you do not know.
+- **Unencrypted backups and logs are readable.** Backups contain host and user names; logs written without the startup lock contain targets (never passwords).
+- **`settings.json` and logs are plain text.** They hold no secrets, but they do hold paths such as the log folder.
+- The data folder is `%APPDATA%\howdy-rdp\`. Deleting it removes the host list and the stored passwords.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| A grey screen for a while, then 「接続できませんでした」 (could not connect) | Is the certificate warning hidden (look for "Remote Desktop Connection" on the taskbar)? Is the host name or IP address right? The reason code in the log viewer |
+| Wrong password | 「ホストの設定を編集」 (Edit host settings) on the screen, then 「再接続」 (Reconnect) |
+| The Hello key is gone; stored passwords cannot be read | 「設定」 → 「鍵を作り直す…」, then enter the passwords again, or import a passphrase backup |
+| Forgot the master password | On the lock screen, 「マスターパスワードを忘れたとき」 (forgot the master password) starts with an empty list; then 「インポート…」 a backup |
+| Which host is this log row? | Filter by 「接続先名」 (target name) in the log viewer. The host ID is in the host edit dialog |

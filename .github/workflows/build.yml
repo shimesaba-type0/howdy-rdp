@@ -1,0 +1,160 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    # v1.0.0 のようなタグを付けると、その版でビルドしてリリースを作る (下の release ジョブ)。
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# 既定はリポジトリを読むだけ。書き込み (リリースを作る) は、タグのときの release ジョブだけに与える。
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show tools
+        shell: pwsh
+        run: |
+          dotnet --info
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          & $vswhere -latest -prerelease -products * -format text | Select-String -Pattern 'displayName|installationVersion'
+
+      # バージョンは、タグ (v1.0.0 / v1.0.0-rc.1) のビルドならタグの番号 (1.0.0 / 1.0.0-rc.1)、それ以外は 0.1.<実行番号>。
+      # exe のファイルバージョンは数字だけ (1.0.0.0)。
+      # どのコミットから作ったかも残す。
+      - name: Version
+        id: version
+        shell: pwsh
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -eq 'tag') {
+            # v1.0.0 か、お試し版の v1.0.0-rc.1 の形。お試し版はリリースを「プレリリース」にする (下の release ジョブ)。
+            if ($env:REF_NAME -notmatch '^v((\d+\.\d+\.\d+)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?)$') { throw "タグは v1.0.0 か v1.0.0-rc.1 の形にしてください: $env:REF_NAME" }
+            $version = $Matches[1]
+            $fileVersion = "$($Matches[2]).0"
+          } else {
+            $version = "0.1.$env:RUN_NUMBER"
+            $fileVersion = "$version.0"
+          }
+          $sha = $env:COMMIT_SHA.Substring(0, 7)
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_COMMIT=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_FILE_VERSION=$fileVersion" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "howdy-rdp $version ($sha)"
+
+      - name: Test (core)
+        run: dotnet test tests/HowdyRdp.Core.Tests/HowdyRdp.Core.Tests.csproj -c Release
+
+      # RDP ActiveX の相互運用 (COMReference) は dotnet build では作れないので、
+      # Visual Studio の MSBuild.exe で発行する。
+      - name: Find MSBuild
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild.exe が見つかりません" }
+          & $msbuild -version
+          "MSBUILD_EXE=$msbuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish (win-x64, single exe)
+        shell: pwsh
+        run: |
+          & $env:MSBUILD_EXE src/HowdyRdp.App/HowdyRdp.App.csproj `
+            -restore -t:Publish -nologo -v:minimal `
+            -p:Configuration=Release `
+            -p:RuntimeIdentifier=win-x64 `
+            -p:SelfContained=true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:Version=$env:APP_VERSION `
+            -p:FileVersion=$env:APP_FILE_VERSION `
+            -p:AssemblyVersion=$env:APP_FILE_VERSION `
+            -p:InformationalVersion="$env:APP_VERSION+$env:APP_COMMIT" `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
+            -p:PublishDir="$env:GITHUB_WORKSPACE\publish\"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem publish | Format-Table Name, Length
+          (Get-Item publish\howdy-rdp.exe).VersionInfo | Format-List FileVersion, ProductVersion
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          Get-FileHash publish\howdy-rdp.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  howdy-rdp.exe" } | Out-File publish\SHA256SUMS.txt -Encoding ascii
+          Get-Content publish\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: howdy-rdp-${{ env.APP_VERSION }}-win-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
+
+  # タグ (v1.0.0 など) のときだけ、GitHub のリリースを作り、exe とチェックサムを Assets に置く。
+  # 書き込み権限はこのジョブだけ。リリースは、ランナーにある gh で作る。
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: howdy-rdp-${{ needs.build.outputs.version }}-win-x64
+          path: publish
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          ls -l publish
+          (cd publish && sha256sum -c SHA256SUMS.txt)
+          # リリースの本文に exe の SHA256 を載せる (ダウンロードした exe と、GitHub 上の値を比べられるように)。
+          # コードブロックにすると、GitHub がコピーのボタンを付ける。自動で作る変更点の一覧は、この後ろに付く。
+          hash="$(cut -d ' ' -f 1 publish/SHA256SUMS.txt)"
+          {
+            echo "## SHA256 (howdy-rdp.exe)"
+            echo
+            echo '```text'
+            echo "$hash"
+            echo '```'
+            echo
+            echo "ダウンロードした exe の値と同じか確かめられます。手順は [使い方](https://github.com/$REPO/blob/main/docs/guide.md#入手と起動) にあります。"
+            echo "You can check the downloaded exe against this value. See the [user guide](https://github.com/$REPO/blob/main/docs/guide.en.md#download-and-start)."
+          } > notes.md
+          cat notes.md
+          # v1.0.0-rc.1 のようにハイフンを含むタグは、お試し版としてプレリリースにする。
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt \
+            --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --notes-file notes.md --generate-notes $prerelease
