@@ -156,5 +156,18 @@ jobs:
           # v1.0.0-rc.1 のようにハイフンを含むタグは、お試し版としてプレリリースにする。
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt \
-            --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --notes-file notes.md --generate-notes $prerelease
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            # GitHub のリリース画面でタグと一緒にリリースを作ったとき。そのリリースに exe とチェックサムを足し、
+            # 本文の先頭に SHA256 を入れる (やり直しで二重にならないよう、入っていれば足さない)。
+            gh release view "$TAG" --repo "$REPO" --json body --jq .body > old.md
+            if grep -qF "## SHA256 (howdy-rdp.exe)" old.md; then
+              cp old.md body.md
+            else
+              { cat notes.md; echo; cat old.md; } > body.md
+            fi
+            gh release upload "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt --repo "$REPO" --clobber
+            gh release edit "$TAG" --repo "$REPO" --notes-file body.md $prerelease
+          else
+            gh release create "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt \
+              --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --notes-file notes.md --generate-notes $prerelease
+          fi
