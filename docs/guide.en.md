@@ -63,11 +63,12 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
      (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
      ```
 
-   - **In one go:** these two lines fetch `SHA256SUMS.txt` from GitHub and compare. `True` means the same file, `False` means a different file. For an older version or a pre-release, change `latest/download` to that version's tag, for example `download/v1.0.0`.
+   - **In one go:** these three lines read `SHA256SUMS.txt` from GitHub and compare. Nothing is saved to a file, so this also works on a PC that blocks writing to the folder. If the last line prints `True`, it is the same file; `False` means a different file. For an older version or a pre-release, change `latest/download` to that version's tag, for example `download/v1.0.0`.
 
      ```powershell
-     Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt -OutFile SHA256SUMS.github.txt
-     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash -SimpleMatch -Quiet
+     $c = (Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt).Content
+     if ($c -is [byte[]]) { $c = [Text.Encoding]::ASCII.GetString($c) }
+     $c -match (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
      ```
 
    - Comparing only with a `SHA256SUMS.txt` you downloaded does not catch a case where both files were replaced. Compare with the value on the GitHub page, or fetched straight from GitHub.

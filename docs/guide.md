@@ -61,11 +61,12 @@ howdy-rdp は、RDP のパスワードを Windows Hello で守って保存し、
      (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
      ```
 
-   - **まとめて比べる:** 次の 2 行で、GitHub 上の `SHA256SUMS.txt` を取ってきて比べます。`True` なら同じファイル、`False` なら違うファイルです。最新でない版や、お試し版 (プレリリース) を確かめるときは、`latest/download` を `download/v1.0.0` のように、その版のタグに変えます。
+   - **まとめて比べる:** 次の 3 行で、GitHub 上の `SHA256SUMS.txt` を読み込んで比べます。ファイルには保存しないので、フォルダーへの書き込みが止められている PC でも使えます。最後の行が `True` なら同じファイル、`False` なら違うファイルです。最新でない版や、お試し版 (プレリリース) を確かめるときは、`latest/download` を `download/v1.0.0` のように、その版のタグに変えます。
 
      ```powershell
-     Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt -OutFile SHA256SUMS.github.txt
-     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash -SimpleMatch -Quiet
+     $c = (Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt).Content
+     if ($c -is [byte[]]) { $c = [Text.Encoding]::ASCII.GetString($c) }
+     $c -match (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
      ```
 
    - Assets の `SHA256SUMS.txt` をダウンロードして比べるだけでは、zip といっしょに差し替えられていたときに気づけません。GitHub のページか、GitHub から直接取ってきた値と比べてください。
