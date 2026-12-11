@@ -76,11 +76,11 @@ internal sealed class LogViewerForm : Form
         _directory = directory;
         _nameOf = nameOf;
         Text = $"{Ui.AppName} - 接続ログ";
+        Ui.SetAppIcon(this);
         Size = new Size(1150, 780);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont;
-        ShowIcon = false;
 
         _list.Columns.Add("日時", 150);
         _list.Columns.Add("出来事", 130);

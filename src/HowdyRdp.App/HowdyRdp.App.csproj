@@ -13,6 +13,8 @@
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <ApplicationDefaultFont>Yu Gothic UI, 9pt</ApplicationDefaultFont>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe のアイコン (エクスプローラー、ピン留め)。ウィンドウには同じ絵を埋め込みリソースから付ける (Ui.AppIcon) -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Linux でもコンパイルの確認だけはできるようにする (RDP 部分は除く) -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
@@ -46,6 +48,10 @@
   <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
     <DefineConstants>$(DefineConstants);NO_RDP_COM</DefineConstants>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="HowdyRdp.App.app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HowdyRdp.Core\HowdyRdp.Core.csproj" />
