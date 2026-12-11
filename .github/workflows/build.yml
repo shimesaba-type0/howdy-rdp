@@ -102,20 +102,40 @@ jobs:
           Get-ChildItem publish | Format-Table Name, Length
           (Get-Item publish\howdy-rdp.exe).VersionInfo | Format-List FileVersion, ProductVersion
 
-      - name: Checksum
+      # 配る形: howdy-rdp-<版>-win-x64.zip (中身は howdy-rdp.exe・LICENSE・README.md)。
+      # SHA256SUMS.txt は zip に対して取る。
+      - name: Package (zip) and checksum
         shell: pwsh
         run: |
-          Get-FileHash publish\howdy-rdp.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  howdy-rdp.exe" } | Out-File publish\SHA256SUMS.txt -Encoding ascii
-          Get-Content publish\SHA256SUMS.txt
+          $name = "howdy-rdp-$env:APP_VERSION-win-x64"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item publish\howdy-rdp.exe, LICENSE, README.md -Destination $stage
+          New-Item -ItemType Directory -Path package | Out-Null
+          Compress-Archive -Path "$stage\*" -DestinationPath "package\$name.zip" -CompressionLevel Optimal
+          Get-FileHash "package\$name.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $name.zip" } | Out-File package\SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem package | Format-Table Name, Length
+          Get-Content package\SHA256SUMS.txt
+          "APP_PACKAGE=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # 試すためのビルド (Actions の Artifacts から入手)。中身は zip と同じ 3 ファイル。
       - uses: actions/upload-artifact@v7
         with:
           name: howdy-rdp-${{ env.APP_VERSION }}-win-x64
-          path: publish/
+          path: ${{ runner.temp }}/${{ env.APP_PACKAGE }}/
           if-no-files-found: error
           retention-days: 14
 
-  # タグ (v1.0.0 など) のときだけ、GitHub のリリースを作り、exe とチェックサムを Assets に置く。
+      # リリースに置く zip と SHA256SUMS.txt (タグのときだけ)。
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: release-${{ env.APP_PACKAGE }}
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
+
+  # タグ (v1.0.0 など) のときだけ、GitHub のリリースを作り、zip とチェックサムを Assets に置く。
   # 書き込み権限はこのジョブだけ。リリースは、ランナーにある gh で作る。
   release:
     needs: build
@@ -127,8 +147,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: howdy-rdp-${{ needs.build.outputs.version }}-win-x64
-          path: publish
+          name: release-howdy-rdp-${{ needs.build.outputs.version }}-win-x64
+          path: package
 
       - name: Create release
         env:
@@ -137,37 +157,39 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -eu
-          ls -l publish
-          (cd publish && sha256sum -c SHA256SUMS.txt)
-          # リリースの本文に exe の SHA256 を載せる (ダウンロードした exe と、GitHub 上の値を比べられるように)。
+          zip="howdy-rdp-${TAG#v}-win-x64.zip"
+          ls -l package
+          test -f "package/$zip"
+          (cd package && sha256sum -c SHA256SUMS.txt)
+          # リリースの本文に zip の SHA256 を載せる (ダウンロードした zip と、GitHub 上の値を比べられるように)。
           # コードブロックにすると、GitHub がコピーのボタンを付ける。自動で作る変更点の一覧は、この後ろに付く。
-          hash="$(cut -d ' ' -f 1 publish/SHA256SUMS.txt)"
+          hash="$(cut -d ' ' -f 1 package/SHA256SUMS.txt)"
           {
-            echo "## SHA256 (howdy-rdp.exe)"
+            echo "## SHA256 ($zip)"
             echo
             echo '```text'
             echo "$hash"
             echo '```'
             echo
-            echo "ダウンロードした exe の値と同じか確かめられます。手順は [使い方](https://github.com/$REPO/blob/main/docs/guide.md#入手と起動) にあります。"
-            echo "You can check the downloaded exe against this value. See the [user guide](https://github.com/$REPO/blob/main/docs/guide.en.md#download-and-start)."
+            echo "ダウンロードした zip の値と同じか確かめられます。手順は [使い方](https://github.com/$REPO/blob/main/docs/guide.md#入手と起動) にあります。"
+            echo "You can check the downloaded zip against this value. See the [user guide](https://github.com/$REPO/blob/main/docs/guide.en.md#download-and-start)."
           } > notes.md
           cat notes.md
           # v1.0.0-rc.1 のようにハイフンを含むタグは、お試し版としてプレリリースにする。
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            # GitHub のリリース画面でタグと一緒にリリースを作ったとき。そのリリースに exe とチェックサムを足し、
+            # GitHub のリリース画面でタグと一緒にリリースを作ったとき。そのリリースに zip とチェックサムを足し、
             # 本文の先頭に SHA256 を入れる (やり直しで二重にならないよう、入っていれば足さない)。
             gh release view "$TAG" --repo "$REPO" --json body --jq .body > old.md
-            if grep -qF "## SHA256 (howdy-rdp.exe)" old.md; then
+            if grep -qF "## SHA256 ($zip)" old.md; then
               cp old.md body.md
             else
               { cat notes.md; echo; cat old.md; } > body.md
             fi
-            gh release upload "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt --repo "$REPO" --clobber
+            gh release upload "$TAG" "package/$zip" package/SHA256SUMS.txt --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --notes-file body.md $prerelease
           else
-            gh release create "$TAG" publish/howdy-rdp.exe publish/SHA256SUMS.txt \
+            gh release create "$TAG" "package/$zip" package/SHA256SUMS.txt \
               --repo "$REPO" --verify-tag --title "howdy-rdp $TAG" --notes-file notes.md --generate-notes $prerelease
           fi

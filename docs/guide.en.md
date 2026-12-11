@@ -54,26 +54,29 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 ### Download and start
 
-1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download `howdy-rdp.exe` under **Assets**.
+1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download the zip under **Assets** (`howdy-rdp-<version>-win-x64.zip`, for example `howdy-rdp-1.0.0-win-x64.zip`). It contains `howdy-rdp.exe`, `LICENSE` and `README.md`.
    - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-0.1.<number>-win-x64`). They need a GitHub sign-in and expire after a while.
-2. **(Optional) Check the file:** you can check that the downloaded exe is the same file that is published on GitHub. Open PowerShell in the download folder and use either way:
-   - **By eye:** copy the 64 characters that this line prints, open the release page on GitHub, and paste them into the browser's search (Ctrl+F). If it finds the value under "SHA256 (howdy-rdp.exe)", it is the same file (browser search ignores upper and lower case).
+2. **(Optional) Check the file:** you can check that the downloaded zip is the same file that is published on GitHub. Open PowerShell in the download folder and use either way. Change the file name in the commands (`howdy-rdp-1.0.0-win-x64.zip`) to the one you downloaded.
+   - **By eye:** copy the 64 characters that this line prints, open the release page on GitHub, and paste them into the browser's search (Ctrl+F). If it finds the value under "SHA256 (howdy-rdp-1.0.0-win-x64.zip)", it is the same file (browser search ignores upper and lower case).
 
      ```powershell
-     (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+     (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
      ```
 
-   - **In one go:** these two lines fetch `SHA256SUMS.txt` from GitHub and compare. `True` means the same file, `False` means a different file. For an older version, change `latest/download` to, for example, `download/v1.0.0`.
+   - **In one go:** these two lines fetch `SHA256SUMS.txt` from GitHub and compare. `True` means the same file, `False` means a different file. For an older version or a pre-release, change `latest/download` to that version's tag, for example `download/v1.0.0`.
 
      ```powershell
      Invoke-WebRequest -UseBasicParsing https://github.com/shimesaba-type0/howdy-rdp/releases/latest/download/SHA256SUMS.txt -OutFile SHA256SUMS.github.txt
-     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash -SimpleMatch -Quiet
+     Select-String -Path .\SHA256SUMS.github.txt -Pattern (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash -SimpleMatch -Quiet
      ```
 
    - Comparing only with a `SHA256SUMS.txt` you downloaded does not catch a case where both files were replaced. Compare with the value on the GitHub page, or fetched straight from GitHub.
-3. Run `howdy-rdp.exe`. No installation is needed (a single file that includes the .NET runtime).
+3. Right-click the zip → "Extract All" (「すべて展開」) and extract it to any folder (for example `Documents\howdy-rdp`). No installation is needed.
+   - Settings and the host list are in `%APPDATA%\howdy-rdp\`. Moving or deleting the extracted folder does not lose your data.
+   - To update, extract the new zip and replace `howdy-rdp.exe` (close howdy-rdp first).
+4. Run `howdy-rdp.exe` in the extracted folder (a single file that includes the .NET runtime).
    - The exe is not signed, so the first time SmartScreen shows "Windows protected your PC" (「Windows によって PC が保護されました」). If you checked the file as above, press "More info" (「詳細情報」) and then "Run anyway" (「実行」). It does not appear again.
-4. The version appears in the window title: `howdy-rdp <version> - ホスト一覧` (host list).
+5. The version appears in the window title: `howdy-rdp <version> - ホスト一覧` (host list).
 
 ## The host list window
 
