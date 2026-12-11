@@ -62,6 +62,7 @@ internal sealed class MainForm : Form
         };
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
+        Ui.SetAppIcon(this);
         Size = new Size(1100, 600);
         MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
         StartPosition = FormStartPosition.CenterScreen;

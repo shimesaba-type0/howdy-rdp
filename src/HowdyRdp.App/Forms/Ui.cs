@@ -14,6 +14,27 @@ internal static class Ui
         .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
         .FirstOrDefault()?.InformationalVersion ?? AppVersion;
 
+    /// <summary>
+    /// アプリのアイコン (重なった窓と指紋)。タイトル バーとタスク バーに出す。
+    /// 16〜256px の絵が入っていて、Windows が大きさに合う絵を選ぶ。
+    /// </summary>
+    public static Icon? AppIcon { get; } = LoadAppIcon();
+
+    private static Icon? LoadAppIcon()
+    {
+        using var stream = typeof(Ui).Assembly.GetManifestResourceStream("HowdyRdp.App.app.ico");
+        return stream is null ? null : new Icon(stream);
+    }
+
+    /// <summary>画面にアプリのアイコンを付ける (読めなければ Windows の既定のまま)。</summary>
+    public static void SetAppIcon(Form form)
+    {
+        if (AppIcon is { } icon)
+        {
+            form.Icon = icon;
+        }
+    }
+
     private static string ReadVersion()
     {
         var info = typeof(Ui).Assembly
@@ -78,6 +99,7 @@ internal static class Ui
     public static void SetupDialog(Form form, string title)
     {
         form.Text = title;
+        SetAppIcon(form);
         form.FormBorderStyle = FormBorderStyle.FixedDialog;
         form.MaximizeBox = false;
         form.MinimizeBox = false;

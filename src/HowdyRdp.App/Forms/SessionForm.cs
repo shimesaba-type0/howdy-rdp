@@ -27,6 +27,7 @@ internal sealed class SessionForm : Form
     {
         _windows = windows;
         Text = $"{Ui.AppName} - セッション";
+        Ui.SetAppIcon(this);
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; // リモートの画面はピクセルで合わせる
 
