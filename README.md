@@ -22,12 +22,14 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 > [!IMPORTANT]
 > **前提:** Windows 11 (x64) で、Windows Hello (顔・指紋・PIN) のどれか 1 つ以上を有効にしておいてください (設定 → アカウント → サインイン オプション)。Hello がないと、パスワードを保存も取り出しもできません。
 
-1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の `howdy-rdp.exe` をダウンロードします。バージョンはホスト一覧のタイトルにも出ます。どのコミットのビルドかは、exe のプロパティ (詳細) の製品バージョンと接続ログに残ります。
+1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の zip (`howdy-rdp-<バージョン>-win-x64.zip`、例: `howdy-rdp-1.0.0-win-x64.zip`) をダウンロードします。中身は `howdy-rdp.exe`・`LICENSE`・`README.md` です。
    - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
-2. （任意）GitHub で公開しているファイルと同じかを確かめます。PowerShell で `(Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash` を実行して値をコピーし、リリースページを開いてブラウザーの検索 (Ctrl+F) に貼り付けます。本文の「SHA256 (howdy-rdp.exe)」に当たれば同じです。PowerShell だけで比べる方法は[使い方](docs/guide.md#入手と起動)にあります。
-3. `howdy-rdp.exe` を実行します。インストールは要りません (.NET ランタイム込みの 1 ファイル)。
+2. （任意）GitHub で公開しているファイルと同じかを確かめます。ダウンロードしたフォルダーで PowerShell を開き、`(Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash` を実行して (ファイル名はダウンロードしたものに合わせます) 値をコピーし、リリースページを開いてブラウザーの検索 (Ctrl+F) に貼り付けます。本文の「SHA256 (howdy-rdp-1.0.0-win-x64.zip)」に当たれば同じです。PowerShell だけで比べる方法は[使い方](docs/guide.md#入手と起動)にあります。
+3. zip を右クリック →「すべて展開」で、好きなフォルダーに展開します (例: `ドキュメント\howdy-rdp`)。インストールは要りません。
+   - 設定とホスト一覧は `%APPDATA%\howdy-rdp\` にあるので、展開先を移しても、新しい版の exe に置き換えても消えません。
+4. 展開したフォルダーの `howdy-rdp.exe` を実行します (.NET ランタイム込みの 1 ファイル)。バージョンはホスト一覧のタイトルにも出ます。どのコミットのビルドかは、exe のプロパティ (詳細) の製品バージョンと接続ログに残ります。
    - 署名していない exe なので、初回は SmartScreen の「Windows によって PC が保護されました」が出ます。「詳細情報」→「実行」で起動します。
-4. 「追加」でホストを登録します。保管先が「内蔵」なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
+5. 「追加」でホストを登録します。保管先が「内蔵」なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
 
 ## データの置き場所
 
@@ -86,7 +88,7 @@ v1 に入る機能です。
 - **バックアップ:** すべて・ホスト一覧だけ・設定だけ。パスフレーズか Hello で暗号化できます。
 - **接続ログとログビューアー。**
 
-実機での確認がすんだら、PR #1 をマージし、`v1.0.0` のタグを付けて、GitHub の Release に exe を置きます。
+v1.0.0 から、GitHub の Releases に zip (`howdy-rdp-<バージョン>-win-x64.zip`) で置きます。
 
 ### v1 のあと (決まっていること)
 

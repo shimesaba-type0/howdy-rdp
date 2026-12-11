@@ -54,21 +54,23 @@
 > Windows Hello が ないと、パスワードを しまう ことも 出す ことも できません。
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) の ページを ひらきます。
-   - いちばん 上の 新しい ものの **Assets** から、`howdy-rdp.exe` を ダウンロードします。
+   - いちばん 上の 新しい ものの **Assets** から、zip の ファイル (`howdy-rdp-1.0.0-win-x64.zip` の ような 名前) を ダウンロードします。
 2. （任意）ダウンロードした ファイルが、GitHub に ある ものと おなじか たしかめます。
-   - ダウンロードした フォルダーで PowerShell を ひらいて、下の 1 行を うちます。
+   - ダウンロードした フォルダーで PowerShell を ひらいて、下の 1 行を うちます。ファイルの 名前は、ダウンロードした ものに あわせます。
    - 出てきた 英数字 (64 文字) を コピーします。
    - GitHub の リリースの ページを ひらいて、「Ctrl + F」(さがす) に はりつけます。
-   - 「SHA256 (howdy-rdp.exe)」の ところが 見つかれば、だいじょうぶです。
+   - 「SHA256 (howdy-rdp-1.0.0-win-x64.zip)」の ところが 見つかれば、だいじょうぶです。
 
    ```powershell
-   (Get-FileHash .\howdy-rdp.exe -Algorithm SHA256).Hash
+   (Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash
    ```
 
-3. `howdy-rdp.exe` を ひらきます。インストールは いりません。
+3. zip を 右クリックして 「すべて展開」を おします。すきな フォルダーに 出します。インストールは いりません。
+   - 設定や ホストの 一覧は べつの ところ (`%APPDATA%\howdy-rdp\`) に あります。フォルダーを うごかしても きえません。
+4. 出てきた フォルダーの `howdy-rdp.exe` を ひらきます。
    - さいしょに 「Windows によって PC が保護されました」と 出ます (SmartScreen)。この ツールには 署名 (だれが 作ったかの しるし) が ないからです。
    - 2. で たしかめた ファイルなら、「詳細情報」を おして、「実行」を おします。つぎからは 出ません。
-4. 「追加」で ホストを ふやします。
+5. 「追加」で ホストを ふやします。
 
 ## ホストを ふやす
 

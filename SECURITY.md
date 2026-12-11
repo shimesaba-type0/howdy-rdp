@@ -27,7 +27,7 @@ Use **Security → Report a vulnerability** on this repository (GitHub private v
 - Windows Hello の確認を通らずに、内蔵の保管庫 (`%APPDATA%\howdy-rdp\vault.json`) からパスワードを取り出せる
 - パスワードがファイル、ログ、Windows の資格情報マネージャーなどに平文で残る
 - KeePassXC など外部の保管先との連携で、意図しない相手にパスワードが渡る
-- 配布している exe やビルドの手順 (GitHub Actions) の問題
+- 配布している zip・exe やビルドの手順 (GitHub Actions) の問題
 
 対象外 / Out of scope:
 
