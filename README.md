@@ -57,7 +57,7 @@ Windows 標準の暗号化 (DPAPI) の前に Hello を出すだけの方法は�
 ## 開発
 
 ```
-src/HowdyRdp.Core        OS に依存しない部分 (ホスト一覧、保管庫の暗号化、保管先)。Linux でもビルドとテストができる
+src/HowdyRdp.Core        OS に依存しない部分 (ホスト一覧、保管庫の暗号化、保管先、接続までの流れ、接続ログ、バックアップ)。Linux でもビルドとテストができる
 src/HowdyRdp.App         WinForms の画面、RDP ActiveX、Windows Hello
 tests/HowdyRdp.Core.Tests
 ```
@@ -92,7 +92,6 @@ v1.0.0 から、GitHub の Releases に zip (`howdy-rdp-<バージョン>-win-x6
 
 ### v1 のあと (決まっていること)
 
-- **中身の整理:** 接続までの流れ (Hello → パスワードの取り出し → 接続 → ログ) を、ホスト一覧の画面 (`MainForm`) から `HowdyRdp.Core` へ移します。テストしやすくするためです。
 - **KeePassXC 連携 (オプション):** KeePassXC からパスワードを取り出す (ブラウザー連携のプロトコルで、`rdp://ホスト名` のエントリを探す)。使わなくても、内蔵の保管庫だけで使えます。
 
 ### 検討中
