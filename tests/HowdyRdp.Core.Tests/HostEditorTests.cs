@@ -203,6 +203,22 @@ public class HostEditorTests
     }
 
     [Fact]
+    public async Task Edit_from_failed_session_declined_at_first_key_logs_not_saved()
+    {
+        using var s = new Setup();
+        var host = Setup.NewHost();
+        await s.Editor.AddAsync(host, "", s.ConfirmFirstKey);
+        s.FirstKeyOk = false;
+
+        var save = await s.Editor.ApplyEditAsync(host, "right", fromFailedSession: true, s.ConfirmFirstKey);
+
+        Assert.Equal(VaultSaveStatus.Declined, save!.Status);
+        var row = Assert.Single(s.LogRows());
+        Assert.Equal(HostEditor.ReenteredNotSavedMessage, row.Message);
+        Assert.False(s.Vault.IsInitialized);
+    }
+
+    [Fact]
     public async Task Edit_from_host_list_writes_no_log()
     {
         using var s = new Setup();

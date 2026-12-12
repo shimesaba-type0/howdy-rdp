@@ -501,7 +501,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         UseWaitCursor = true;
         try
         {
-            ShowSaveResult(await _editor.AddAsync(form.Host, form.NewPassword, ConfirmFirstKey));
+            ShowSaveResult(await _editor.AddAsync(form.Host, form.NewPassword, ConfirmFirstKeyWithoutWaitCursor));
         }
         finally
         {
@@ -539,7 +539,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         UseWaitCursor = true;
         try
         {
-            ShowSaveResult(await _editor.ApplyEditAsync(form.Host, form.NewPassword, fromFailedSession: !ReferenceEquals(owner, this), ConfirmFirstKey));
+            ShowSaveResult(await _editor.ApplyEditAsync(form.Host, form.NewPassword, fromFailedSession: !ReferenceEquals(owner, this), ConfirmFirstKeyWithoutWaitCursor));
         }
         finally
         {
@@ -724,6 +724,20 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         await RunVaultOperationAsync(() => _vault.ResetAsync(), "鍵を作り直しました。");
         UpdateStatus();
+    }
+
+    /// <summary>保存中は待ちのカーソルを出すが、はじめての鍵の説明を読むあいだは戻しておく。</summary>
+    private bool ConfirmFirstKeyWithoutWaitCursor()
+    {
+        UseWaitCursor = false;
+        try
+        {
+            return ConfirmFirstKey();
+        }
+        finally
+        {
+            UseWaitCursor = true;
+        }
     }
 
     private bool ConfirmFirstKey() => Ui.Confirm(
