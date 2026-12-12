@@ -1,4 +1,5 @@
 using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Connecting;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
 
@@ -15,7 +16,7 @@ internal sealed class SessionWindows
     private readonly Func<HostEntry, RdpSessionControl, Task> _reconnect;
     private readonly Func<HostEntry, IWin32Window, Task<bool>> _editHost;
     private readonly Action<string> _status;
-    private readonly ConnectionLog _log;
+    private readonly SessionLog _log;
     private readonly Func<HostEntry, HostLook> _look;
 
     /// <param name="reconnect">そのタブで再接続する (パスワードは取り出し直す)。</param>
@@ -25,7 +26,7 @@ internal sealed class SessionWindows
         _reconnect = reconnect;
         _editHost = editHost;
         _status = status;
-        _log = log;
+        _log = new SessionLog(log);
         _look = look ?? (_ => HostLook.None);
     }
 
@@ -60,54 +61,37 @@ internal sealed class SessionWindows
         var session = new RdpSessionControl(host, options);
         session.Connecting += (_, _) =>
         {
-            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connecting, session.Host, session.ConnectionId));
+            _log.Connecting(session.Host, session.ConnectionId);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.Reached += (_, _) =>
-            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Reached, session.Host, session.ConnectionId));
+            _log.Reached(session.Host, session.ConnectionId);
         session.ServerWarningShown += (_, _) =>
         {
             _status($"{session.Host.Title}: 接続先の確認の画面が出ています。");
-            _log.Write(ConnectionLogEntry.For(ConnectionEvents.ServerWarningShown, session.Host, session.ConnectionId));
+            _log.ServerWarningShown(session.Host, session.ConnectionId);
         };
         session.ServerWarningClosed += (_, _) =>
-            _log.Write(ConnectionLogEntry.For(ConnectionEvents.ServerWarningClosed, session.Host, session.ConnectionId));
+            _log.ServerWarningClosed(session.Host, session.ConnectionId);
         session.LoggedIn += (_, _) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: false);
             _status($"{session.Host.Title} にログオンしました。");
-            _log.Write(ConnectionLogEntry.For(ConnectionEvents.Connected, session.Host, session.ConnectionId));
+            _log.Connected(session.Host, session.ConnectionId);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.Disconnected += (_, message) =>
         {
             FormOf(session)?.RefreshSession(session, disconnected: true);
-            _status($"{session.Host.Title}: {message.Replace('\n', ' ')}");
-            var entry = ConnectionLogEntry.For(
-                session.LoggedInAt is null ? ConnectionEvents.Failed : ConnectionEvents.Disconnected,
-                session.Host,
-                session.ConnectionId);
-            entry.Reason = session.LastDisconnectReason;
-            if (session.LastExtendedReason != 0)
-            {
-                entry.ExtendedReason = session.LastExtendedReason;
-            }
-            if (session.LastLogonFailure != RdpLogonFailure.None)
-            {
-                entry.LogonFailure = session.LastLogonFailure.ToString();
-            }
-
-            entry.Message = message.Replace('\n', ' ');
-            entry.DurationSeconds = DurationOf(session);
-            _log.Write(entry);
+            _status($"{session.Host.Title}: {SessionLog.OneLine(message)}");
+            _log.Disconnected(
+                new SessionEnd(session.Host, session.ConnectionId, session.LoggedInAt, session.LastDisconnectReason, session.LastExtendedReason, session.LastLogonFailure),
+                message);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.Closed += (_, _) =>
         {
-            var entry = ConnectionLogEntry.For(ConnectionEvents.Closed, session.Host, session.ConnectionId);
-            entry.Message = session.LoggedInAt is null ? "接続の途中でタブやウィンドウを閉じました。" : "タブやウィンドウを閉じて切断しました。";
-            entry.DurationSeconds = DurationOf(session);
-            _log.Write(entry);
+            _log.Closed(session.Host, session.ConnectionId, session.LoggedInAt);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
         };
         session.ReconnectRequested += async (_, _) =>
@@ -195,9 +179,6 @@ internal sealed class SessionWindows
         _forms.Add(form);
         return form;
     }
-
-    private static long? DurationOf(RdpSessionControl session) =>
-        session.LoggedInAt is { } at ? (long)(DateTimeOffset.Now - at).TotalSeconds : null;
 
     private static SessionForm? FormOf(RdpSessionControl session) =>
         session.IsDisposed ? null : session.FindForm() as SessionForm;
