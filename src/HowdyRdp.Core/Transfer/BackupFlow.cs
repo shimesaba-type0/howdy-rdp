@@ -119,6 +119,7 @@ public sealed class BackupFlow
             {
                 var plain = await _vault.ExportPlainAsync(HostIds()).ConfigureAwait(true);
                 doc.PasswordsForPassphrase = plain.ToDictionary(p => p.Key.ToString("D"), p => p.Value);
+                plain.Clear();
             }
 
             var passphrase = choices.Passphrase;
@@ -235,9 +236,23 @@ public sealed class BackupFlow
             {
                 try
                 {
-                    var count = doc.PasswordsForPassphrase is not null
-                        ? await _vault.ImportPlainAsync(HostImporter.MapPlainPasswords(doc, result)).ConfigureAwait(true)
-                        : await _vault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap).ConfigureAwait(true);
+                    int count;
+                    if (doc.PasswordsForPassphrase is not null)
+                    {
+                        var plain = HostImporter.MapPlainPasswords(doc, result);
+                        try
+                        {
+                            count = await _vault.ImportPlainAsync(plain).ConfigureAwait(true);
+                        }
+                        finally
+                        {
+                            plain.Clear();
+                        }
+                    }
+                    else
+                    {
+                        count = await _vault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap).ConfigureAwait(true);
+                    }
                     message += $"\nパスワードを {count} 件戻しました。";
                 }
                 catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)

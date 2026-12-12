@@ -214,6 +214,45 @@ public class BackupFlowTests
     }
 
     [Fact]
+    public async Task Restoring_settings_drops_the_remembered_hello()
+    {
+        using var a = new Pc();
+        var host = await a.AddHostAsync(Secret);
+        var settings = a.Settings.Current;
+        settings.HelloSkipMinutes = 15;
+        a.Settings.Save(settings);
+        a.Vault.SkipDuration = TimeSpan.FromMinutes(15);
+        await a.Vault.GetPasswordAsync(host.Id);
+        var signs = a.Keys.SignCount;
+        await a.Vault.GetPasswordAsync(host.Id);
+        Assert.Equal(signs, a.Keys.SignCount);
+
+        var path = a.PathOf("s.json");
+        await a.Flow.ExportAsync(path, new ExportChoices(BackupKind.Settings, ExportProtection.None, false, null));
+        var opened = await a.Flow.OpenAsync(path, () => null);
+        await a.Flow.ApplyAsync(opened.Document!, new ImportChoices(false, ImportConflictMode.Overwrite, true, false));
+        await a.Vault.GetPasswordAsync(host.Id);
+
+        Assert.True(a.Keys.SignCount > signs);
+    }
+
+    [Fact]
+    public async Task Hello_backup_restores_passwords_on_the_same_pc()
+    {
+        using var a = new Pc();
+        var host = await a.AddHostAsync(Secret);
+        var path = a.PathOf("hello.json");
+        await a.Flow.ExportAsync(path, new ExportChoices(BackupKind.All, ExportProtection.Hello, true, null));
+        a.Vault.Remove(host.Id);
+
+        var opened = await a.Flow.OpenAsync(path, () => null);
+        var message = await a.Flow.ApplyAsync(opened.Document!, new ImportChoices(true, ImportConflictMode.Overwrite, false, true));
+
+        Assert.Contains("パスワードを 1 件戻しました。", message);
+        Assert.Equal(Secret, await a.Vault.GetPasswordAsync(host.Id));
+    }
+
+    [Fact]
     public async Task Restoring_passwords_hello_cancelled_keeps_hosts_and_says_so()
     {
         using var a = new Pc();
