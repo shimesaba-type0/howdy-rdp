@@ -22,6 +22,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly IVaultKeyProvider _hostLockKeys;
     private readonly ConnectFlow _connect;
     private readonly HostEditor _editor;
+    private readonly BackupFlow _backup;
 
     private readonly HostListBox _list = new() { Dock = DockStyle.Fill };
     private readonly HostDetailPanel _detail = new() { Dock = DockStyle.Right, Width = 360 };
@@ -49,6 +50,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _vault = vault;
         _connect = new ConnectFlow(hosts, sources, vault, log);
         _editor = new HostEditor(hosts, vault, log);
+        _backup = new BackupFlow(hosts, vault, settings, log, Ui.BuildVersion);
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
         _windows.SessionsChanged += (_, _) =>
@@ -756,8 +758,8 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private async Task ExportAsync()
     {
-        var passwords = _vault.ExportEncrypted(_hosts.All.Select(h => h.Id));
-        using var form = new ExportForm(_hosts.All.Count, _hosts.Groups.Count, passwords?.Items.Count ?? 0);
+        var savedPasswords = _backup.SavedPasswordCount;
+        using var form = new ExportForm(_hosts.All.Count, _hosts.Groups.Count, savedPasswords);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -775,11 +777,10 @@ internal sealed class MainForm : Form, IConnectPrompts
             return;
         }
 
-        var withHosts = form.Kind != BackupKind.Settings;
-        var withPlain = withHosts && form.IncludePasswords && form.Protection == ExportProtection.Passphrase;
-        if (withPlain && !Ui.Confirm(
+        var choices = new ExportChoices(form.Kind, form.Protection, form.IncludePasswords, form.Passphrase);
+        if (choices.PutsPlainPasswords && !Ui.Confirm(
                 this,
-                $"パスワード ({passwords!.Items.Count} 件) の中身を、パスフレーズで暗号化したファイルに入れます。\n\n" +
+                $"パスワード ({savedPasswords} 件) の中身を、パスフレーズで暗号化したファイルに入れます。\n\n" +
                 "・このファイルとパスフレーズがあれば、どの PC でも全部のパスワードを取り出せます。\n" +
                 "・ファイルとパスフレーズは別々の場所に保管してください。\n" +
                 "・取り出すために、このあと Windows Hello の確認が出ます。\n\n続けますか?",
@@ -788,43 +789,27 @@ internal sealed class MainForm : Form, IConnectPrompts
             return;
         }
 
-        var doc = HostImporter.CreateBackup(
-            form.Kind,
-            _hosts,
-            withHosts && form.IncludePasswords && !withPlain ? passwords : null,
-            BackupSettings.From(_settings.Current, _hosts.Lock),
-            Ui.BuildVersion);
+        ExportOutcome outcome;
+        UseWaitCursor = true;
         try
         {
-            UseWaitCursor = true;
-            if (withPlain)
-            {
-                var plain = await _vault.ExportPlainAsync(_hosts.All.Select(h => h.Id));
-                doc.PasswordsForPassphrase = plain.ToDictionary(p => p.Key.ToString("D"), p => p.Value);
-            }
-
-            var passphrase = form.Passphrase;
-            await Task.Run(() => HostExportFile.WriteAsync(save.FileName, doc, form.Protection, passphrase, _vault.KeyProvider));
-            var passwordCount = doc.PasswordsForPassphrase?.Count ?? doc.Passwords?.Items.Count ?? 0;
-            var what = !withHosts
-                ? "設定"
-                : (form.IncludePasswords ? $"ホスト {doc.Hosts.Count} 件とパスワード {passwordCount} 件" : $"ホスト {doc.Hosts.Count} 件")
-                  + (doc.HasSettings ? "と設定" : "");
-            UpdateStatus($"{what}をエクスポートしました。");
-            Ui.Info(this, $"{what}をエクスポートしました。\n{save.FileName}");
-        }
-        catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
-        {
-            UpdateStatus("本人確認がキャンセルされたので、エクスポートしていません。");
-        }
-        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        {
-            Ui.Error(this, $"エクスポートできませんでした。\n{ex.Message}");
+            outcome = await _backup.ExportAsync(save.FileName, choices);
         }
         finally
         {
-            doc.PasswordsForPassphrase?.Clear();
             UseWaitCursor = false;
+        }
+
+        if (outcome.ErrorText is { } error)
+        {
+            Ui.Error(this, error);
+            return;
+        }
+
+        UpdateStatus(outcome.StatusText);
+        if (outcome.Status == BackupStatus.Done)
+        {
+            Ui.Info(this, $"{outcome.StatusText}\n{save.FileName}");
         }
     }
 
@@ -840,108 +825,55 @@ internal sealed class MainForm : Form, IConnectPrompts
             return;
         }
 
-        HostExportDocument doc;
+        BackupOpenOutcome opened;
+        UseWaitCursor = true;
         try
         {
-            var content = HostExportFile.Read(open.FileName);
-            if (content.Document is not null)
+            opened = await _backup.OpenAsync(open.FileName, () =>
             {
-                doc = content.Document;
-            }
-            else if (content.Encrypted is { Protection: ExportProtection.Passphrase } env)
-            {
+                // パスフレーズを入れるあいだは、待ちのカーソルを戻しておく
+                UseWaitCursor = false;
                 var pass = Ui.Prompt(this, "バックアップから戻す", "このファイルのパスフレーズ", secret: true);
-                if (pass is null)
-                {
-                    return;
-                }
-
                 UseWaitCursor = true;
-                doc = await Task.Run(() => HostExportFile.DecryptWithPassphrase(env, pass));
-            }
-            else
-            {
-                UseWaitCursor = true;
-                doc = await HostExportFile.DecryptWithHelloAsync(content.Encrypted!, _vault.KeyProvider);
-            }
-        }
-        catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
-        {
-            UpdateStatus("本人確認がキャンセルされたので、インポートしていません。");
-            return;
-        }
-        catch (System.Security.Cryptography.CryptographicException)
-        {
-            Ui.Error(this, "ファイルを開けませんでした。パスフレーズが違うか、この PC の鍵では開けないファイルです (Hello で暗号化したものは、暗号化した PC でしか開けません)。");
-            return;
-        }
-        catch (Exception ex) when (ex is VaultKeyException or IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            Ui.Error(this, $"ファイルを読めませんでした。\n{ex.Message}");
-            return;
+                return pass;
+            });
         }
         finally
         {
             UseWaitCursor = false;
         }
 
-        var settingsNotes = doc.HasSettings ? doc.Settings!.Notes(_hosts.Lock, Directory.Exists) : [];
-        using var form = new ImportForm(HostImporter.Preview(_hosts, doc), doc.ExportedAt, doc.PasswordsForPassphrase is { Count: > 0 }, settingsNotes);
-        if (form.ShowDialog(this) != DialogResult.OK)
+        if (opened.ErrorText is { } error)
         {
-            doc.PasswordsForPassphrase?.Clear();
+            Ui.Error(this, error);
             return;
         }
 
-        var lines = new List<string>();
-        var result = new ImportResult();
-        if (form.RestoreHosts)
+        if (opened.Document is not { } doc)
         {
-            result = HostImporter.Apply(_hosts, doc, form.Mode);
-            lines.Add($"ホストを {result.Added} 件追加、{result.Replaced} 件上書き、{result.Skipped} 件そのままにしました。");
-            if (result.GroupsAdded > 0)
-            {
-                lines.Add($"グループを {result.GroupsAdded} 件追加しました。");
-            }
+            UpdateStatus(opened.StatusText);
+            return;
         }
 
-        if (form.RestoreSettings)
+        var settingsNotes = _backup.SettingsNotes(doc);
+        using var form = new ImportForm(_backup.Preview(doc), doc.ExportedAt, doc.PasswordsForPassphrase is { Count: > 0 }, settingsNotes);
+        if (form.ShowDialog(this) != DialogResult.OK)
         {
-            var settings = _settings.Current;
-            doc.Settings!.ApplyTo(settings, Directory.Exists);
-            _settings.Save(settings);
-            _log.Configure(_settings.Current.Log);
-            lines.Add("設定を戻しました。");
-            lines.AddRange(settingsNotes);
+            BackupFlow.Discard(doc);
+            return;
         }
 
-        var message = string.Join("\n", lines);
-
-        if (form.RestorePasswords && (doc.Passwords is not null || doc.PasswordsForPassphrase is not null) && result.PasswordMap.Count > 0)
+        string message;
+        UseWaitCursor = true;
+        try
         {
-            try
-            {
-                UseWaitCursor = true;
-                var count = doc.PasswordsForPassphrase is not null
-                    ? await _vault.ImportPlainAsync(HostImporter.MapPlainPasswords(doc, result))
-                    : await _vault.ImportEncryptedAsync(doc.Passwords!, result.PasswordMap);
-                message += $"\nパスワードを {count} 件戻しました。";
-            }
-            catch (VaultKeyException ex) when (ex.Error == VaultKeyError.Cancelled)
-            {
-                message += "\n本人確認がキャンセルされたので、パスワードは戻していません。接続するときに入れ直してください。";
-            }
-            catch (VaultKeyException ex)
-            {
-                message += $"\nパスワードは戻せませんでした。接続するときに入れ直してください。\n({ex.Message})";
-            }
-            finally
-            {
-                UseWaitCursor = false;
-            }
+            message = await _backup.ApplyAsync(doc, new ImportChoices(form.RestoreHosts, form.Mode, form.RestoreSettings, form.RestorePasswords));
+        }
+        finally
+        {
+            UseWaitCursor = false;
         }
 
-        doc.PasswordsForPassphrase?.Clear();
         RefreshList();
         _windows.RefreshAppearance();
         UpdateStatus();
