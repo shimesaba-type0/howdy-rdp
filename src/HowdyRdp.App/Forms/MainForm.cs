@@ -1,4 +1,5 @@
 using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Connecting;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
@@ -12,14 +13,14 @@ namespace HowdyRdp.App.Forms;
 /// メイン画面 (ホスト一覧)。左はグループごとの一覧、右は選んだホストの詳細と大きな接続ボタン。
 /// 接続したセッションは別のウィンドウ (<see cref="SessionForm"/>) にタブで開く。同じホストのタブがあれば、もう 1 本はつながず、そのタブに切り替える。
 /// </summary>
-internal sealed class MainForm : Form
+internal sealed class MainForm : Form, IConnectPrompts
 {
     private readonly HostRepository _hosts;
     private readonly SettingsRepository _settings;
     private readonly BuiltInVault _vault;
-    private readonly CredentialSourceRegistry _sources;
     private readonly ConnectionLog _log;
     private readonly IVaultKeyProvider _hostLockKeys;
+    private readonly ConnectFlow _connect;
 
     private readonly HostListBox _list = new() { Dock = DockStyle.Fill };
     private readonly HostDetailPanel _detail = new() { Dock = DockStyle.Right, Width = 360 };
@@ -45,7 +46,7 @@ internal sealed class MainForm : Form
         _hosts = hosts;
         _settings = settings;
         _vault = vault;
-        _sources = sources;
+        _connect = new ConnectFlow(hosts, sources, vault, log);
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
         _windows.SessionsChanged += (_, _) =>
@@ -981,7 +982,7 @@ internal sealed class MainForm : Form
         }
     }
 
-    /// <summary>パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。</summary>
+    /// <summary>パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。流れそのものは <see cref="ConnectFlow"/>。</summary>
     private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing)
     {
         if (_busy)
@@ -989,7 +990,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        host = _hosts.Find(host.Id) ?? host; // 編集したあとなら、新しいホスト名や設定で接続する
+        host = _connect.Current(host); // 編集したあとなら、新しいホスト名や設定で接続する
 
         // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す
         if (existing is null && _windows.FindSession(host.Id) is { } open)
@@ -1005,74 +1006,55 @@ internal sealed class MainForm : Form
         }
 
         _busy = true;
-        string? password = null;
+        ConnectPreparation? prep = null;
         try
         {
             UpdateStatus($"{host.Title}: パスワードを取り出しています…");
-            var result = await _sources.Get(host.Source).GetPasswordAsync(host);
+            prep = await _connect.PrepareAsync(host, this);
+            ShowSaveResult(prep.Save);
 
-            switch (result.Status)
+            if (prep.Status == ConnectPreparationStatus.Failed)
             {
-                case CredentialStatus.Ok:
-                    password = result.Password;
-                    break;
-
-                case CredentialStatus.NotFound when host.Source == CredentialSourceKind.BuiltIn:
-                    password = AskPassword(host, out var save);
-                    if (password is null)
-                    {
-                        LogCredentialNotUsed(host, "パスワードの入力をキャンセルしました。");
-                        UpdateStatus();
-                        return;
-                    }
-
-                    if (save)
-                    {
-                        // 保存に失敗しても (Hello のキャンセルなど)、入力されたパスワードで接続は続ける
-                        if (_vault.IsInitialized || ConfirmFirstKey())
-                        {
-                            await RunVaultOperationAsync(() => _vault.SetPasswordAsync(host.Id, password), "パスワードを暗号化して保存しました。");
-                        }
-                    }
-
-                    break;
-
-                case CredentialStatus.Cancelled:
-                    LogCredentialNotUsed(host, "本人確認がキャンセルされました。");
-                    UpdateStatus("本人確認がキャンセルされました。パスワードは取り出していません。");
-                    return;
-
-                default:
-                    LogCredentialNotUsed(host, result.Message ?? "パスワードを取り出せませんでした。");
-                    Ui.Error(this, result.Message ?? "パスワードを取り出せませんでした。");
-                    UpdateStatus();
-                    return;
+                Ui.Error(this, prep.Message!);
             }
 
-            if (password is null)
+            if (!prep.IsReady)
             {
+                UpdateStatus(prep.StatusText);
                 return;
             }
 
-            OpenSession(host, password, existing);
-            host.LastConnected = DateTimeOffset.Now;
-            _hosts.Upsert(host);
+            OpenSession(prep.Host, prep.Password!, existing);
+            _connect.MarkConnecting(prep.Host);
             RefreshList();
-            UpdateStatus($"{host.Title} に接続しています…");
+            UpdateStatus($"{prep.Host.Title} に接続しています…");
         }
         finally
         {
-            password = null;
+            prep?.ForgetPassword();
             _busy = false;
         }
     }
 
-    private string? AskPassword(HostEntry host, out bool save)
+    PasswordAnswer? IConnectPrompts.AskPassword(HostEntry host)
     {
         using var form = new PasswordPromptForm(host.Title, host.UserName);
-        var ok = form.ShowDialog(this) == DialogResult.OK;
-        save = ok && form.SaveToVault;
-        return ok ? form.Password : null;
+        return form.ShowDialog(this) == DialogResult.OK ? new PasswordAnswer(form.Password, form.SaveToVault) : null;
+    }
+
+    bool IConnectPrompts.ConfirmFirstKey() => ConfirmFirstKey();
+
+    /// <summary>内蔵への保存の結果を、下の帯かエラーの画面に出す。</summary>
+    private void ShowSaveResult(VaultSaveResult? save)
+    {
+        if (save?.ErrorText is { } error)
+        {
+            Ui.Error(this, error);
+        }
+        else if (save?.StatusText is { } text)
+        {
+            UpdateStatus(text);
+        }
     }
 
     private void OpenSession(HostEntry host, string password, RdpSessionControl? existing)
@@ -1105,13 +1087,6 @@ internal sealed class MainForm : Form
         {
             Ui.Error(form, $"RDP コントロールを準備できませんでした。\n{ex.Message}");
         }
-    }
-
-    private void LogCredentialNotUsed(HostEntry host, string message)
-    {
-        var entry = ConnectionLogEntry.For(ConnectionEvents.CredentialNotUsed, host);
-        entry.Message = message;
-        _log.Write(entry);
     }
 
     /// <summary>前回閉じたときの位置と大きさに戻す。画面の外になるときは中央のまま。</summary>
