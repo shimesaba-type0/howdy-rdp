@@ -21,6 +21,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly ConnectionLog _log;
     private readonly IVaultKeyProvider _hostLockKeys;
     private readonly ConnectFlow _connect;
+    private readonly HostEditor _editor;
 
     private readonly HostListBox _list = new() { Dock = DockStyle.Fill };
     private readonly HostDetailPanel _detail = new() { Dock = DockStyle.Right, Width = 360 };
@@ -47,6 +48,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _settings = settings;
         _vault = vault;
         _connect = new ConnectFlow(hosts, sources, vault, log);
+        _editor = new HostEditor(hosts, vault, log);
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
         _windows.SessionsChanged += (_, _) =>
@@ -496,8 +498,16 @@ internal sealed class MainForm : Form, IConnectPrompts
             return;
         }
 
-        _hosts.Upsert(form.Host);
-        await SavePasswordIfGivenAsync(form.Host, form.NewPassword);
+        UseWaitCursor = true;
+        try
+        {
+            ShowSaveResult(await _editor.AddAsync(form.Host, form.NewPassword, ConfirmFirstKeyWithoutWaitCursor));
+        }
+        finally
+        {
+            UseWaitCursor = false;
+        }
+
         RefreshList(form.Host.Id);
         UpdateStatus();
     }
@@ -518,29 +528,22 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// <returns>保存したら true。</returns>
     private async Task<bool> EditHostAsync(HostEntry host, IWin32Window owner)
     {
-        host = _hosts.Find(host.Id) ?? host;
-        using var form = new HostEditForm(host, _vault.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts);
+        host = _editor.Current(host);
+        using var form = new HostEditForm(host, _editor.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts);
         if (form.ShowDialog(owner) != DialogResult.OK)
         {
             return false;
         }
 
-        var edited = form.Host;
-        _hosts.Upsert(edited);
-        if (edited.Source != CredentialSourceKind.BuiltIn && _vault.HasPassword(edited.Id))
+        // ログオンに失敗したセッションの画面から開いたときは、入れ直したことをログに書く
+        UseWaitCursor = true;
+        try
         {
-            // 保管先を内蔵から変えたら、内蔵の分は消す
-            _vault.Remove(edited.Id);
+            ShowSaveResult(await _editor.ApplyEditAsync(form.Host, form.NewPassword, fromFailedSession: !ReferenceEquals(owner, this), ConfirmFirstKeyWithoutWaitCursor));
         }
-
-        var newPassword = form.NewPassword;
-        var saved = newPassword.Length > 0 && await SavePasswordIfGivenAsync(edited, newPassword);
-        if (newPassword.Length > 0 && !ReferenceEquals(owner, this))
+        finally
         {
-            // ログオンに失敗したセッションの画面からパスワードを変えた (中身は書かない)
-            var entry = ConnectionLogEntry.For(ConnectionEvents.PasswordReentered, edited);
-            entry.Message = saved ? "ホストの設定からパスワードを入れ直し、内蔵に保存しました。" : "ホストの設定からパスワードを入れ直しましたが、保存していません。";
-            _log.Write(entry);
+            UseWaitCursor = false;
         }
 
         RefreshList();
@@ -558,8 +561,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             return;
         }
 
-        _hosts.Remove(host.Id);
-        _vault.Remove(host.Id);
+        _editor.Delete(host.Id);
         RefreshList();
         UpdateStatus();
     }
@@ -724,20 +726,18 @@ internal sealed class MainForm : Form, IConnectPrompts
         UpdateStatus();
     }
 
-    /// <summary>内蔵にパスワードを保存する。初回は鍵を作る前に説明を出す。</summary>
-    private async Task<bool> SavePasswordIfGivenAsync(HostEntry host, string password)
+    /// <summary>保存中は待ちのカーソルを出すが、はじめての鍵の説明を読むあいだは戻しておく。</summary>
+    private bool ConfirmFirstKeyWithoutWaitCursor()
     {
-        if (host.Source != CredentialSourceKind.BuiltIn || password.Length == 0)
+        UseWaitCursor = false;
+        try
         {
-            return true;
+            return ConfirmFirstKey();
         }
-
-        if (!_vault.IsInitialized && !ConfirmFirstKey())
+        finally
         {
-            return false;
+            UseWaitCursor = true;
         }
-
-        return await RunVaultOperationAsync(() => _vault.SetPasswordAsync(host.Id, password), "パスワードを暗号化して保存しました。");
     }
 
     private bool ConfirmFirstKey() => Ui.Confirm(
