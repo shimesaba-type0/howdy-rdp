@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/155bd10d-3bda-427e-b758-b8bf3d5b8e57
 
 #### 接続を閉じる (17 秒)
 
-[![リモートデスクトップ接続を閉じる](docs/videos/03-disconnect.jpg)](docs/videos/03-disconnect.mp4)
+https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 
 </details>
 
