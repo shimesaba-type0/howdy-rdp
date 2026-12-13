@@ -4,16 +4,28 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 > パスワードを安全に保存して、安全に取り出して RDP するだけ。
 
-**使い方:** [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
+## 動画で見る
 
-- パスワードは Windows の資格情報マネージャーに入れません。`.rdp` をダブルクリックして Hello を素通りされないようにするためです。
-- 内蔵の保管庫は、Windows Hello の鍵 (秘密鍵は TPM の中) で作った署名から暗号化の鍵を作ります。Hello を通らないと復号できません。
-- 取り出したパスワードは RDP コントロール (Windows 標準の RDP ActiveX) に直接渡し、ファイルには書きません。
+https://github.com/user-attachments/assets/a40bfd24-269b-4038-9816-99de941ac536
 
-> [!IMPORTANT]
-> 内蔵の保管庫はこの PC の TPM に縛られています。PC の故障や買い替え、Windows の再インストール、Hello・PIN のリセットで取り出せなくなります。
-> 元のパスワードは KeePassXC などのパスワード マネージャーにも必ず保管してください。内蔵は、毎回の接続を Hello で守るための「この PC 用の控え」です。
-> (KeePassXC から直接取り出す連携は、オプションとして v1 の後に作る予定です。)
+使い方の動画 (約 1 分 30 秒) です。場面ごとの短い動画もあります。
+
+<details>
+<summary>場面ごとの動画</summary>
+
+#### ホストとグループを登録 (54 秒)
+
+https://github.com/user-attachments/assets/0e3dbb3e-3fdb-4cd9-a39c-d5d7469f81aa
+
+#### リモートデスクトップに接続 (18 秒)
+
+https://github.com/user-attachments/assets/155bd10d-3bda-427e-b758-b8bf3d5b8e57
+
+#### 接続を閉じる (17 秒)
+
+https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
+
+</details>
 
 ## 使い方
 
