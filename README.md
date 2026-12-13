@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/0e3dbb3e-3fdb-4cd9-a39c-d5d7469f81aa
 
 #### リモートデスクトップに接続 (18 秒)
 
-[![リモートデスクトップに接続](docs/videos/02-connect.jpg)](docs/videos/02-connect.mp4)
+https://github.com/user-attachments/assets/155bd10d-3bda-427e-b758-b8bf3d5b8e57
 
 #### 接続を閉じる (17 秒)
 
