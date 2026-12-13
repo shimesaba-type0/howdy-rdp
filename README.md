@@ -6,9 +6,9 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 ## 動画で見る
 
-[![howdy-rdp の使い方 (約 1 分 30 秒)](docs/videos/howdy-rdp-guide-full.jpg)](docs/videos/howdy-rdp-guide-full.mp4)
+https://github.com/user-attachments/assets/a40bfd24-269b-4038-9816-99de941ac536
 
-画像をクリックすると、使い方の動画 (約 1 分 30 秒) が開きます。場面ごとの短い動画もあります。
+使い方の動画 (約 1 分 30 秒) です。場面ごとの短い動画もあります (画像をクリックすると開きます)。
 
 | ホストとグループを登録 (54 秒) | リモートデスクトップに接続 (18 秒) | 接続を閉じる (17 秒) |
 | --- | --- | --- |
