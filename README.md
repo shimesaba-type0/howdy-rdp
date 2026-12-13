@@ -4,6 +4,16 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 > パスワードを安全に保存して、安全に取り出して RDP するだけ。
 
+## 動画で見る
+
+[![howdy-rdp の使い方 (約 1 分 30 秒)](docs/videos/howdy-rdp-guide-full.jpg)](docs/videos/howdy-rdp-guide-full.mp4)
+
+画像をクリックすると、使い方の動画 (約 1 分 30 秒) が開きます。場面ごとの短い動画もあります。
+
+| ホストとグループを登録 (54 秒) | リモートデスクトップに接続 (18 秒) | 接続を閉じる (17 秒) |
+| --- | --- | --- |
+| [![ホストとグループを登録](docs/videos/01-host-and-group.jpg)](docs/videos/01-host-and-group.mp4) | [![リモートデスクトップに接続](docs/videos/02-connect.jpg)](docs/videos/02-connect.mp4) | [![リモートデスクトップ接続を閉じる](docs/videos/03-disconnect.jpg)](docs/videos/03-disconnect.mp4) |
+
 **使い方:** [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
 
 - パスワードは Windows の資格情報マネージャーに入れません。`.rdp` をダブルクリックして Hello を素通りされないようにするためです。
