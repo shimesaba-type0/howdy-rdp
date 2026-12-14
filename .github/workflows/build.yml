@@ -60,7 +60,7 @@ jobs:
             $version = $Matches[1]
             $fileVersion = "$($Matches[2]).0"
             if ($Matches[2] -ne $next) {
-              "::warning::タグ ($($Matches[2])) と Directory.Build.props の VersionPrefix ($next) が違います。リリースのあと、VersionPrefix を次に出す番号に上げてください。"
+              "::warning::タグ ($($Matches[2])) と Directory.Build.props の VersionPrefix ($next) が違います。この版の開発中のビルドは別の番号でした。タグを打つ前に VersionPrefix をこの番号にしておき、リリースのあとで次の番号に上げてください。"
             }
           } else {
             $version = "$next-dev.$env:RUN_NUMBER"
