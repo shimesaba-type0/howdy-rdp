@@ -21,6 +21,9 @@ internal sealed class SessionForm : Form
     private readonly SessionWindows _windows;
     private readonly SessionOverlay _overlay;
     private bool _sized;
+
+    // アプリだけ接続のタブに合わせて小さく決めたか (あとからデスクトップのタブが来たら、大きさを決め直す)
+    private bool _sizedForAppOnly;
     private bool _closeWithoutAsking;
 
     public SessionForm(SessionWindows windows)
@@ -81,9 +84,13 @@ internal sealed class SessionForm : Form
         _tabs.SelectedTab = page;
         RefreshAppearance();
 
-        if (!_sized)
+        if (!_sized || (_sizedForAppOnly && !session.IsAppOnly))
         {
-            FitTo(session.WindowContentSize, null);
+            _sizedForAppOnly = session.IsAppOnly;
+            if (WindowState == FormWindowState.Normal)
+            {
+                FitTo(session.WindowContentSize, null);
+            }
         }
     }
 

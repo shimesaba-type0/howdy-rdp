@@ -669,6 +669,12 @@ internal sealed class RdpSessionControl : UserControl
     /// </summary>
     private void UpdateRemoteSize()
     {
+        // アプリだけ接続は、手元の画面全体の大きさのまま (タブの小さな画面に合わせない)
+        if (IsAppOnly)
+        {
+            return;
+        }
+
         var rdp = _rdp;
         if (rdp is null || !IsConnected || _closed || ClientSize.Width < 50 || ClientSize.Height < 50)
         {
