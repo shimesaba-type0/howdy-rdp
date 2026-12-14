@@ -19,7 +19,7 @@ internal sealed class UnlockForm : Form
     private readonly CheckBox _preferHello = new() { Text = "Windows Hello を優先する (この画面で Hello を自動で出す)", AutoSize = true };
     private readonly bool _hasPassword;
     private readonly bool _hasHello;
-    private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.Firebrick };
+    private readonly Label _error = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(420, 0), ForeColor = Color.Firebrick };
     private bool _busy;
 
     public UnlockForm(AppPaths paths, LockedHostFile header, IVaultKeyProvider hello, bool preferHello = false, Action<bool>? preferHelloChanged = null)

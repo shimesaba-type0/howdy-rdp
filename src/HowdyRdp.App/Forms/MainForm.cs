@@ -483,7 +483,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _connectedChip.ForeColor = connected > 0 ? Color.FromArgb(0x1B, 0x4D, 0x2C) : SystemColors.ControlText;
         if (message is not null)
         {
-            _status.Text = message;
+            _status.Text = message.Replace("&", "&&"); // ステータス バーは & を下線の印にするので、ホスト名の & を残す
         }
     }
 

@@ -94,7 +94,7 @@ internal sealed class SettingsForm : Form
             }
         };
 
-        // ラジオボタンは同じ入れ物に入れる
+        // 2 つのラジオ ボタンは別の入れ物にある (上の CheckedChanged で片方だけにしている)
         var hello = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         hello.Controls.Add(_everyTime);
         var skipRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
