@@ -10,7 +10,7 @@ internal sealed class PasswordPromptForm : Form
     {
         Ui.SetupDialog(this, "パスワードの入力");
         var layout = Ui.Stack();
-        layout.Controls.Add(new Label { Text = $"{hostTitle} のパスワードはまだ保存されていません。", AutoSize = true });
+        layout.Controls.Add(new Label { Text = $"{hostTitle} のパスワードはまだ保存されていません。", AutoSize = true, UseMnemonic = false });
         layout.Controls.Add(Ui.Caption($"ユーザー: {userName}"));
         layout.Controls.Add(Ui.Caption("パスワード"));
         layout.Controls.Add(_password);

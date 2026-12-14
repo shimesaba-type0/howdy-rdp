@@ -21,7 +21,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _logEnabled = new() { Text = "接続ログを自動で取る", AutoSize = true };
     private readonly TextBox _logDirectory = new() { Width = 330 };
     private readonly ComboBox _logFormat = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 330 };
-    private readonly Label _logPreview = new() { AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(0, 4, 0, 4) };
+    private readonly Label _logPreview = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(440, 0), Margin = new Padding(0, 4, 0, 4) };
     private readonly string _defaultLogsDirectory;
 
     private readonly HostListLockKind _lock;
@@ -94,7 +94,7 @@ internal sealed class SettingsForm : Form
             }
         };
 
-        // ラジオボタンは同じ入れ物に入れる
+        // 2 つのラジオ ボタンは別の入れ物にある (上の CheckedChanged で片方だけにしている)
         var hello = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         hello.Controls.Add(_everyTime);
         var skipRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
@@ -267,8 +267,8 @@ internal sealed class SettingsForm : Form
                 }
 
                 var (token, meaning) = LogFileName.Tokens[i];
-                table.Controls.Add(new Label { Text = token, AutoSize = true, Font = mono, Margin = new Padding(0, 1, 6, 1) }, col * 2, row);
-                table.Controls.Add(new Label { Text = meaning, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 1, 18, 1) }, (col * 2) + 1, row);
+                table.Controls.Add(new Label { Text = token, AutoSize = true, UseMnemonic = false, Font = mono, Margin = new Padding(0, 1, 6, 1) }, col * 2, row);
+                table.Controls.Add(new Label { Text = meaning, AutoSize = true, UseMnemonic = false, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 1, 18, 1) }, (col * 2) + 1, row);
             }
         }
 

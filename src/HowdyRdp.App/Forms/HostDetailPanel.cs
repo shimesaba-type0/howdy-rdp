@@ -41,9 +41,9 @@ internal sealed class HostDetailPanel : UserControl
     private readonly Button _edit = new() { Text = "編集 (F2)", AutoSize = true };
     private readonly Button _delete = new() { Text = "削除…", AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(0xA3, 0x27, 0x1F) };
     private readonly Panel _confirm = new() { BackColor = Color.FromArgb(0xFD, 0xEC, 0xEA), Visible = false };
-    private readonly Label _confirmText = new() { AutoSize = false, ForeColor = Color.FromArgb(0x5C, 0x17, 0x12) };
+    private readonly Label _confirmText = new() { AutoSize = false, UseMnemonic = false, ForeColor = Color.FromArgb(0x5C, 0x17, 0x12) };
     private readonly Button _cancelDelete = new() { Text = "やめる", AutoSize = true };
-    private readonly Button _doDelete = new() { AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(0xB3, 0x26, 0x1E), ForeColor = Color.White };
+    private readonly Button _doDelete = new() { AutoSize = true, UseMnemonic = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(0xB3, 0x26, 0x1E), ForeColor = Color.White };
     private Font? _bandFont;
     private HostDetail? _detail;
 
@@ -222,7 +222,7 @@ internal sealed class HostDetailPanel : UserControl
         }
 
         var inner = Math.Max(S(100), width - S(36) - S(20));
-        var textHeight = TextRenderer.MeasureText(_confirmText.Text, Font, new Size(inner, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
+        var textHeight = TextRenderer.MeasureText(_confirmText.Text, Font, new Size(inner, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height;
         _confirmText.SetBounds(S(10), S(10), inner, textHeight);
         var buttonsTop = _confirmText.Bottom + S(8);
         _doDelete.Location = new Point(S(10) + inner - _doDelete.Width, buttonsTop);

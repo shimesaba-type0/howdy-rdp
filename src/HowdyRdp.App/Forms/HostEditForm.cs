@@ -156,13 +156,13 @@ internal sealed class HostEditForm : Form
         _useCustom.Checked = _custom is not null;
         _useCustom.CheckedChanged += (_, _) => UpdateRdpSummary();
         _customButton.Click += (_, _) => EditCustomOptions();
-        // ラジオボタンは同じ入れ物に入れないと、両方選べてしまう
-        var rdpChoice = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
-        rdpChoice.Controls.Add(_useDefaults);
-        var customRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
-        customRow.Controls.Add(_useCustom);
-        customRow.Controls.Add(_customButton);
-        rdpChoice.Controls.Add(customRow);
+        // ラジオボタンは、すぐ上の入れ物が同じものどうしで 1 つだけ選べる。
+        // 2 つを同じ表に直接入れ、ボタンは隣の列に置く (行ごとに入れ物を分けると、両方選べてしまう)
+        var rdpChoice = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, Margin = Padding.Empty };
+        rdpChoice.Controls.Add(_useDefaults, 0, 0);
+        rdpChoice.SetColumnSpan(_useDefaults, 2);
+        rdpChoice.Controls.Add(_useCustom, 0, 1);
+        rdpChoice.Controls.Add(_customButton, 1, 1);
         layout.Controls.Add(rdpChoice);
         layout.Controls.Add(_rdpSummary);
 

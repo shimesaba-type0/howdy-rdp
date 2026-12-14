@@ -61,7 +61,7 @@ internal sealed class LogViewerForm : Form
     private readonly RadioButton _any = new() { Text = "どれかを満たす (OR)", AutoSize = true };
     private readonly List<(ComboBox Field, ComboBox Match, TextBox Value)> _conditions = [];
     private readonly Label _count = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
-    private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, Padding = new Padding(0, 6, 0, 0) };
+    private readonly Label _error = new() { AutoSize = true, UseMnemonic = false, ForeColor = Color.Firebrick, Padding = new Padding(0, 6, 0, 0) };
     private readonly System.Windows.Forms.Timer _debounce = new() { Interval = 300 };
     private string _directory;
     private readonly Func<Guid, string?>? _nameOf;
