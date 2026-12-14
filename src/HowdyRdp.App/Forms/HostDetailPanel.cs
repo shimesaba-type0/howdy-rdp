@@ -11,9 +11,14 @@ internal sealed record HostDetail(
     IReadOnlyList<(string Name, string? Color)> Tags,
     bool ShowUser,
     DateTimeOffset? ConnectedSince,
+    DateTimeOffset? AppConnectedSince,
     string SourceName)
 {
+    /// <summary>デスクトップで接続中。</summary>
     public bool Connected => ConnectedSince is not null;
+
+    /// <summary>デスクトップかアプリだけ接続のどちらかで接続中 (緑の帯を出す)。</summary>
+    public bool AnyConnected => ConnectedSince is not null || AppConnectedSince is not null;
 
     /// <summary>削除の確認に出す名前。同じ接続先のホストがほかにもあれば、ユーザーも付ける。</summary>
     public string DeleteName => ShowUser ? $"{Host.Title} ({Host.UserName})" : Host.Title;
@@ -56,6 +61,7 @@ internal sealed class HostDetailPanel : UserControl
         _delete.FlatAppearance.BorderSize = 0;
         _doDelete.FlatAppearance.BorderSize = 0;
         _body.ConnectClicked += (_, _) => ConnectClicked?.Invoke(this, EventArgs.Empty);
+        _body.AppClicked += (_, app) => AppClicked?.Invoke(this, app);
         _edit.Click += (_, _) => EditClicked?.Invoke(this, EventArgs.Empty);
         _delete.Click += (_, _) => AskDelete();
         _cancelDelete.Click += (_, _) => HideConfirm();
@@ -89,6 +95,9 @@ internal sealed class HostDetailPanel : UserControl
     /// <summary>大きな接続ボタン (接続中のときは押しても何もしない)。</summary>
     public event EventHandler? ConnectClicked;
 
+    /// <summary>アプリだけ接続のアプリのボタンが押された。</summary>
+    public event EventHandler<RemoteAppEntry>? AppClicked;
+
     public event EventHandler? EditClicked;
 
     /// <summary>その場の確認で「削除」を押した。</summary>
@@ -99,7 +108,7 @@ internal sealed class HostDetailPanel : UserControl
     /// <summary>接続中の「何分」を描き直す (1 分ごとに呼ぶ)。</summary>
     public void RefreshTime()
     {
-        if (_detail is { Connected: true })
+        if (_detail is { AnyConnected: true })
         {
             _body.Invalidate();
         }
@@ -241,6 +250,7 @@ internal sealed class HostDetailPanel : UserControl
         private const TextFormatFlags Line = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
 
         private readonly ConnectButton _connect = new();
+        private readonly List<Button> _appButtons = [];
         private readonly List<(Rectangle Rect, (string Name, string? Color) Tag)> _tags = [];
         private HostDetail? _detail;
         private Font? _name;
@@ -257,6 +267,7 @@ internal sealed class HostDetailPanel : UserControl
         private int _userHeight;
         private int _infoTop;
         private Rectangle _memoRect;
+        private Rectangle _appsCaptionRect;
 
         public DetailBody()
         {
@@ -275,9 +286,12 @@ internal sealed class HostDetailPanel : UserControl
 
         public event EventHandler? ConnectClicked;
 
+        public event EventHandler<RemoteAppEntry>? AppClicked;
+
         public void SetDetail(HostDetail? detail)
         {
             _detail = detail;
+            RebuildAppButtons(detail?.Host.Apps ?? []);
             if (detail is not null)
             {
                 var h = detail.Host;
@@ -356,7 +370,7 @@ internal sealed class HostDetailPanel : UserControl
             }
 
             // 接続中の帯
-            if (d.Connected)
+            if (d.AnyConnected)
             {
                 _connectedRect = new Rectangle(left, y, width, S(34));
                 y += _connectedRect.Height + S(14);
@@ -376,6 +390,36 @@ internal sealed class HostDetailPanel : UserControl
 
             _connect.SetBounds(left, y, width, S(50));
             y += S(50) + S(14);
+
+            // アプリだけ接続のアプリ (登録したものだけ。なければ何も出さない)
+            if (_appButtons.Count > 0)
+            {
+                _appsCaptionRect = new Rectangle(left, y, width, S(18));
+                y += S(18) + S(4);
+                var x = left;
+                var rowHeight = 0;
+                foreach (var button in _appButtons)
+                {
+                    var size = button.GetPreferredSize(Size.Empty);
+                    var w = Math.Min(width, Math.Max(S(64), size.Width));
+                    if (x > left && x + w > left + width)
+                    {
+                        x = left;
+                        y += rowHeight + S(6);
+                        rowHeight = 0;
+                    }
+
+                    button.SetBounds(x, y, w, size.Height);
+                    x += w + S(6);
+                    rowHeight = Math.Max(rowHeight, size.Height);
+                }
+
+                y += rowHeight + S(16);
+            }
+            else
+            {
+                _appsCaptionRect = Rectangle.Empty;
+            }
 
             // 保管先・最終接続・ホスト ID
             _infoTop = y;
@@ -411,7 +455,7 @@ internal sealed class HostDetailPanel : UserControl
                 HostListBox.DrawTag(g, rect, tag, _tag!, Line);
             }
 
-            if (d.ConnectedSince is { } since && !_connectedRect.IsEmpty)
+            if ((d.ConnectedSince ?? d.AppConnectedSince) is { } since && !_connectedRect.IsEmpty)
             {
                 HostListBox.FillRound(g, _connectedRect, S(6), Color.FromArgb(0xDD, 0xF3, 0xE4), Color.FromArgb(0xDD, 0xF3, 0xE4), dashed: false);
                 var dot = new Rectangle(_connectedRect.Left + S(10), _connectedRect.Top + ((_connectedRect.Height - S(8)) / 2), S(8), S(8));
@@ -425,11 +469,17 @@ internal sealed class HostDetailPanel : UserControl
 
                 var fore = Color.FromArgb(0x1B, 0x4D, 0x2C);
                 var inner = new Rectangle(dot.Right + S(8), _connectedRect.Top, _connectedRect.Right - S(10) - dot.Right - S(8), _connectedRect.Height);
-                TextRenderer.DrawText(g, "接続中です。", Font, inner, fore, Line);
+                var state = d.Connected ? (d.AppConnectedSince is not null ? "接続中です (アプリだけ接続も)。" : "接続中です。") : "アプリだけで接続中です。";
+                TextRenderer.DrawText(g, state, Font, inner, fore, Line);
                 TextRenderer.DrawText(g, SinceText(since), Font, inner, fore, Line | TextFormatFlags.Right);
             }
 
             DrawTarget(g, d);
+
+            if (!_appsCaptionRect.IsEmpty)
+            {
+                TextRenderer.DrawText(g, "アプリだけ接続 (アプリが手元のデスクトップに別の窓で出ます)", Font, _appsCaptionRect, Muted, Line);
+            }
 
             // 保管先・最終接続・ホスト ID
             var labelWidth = S(84);
@@ -492,6 +542,39 @@ internal sealed class HostDetailPanel : UserControl
             y += S(22) + S(6);
             TextRenderer.DrawText(g, "ユーザー", Font, new Rectangle(labelX, y, S(56), S(22)), Muted, Line);
             TextRenderer.DrawText(g, UserText(h), _mono!, new Rectangle(valueX, y, valueWidth, _userHeight), h.UserName.Length > 0 ? Dark : Muted, Wrap);
+        }
+
+        /// <summary>アプリのボタンを作り直す (ホストを選び直したとき・編集したとき)。</summary>
+        private void RebuildAppButtons(IReadOnlyList<RemoteAppEntry> apps)
+        {
+            if (apps.Select(a => (a.Id, a.Title, a.CommandLine)).SequenceEqual(_appButtons.Select(b => b.Tag is RemoteAppEntry a ? (a.Id, a.Title, a.CommandLine) : default)))
+            {
+                return;
+            }
+
+            foreach (var button in _appButtons)
+            {
+                Controls.Remove(button);
+                button.Dispose();
+            }
+
+            _appButtons.Clear();
+            foreach (var app in apps)
+            {
+                var button = new Button
+                {
+                    Text = "▶ " + app.Title,
+                    Tag = app.Clone(),
+                    AutoSize = false, // 大きさは Relayout で決める (長い名前は幅に合わせて「…」で切る)
+                    AutoEllipsis = true,
+                    UseMnemonic = false,
+                    Cursor = Cursors.Hand,
+                };
+                var chosen = app.Clone();
+                button.Click += (_, _) => AppClicked?.Invoke(this, chosen);
+                _appButtons.Add(button);
+                Controls.Add(button);
+            }
         }
 
         private static string UserText(HostEntry h) => h.UserName.Length > 0 ? h.UserName : "(なし。接続するときに聞かれます)";

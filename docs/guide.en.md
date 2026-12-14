@@ -19,6 +19,7 @@ This guide follows the screens of about version 0.1.44. The detailed pages are i
 - [First steps](#first-steps)
 - [Adding a host](#adding-a-host)
 - [Connecting](#connecting)
+- [App-only connections](#app-only-connections)
 - [The session window](#the-session-window)
 - [Startup lock](#startup-lock)
 - [Backup and import](#backup-and-import)
@@ -37,6 +38,7 @@ This guide follows the screens of about version 0.1.44. The detailed pages are i
 - **Startup lock:** encrypts the whole host list. You open it at startup with Hello or a master password.
 - **Backup:** three kinds (everything, hosts only, settings only), optionally encrypted with a passphrase or Hello.
 - **Connection log:** records when and where you connected and disconnected. The log viewer lets you search it.
+- **App-only connections:** opens just an app on the remote PC as a normal window on your desktop (needs one setting on the remote PC, once).
 
 ## What it cannot do yet
 
@@ -108,14 +110,15 @@ Toolbar buttons:
   - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
 - **Changing widths:** drag the borders in the header above the list (「名前」 Name, 「タグ」 Tags, 「接続先」 Target, 「メモ」 Notes) to change column widths. Double-click a border to reset that column. The border between the list and the details can be dragged too. Both widths are remembered for next time.
 - Double-click or Enter connects. The Delete key deletes (after you confirm).
-- Right-click: 「接続」 (Connect), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
+- Right-click: 「接続」 (Connect), 「アプリだけ接続」 (App-only, for hosts with registered apps), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
 
 ### The details
 
 - The band at the top is the group (「parent / child」 for a child group); the line under it is the host color. The name and all tags follow.
 - **Target box:** the target, port and user, shown large right above the connect button. A port other than 3389 is marked 「標準 (3389) から変更」 (changed from the standard 3389). Check the target here before you connect.
 - **Connect button:** 「▶ name に接続」 (Connect to name), with 「user → target」 under it.
-- **While connected:** a green band says 「接続中です。」 (Connected) with the connect time and how long it has been. The connect button turns grey and does nothing.
+- **While connected:** a green band says 「接続中です。」 (Connected) with the connect time and how long it has been. The connect button turns grey and does nothing. For an app-only connection it says 「アプリだけで接続中です。」 (Connected, apps only).
+- **App buttons:** for hosts with apps registered for app-only connections, 「▶ name」 buttons appear under the connect button. See [App-only connections](#app-only-connections).
 - Below that: password storage, last connected, host ID, and the full notes.
 - At the bottom, 「編集 (F2)」 edits and 「削除…」 deletes (choose 「やめる」 (Cancel) or 「name を削除」 (Delete name) right there).
 
@@ -198,6 +201,52 @@ For a new server, or one whose certificate cannot be verified, the 「リモー�
 - **Logon failed (wrong password or user name):** 「ホストの設定を編集」 (Edit host settings) appears. Fix and save, then press 「再接続」 (Reconnect).
 - **Disconnected:** choose 「再接続」 (Reconnect) or 「閉じる」 (Close).
 - The reason is also in the [connection log](#connection-log-and-log-viewer).
+
+## App-only connections
+
+Opens just an app on the remote PC (Event Viewer, Command Prompt and so on) as a normal window on your own desktop. The remote desktop itself (Start menu, taskbar) does not appear. This uses Windows RemoteApp.
+
+### Put one setting on the remote PC, once
+
+Windows only lets registered apps open this way. Instead of registering each app, howdy-rdp turns this registration (the allow list) off with one setting. Anyone who can connect to the whole desktop can already run any app, so this changes nothing about protection.
+
+1. Open the host editor → 「アプリの一覧…」 (App list) → 「接続先に入れる設定…」 (Setting for the remote PC).
+2. Press 「入れる .reg を保存…」 (Save the .reg to apply) and save `howdy-rdp-app-only-on.reg`.
+3. Take it to the remote PC (Windows 11 Pro or similar) and double-click it to import it (Windows asks for administrator approval).
+
+Instead of the .reg, you can run this command in a terminal opened as administrator on the remote PC:
+
+```
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList" /v fDisabledAllowList /t REG_DWORD /d 1 /f
+```
+
+To undo it, import `howdy-rdp-app-only-off.reg` (saved with 「戻す .reg を保存…」, Save the .reg to undo) or run the command below. Windows goes back to its default (use the allow list).
+
+```
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList" /v fDisabledAllowList /f
+```
+
+### Register the apps to open
+
+In the host editor, open 「アプリの一覧…」 (App list) → 「追加…」 (Add). 「Windows に入っているアプリから選ぶ」 (Pick from apps that come with Windows) offers Command Prompt, PowerShell, Event Viewer, Services, Computer Management, Task Manager and Character Map. For other apps, enter the path on the remote PC (starting with `C:\`) and the arguments. Up to 30 apps per host.
+
+File Explorer (`explorer.exe`) is not recommended: it brings up the whole desktop with the taskbar.
+
+### Open an app
+
+- When you select a host, buttons for its apps (「▶ name」) appear under the connect button. Pressing one checks Windows Hello, connects, and opens that app. The right-click menu has 「アプリだけ接続」 (App-only) too.
+- The session window gets a tab named 「name (アプリ)」 (name, app). Its inside is black, so howdy-rdp shows the opened apps and the buttons 「アプリを開く ▾」 (Open app) and 「サインアウト…」 (Sign out) there.
+- While connected, an app button opens the app right away, without taking out the password again.
+- It is a separate tab from a desktop connection to the same host. Windows 11 allows one connection per user, so howdy-rdp asks before opening both at once (the earlier one may be disconnected).
+
+### When you are done
+
+- **Close the tab or disconnect:** the apps stay open on the remote PC. The next app-only connection brings their windows back.
+- **「サインアウト…」 (Sign out):** signs out on the remote PC and closes all its apps. Unsaved work may be lost.
+
+### If an app does not open
+
+The tab shows the reason. If it says the remote PC did not accept the app-only connection, check that the setting is on the remote PC. Opened and failed apps are also in the [connection log](#connection-log-and-log-viewer) (`app_started` / `app_failed`).
 
 ## The session window
 

@@ -182,6 +182,7 @@ public sealed class HostRepository : IDisposable
         host.Color = HostColors.Normalize(host.Color);
         host.Tags = HostTags.Normalize(host.Tags);
         host.Notes = CleanNotes(host.Notes);
+        host.Apps = RemoteAppEntry.CleanList(host.Apps);
         var index = _hosts.FindIndex(h => h.Id == host.Id);
         if (index >= 0)
         {
@@ -458,6 +459,7 @@ public sealed class HostRepository : IDisposable
             host.Color = HostColors.Normalize(host.Color);
             host.Tags = HostTags.Normalize(host.Tags);
             host.Notes = CleanNotes(host.Notes);
+            host.Apps = RemoteAppEntry.CleanList(host.Apps);
         }
     }
 

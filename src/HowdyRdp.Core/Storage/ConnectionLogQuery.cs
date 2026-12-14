@@ -84,6 +84,8 @@ public static class ConnectionLogQuery
         ConnectionEvents.Closed => "閉じた",
         ConnectionEvents.CredentialNotUsed => "パスワード取り出しなし",
         ConnectionEvents.PasswordReentered => "パスワード入れ直し",
+        ConnectionEvents.AppStarted => "アプリを開いた",
+        ConnectionEvents.AppFailed => "アプリを開けなかった",
         _ => evt,
     };
 

@@ -1,6 +1,7 @@
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Connecting;
 using HowdyRdp.Core.Models;
+using HowdyRdp.Core.RemoteApps;
 using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
@@ -19,6 +20,12 @@ internal sealed class SessionWindows
     private readonly SessionLog _log;
     private readonly Func<HostEntry, HostLook> _look;
 
+    /// <summary>アプリだけ接続で出たリモートのアプリの窓を、数えて色を付けるためのタイマー。</summary>
+    private readonly System.Windows.Forms.Timer _appWindowTimer = new() { Interval = 1000 };
+
+    /// <summary>色を付けた窓と、その色 (同じ色なら付け直さない)。</summary>
+    private readonly Dictionary<IntPtr, string?> _coloredAppWindows = [];
+
     /// <param name="reconnect">そのタブで再接続する (パスワードは取り出し直す)。</param>
     /// <param name="editHost">ホストの設定を編集する (ログオンに失敗したとき)。</param>
     public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Func<HostEntry, IWin32Window, Task<bool>> editHost, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
@@ -28,6 +35,7 @@ internal sealed class SessionWindows
         _status = status;
         _log = new SessionLog(log);
         _look = look ?? (_ => HostLook.None);
+        _appWindowTimer.Tick += (_, _) => TrackAppWindows();
     }
 
     /// <summary>ホストの色とグループ名 (ホスト一覧の今の状態)。</summary>
@@ -40,6 +48,10 @@ internal sealed class SessionWindows
         {
             form.RefreshAppearance();
         }
+
+        // アプリの窓の色も付け直す
+        _coloredAppWindows.Clear();
+        TrackAppWindows();
     }
 
     /// <summary>接続の状態が変わった (接続を始めた・ログオンした・切断した・閉じた)。ホスト一覧の「接続中」を合わせ直すため。</summary>
@@ -56,13 +68,27 @@ internal sealed class SessionWindows
     public SessionForm GetOrCreatePrimary() => Primary ?? Create();
 
     /// <summary>新しいセッションを作る。どのウィンドウに入っても動くよう、イベントはここでつなぐ。</summary>
-    public RdpSessionControl NewSession(HostEntry host, RdpOptions options)
+    public RdpSessionControl NewSession(HostEntry host, RdpOptions options, bool appOnly = false)
     {
-        var session = new RdpSessionControl(host, options);
+        var session = new RdpSessionControl(host, options, appOnly);
         session.Connecting += (_, _) =>
         {
-            _log.Connecting(session.Host, session.ConnectionId);
+            _log.Connecting(session.Host, session.ConnectionId, session.IsAppOnly);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
+            UpdateAppWindowTimer();
+        };
+        session.AppResult += (_, e) =>
+        {
+            if (e.Code == RemoteAppResults.Ok)
+            {
+                _log.AppStarted(session.Host, session.ConnectionId, e.App.Title);
+                _status($"{session.Host.Title}: {e.App.Title} を開きました。");
+            }
+            else
+            {
+                _log.AppFailed(session.Host, session.ConnectionId, e.App.Title, e.Code, e.Reason ?? "");
+                _status($"{session.Host.Title}: {e.App.Title} を開けませんでした。");
+            }
         };
         session.Reached += (_, _) =>
             _log.Reached(session.Host, session.ConnectionId);
@@ -88,11 +114,13 @@ internal sealed class SessionWindows
                 new SessionEnd(session.Host, session.ConnectionId, session.LoggedInAt, session.LastDisconnectReason, session.LastExtendedReason, session.LastLogonFailure),
                 message);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
+            UpdateAppWindowTimer();
         };
         session.Closed += (_, _) =>
         {
             _log.Closed(session.Host, session.ConnectionId, session.LoggedInAt);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
+            UpdateAppWindowTimer();
         };
         session.ReconnectRequested += async (_, _) =>
         {
@@ -114,10 +142,11 @@ internal sealed class SessionWindows
 
     /// <summary>
     /// このホストのタブ。接続中 (接続を始めてから切断するまで) のものを先に、なければ切断したまま開いているもの。どちらもなければ null。
+    /// デスクトップの接続とアプリだけ接続は別のタブなので、appOnly で分ける。
     /// </summary>
-    public RdpSessionControl? FindSession(Guid hostId)
+    public RdpSessionControl? FindSession(Guid hostId, bool appOnly = false)
     {
-        var sessions = Sessions.Where(s => !s.IsDisposed && s.Host.Id == hostId).ToList();
+        var sessions = Sessions.Where(s => !s.IsDisposed && s.Host.Id == hostId && s.IsAppOnly == appOnly).ToList();
         return sessions.FirstOrDefault(s => s.IsActive) ?? sessions.FirstOrDefault();
     }
 
@@ -136,7 +165,7 @@ internal sealed class SessionWindows
     {
         var source = FormOf(session);
         var target = Create();
-        target.FitTo(session.DesktopSize, source);
+        target.FitTo(session.WindowContentSize, source);
         target.ShowAndActivate();
         target.Adopt(session);
         source?.RemoveEmptyTabs();
@@ -163,6 +192,65 @@ internal sealed class SessionWindows
         foreach (var form in _forms.ToList())
         {
             form.CloseAll();
+        }
+    }
+
+    /// <summary>アプリだけ接続が 1 本でもあれば、アプリの窓を見に行く。なければ止める。</summary>
+    private void UpdateAppWindowTimer()
+    {
+        var any = Sessions.Any(s => s.IsAppOnly && s.IsActive);
+        if (any && !_appWindowTimer.Enabled)
+        {
+            _appWindowTimer.Start();
+        }
+        else if (!any)
+        {
+            _appWindowTimer.Stop();
+            _coloredAppWindows.Clear();
+        }
+    }
+
+    /// <summary>
+    /// リモートのアプリの窓を数えて、ホストの色を付ける。
+    /// どの接続の窓かは分からないので、アプリだけ接続が 1 本のときだけ、その接続のものとして扱う。
+    /// 2 本以上のときは、数も色も出さない (違うホストの色を付けてしまわないため)。
+    /// </summary>
+    private void TrackAppWindows()
+    {
+        var appSessions = Sessions.Where(s => s.IsAppOnly && s.IsActive).ToList();
+        if (appSessions.Count == 0)
+        {
+            return;
+        }
+
+        if (appSessions.Count > 1)
+        {
+            foreach (var s in appSessions)
+            {
+                s.ShowAppWindowCount(null);
+            }
+
+            return;
+        }
+
+        var session = appSessions[0];
+        var windows = RemoteAppWindows.Find();
+        session.ShowAppWindowCount(windows.Count);
+
+        var color = SessionForm.OuterColorOf(_look(session.Host));
+        foreach (var hwnd in windows)
+        {
+            if (!_coloredAppWindows.TryGetValue(hwnd, out var done) || done != color)
+            {
+                WindowFrame.SetColor(hwnd, color);
+                _coloredAppWindows[hwnd] = color;
+            }
+        }
+
+        // 閉じた窓は忘れる (同じ値が別の窓に使われることがあるため)
+        foreach (var gone in _coloredAppWindows.Keys.Except(windows).ToList())
+        {
+            _coloredAppWindows.Remove(gone);
         }
     }
 

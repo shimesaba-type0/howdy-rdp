@@ -1,4 +1,5 @@
 using HowdyRdp.Core.Models;
+using HowdyRdp.Core.RemoteApps;
 #if !NO_RDP_COM
 using AxMSTSCLib;
 using MSTSCLib;
@@ -9,6 +10,8 @@ namespace HowdyRdp.App.Rdp;
 /// <summary>
 /// 1 つの RDP セッション。Windows 標準の RDP ActiveX (MsRdpClient9NotSafeForScripting) を埋め込む。
 /// パスワードはコントロールに直接渡し、Windows の資格情報マネージャーには書かない。
+/// アプリだけ接続 (RemoteApp) のときは、アプリが手元のデスクトップに別の窓で出る。
+/// コントロールの中は黒いままなので、その上に「開いたアプリ」と「アプリを開く」「サインアウト」の画面を重ねる。
 /// </summary>
 internal sealed class RdpSessionControl : UserControl
 {
@@ -22,6 +25,21 @@ internal sealed class RdpSessionControl : UserControl
     private readonly System.Windows.Forms.Timer _resizeTimer = new() { Interval = 400 };
     private (Size Size, int Dpi) _lastRemote;
 
+    /// <summary>アプリだけ接続の画面 (黒いコントロールの上に重ねる)。デスクトップの接続では使わない。</summary>
+    private readonly AppOnlyPanel? _appPanel;
+
+    /// <summary>つながったら開くアプリ (接続中に頼まれたもの)。</summary>
+    private readonly List<RemoteAppEntry> _pendingApps = [];
+
+    /// <summary>この接続で開いたアプリの名前 (開いた順)。</summary>
+    private readonly List<string> _openedApps = [];
+
+    /// <summary>ServerStartProgram を呼んで、結果を待っているアプリ (呼んだ順)。</summary>
+    private readonly Queue<RemoteAppEntry> _launching = new();
+
+    /// <summary>接続先に届いた (アプリを開ける)。</summary>
+    private bool _reached;
+
 #if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
 
@@ -32,10 +50,11 @@ internal sealed class RdpSessionControl : UserControl
     private RdpWarningFocus? _warningFocus;
 #endif
 
-    public RdpSessionControl(HostEntry host, RdpOptions options)
+    public RdpSessionControl(HostEntry host, RdpOptions options, bool appOnly = false)
     {
         Host = host;
         Options = options;
+        IsAppOnly = appOnly;
         Dock = DockStyle.Fill;
         BackColor = Color.FromArgb(32, 32, 36);
 
@@ -84,6 +103,80 @@ internal sealed class RdpSessionControl : UserControl
         Controls.Add(_editButton);
         Controls.Add(_closeButton);
         Controls.Add(_overlay);
+
+        if (appOnly)
+        {
+            _appPanel = new AppOnlyPanel { Visible = false };
+            _appPanel.OpenRequested += (_, app) => OpenApp(app);
+            _appPanel.SignOutRequested += (_, _) => SignOut();
+            _appPanel.AppsMenuOpening = () => Host.Apps;
+            Controls.Add(_appPanel);
+        }
+    }
+
+    /// <summary>アプリだけ接続 (RemoteApp)。アプリは手元のデスクトップに別の窓で出る。</summary>
+    public bool IsAppOnly { get; }
+
+    /// <summary>タブやバーに出す名前。アプリだけ接続なら「(アプリ)」を付ける。</summary>
+    public string TabTitle => IsAppOnly ? $"{Host.Title} (アプリ)" : Host.Title;
+
+    /// <summary>
+    /// ウィンドウを開くときの中身の大きさ。デスクトップはリモートの画面の大きさ。
+    /// アプリだけ接続は、アプリが別の窓で出るので、開いたアプリなどを出す小さな画面の大きさ。
+    /// </summary>
+    public Size WindowContentSize => IsAppOnly
+        ? new Size(LogicalToDeviceUnits(560), LogicalToDeviceUnits(340))
+        : DesktopSize;
+
+    /// <summary>この接続で開いたアプリの名前 (開いた順)。</summary>
+    public IReadOnlyList<string> OpenedApps => _openedApps;
+
+    /// <summary>アプリを開いた結果が届いた (アプリだけ接続)。</summary>
+    public event EventHandler<RemoteAppResultEventArgs>? AppResult;
+
+    /// <summary>
+    /// アプリを開く (アプリだけ接続のときだけ)。接続先に届く前なら、届いてから開く。
+    /// 結果は <see cref="AppResult"/> で届く。
+    /// </summary>
+    public void OpenApp(RemoteAppEntry app)
+    {
+        if (!IsAppOnly || _closed || IsDisposed)
+        {
+            return;
+        }
+
+        app = app.Clone();
+#if NO_RDP_COM
+        _pendingApps.Add(app);
+#else
+        if (_rdp is { } rdp && _reached)
+        {
+            StartProgram(rdp, app);
+        }
+        else
+        {
+            _pendingApps.Add(app);
+        }
+#endif
+    }
+
+    /// <summary>
+    /// 接続先でサインアウトする (アプリだけ接続)。開いているアプリはすべて閉じる。
+    /// 切断だけだと、アプリは接続先で開いたまま残る (次の接続で戻ってくる)。
+    /// </summary>
+    public void SignOut()
+    {
+        if (!IsAppOnly || !IsConnected || _closed)
+        {
+            return;
+        }
+
+        if (!HowdyRdp.App.Forms.Ui.Confirm(FindForm(), $"{Host.Title} でサインアウトしますか?\n接続先で開いているアプリはすべて閉じます (保存していない内容は消えることがあります)。"))
+        {
+            return;
+        }
+
+        OpenApp(RemoteAppPresets.SignOut);
     }
 
     /// <summary>接続先。再接続のときは、編集後のホストに入れ替わる。</summary>
@@ -170,8 +263,15 @@ internal sealed class RdpSessionControl : UserControl
         LastLogonFailure = RdpLogonFailure.None;
         LastExtendedReason = 0;
         IsActive = true;
+        _reached = false;
+        _openedApps.Clear();
+        _launching.Clear();
         Connecting?.Invoke(this, EventArgs.Empty);
         HideOverlay();
+        _appPanel?.SetCanSignOut(false);
+        _appPanel?.SetMessage(null, error: false);
+        _appPanel?.SetWindowCount(null);
+        ShowAppPanel("接続しています…");
 #if NO_RDP_COM
         ShowOverlay("このビルドには RDP コントロールが入っていません (Windows 以外でビルドしたため)。", showReconnect: false);
 #else
@@ -188,6 +288,7 @@ internal sealed class RdpSessionControl : UserControl
             ShowOverlay(message, showReconnect: true);
             LastDisconnectReason = -1;
             IsActive = false;
+            ClearPendingApps();
             Disconnected?.Invoke(this, message);
         }
 #endif
@@ -231,8 +332,9 @@ internal sealed class RdpSessionControl : UserControl
             left += button.Width + 12;
         }
 
-        // 大きさを変えている途中は送らず、止まってから送る
-        if (IsConnected)
+        // 大きさを変えている途中は送らず、止まってから送る。
+        // アプリだけ接続は、リモートの大きさを手元の画面全体に合わせてあるので、窓の大きさでは変えない
+        if (IsConnected && !IsAppOnly)
         {
             _resizeTimer.Interval = 400;
             _resizeTimer.Stop();
@@ -243,7 +345,7 @@ internal sealed class RdpSessionControl : UserControl
     protected override void OnDpiChangedAfterParent(EventArgs e)
     {
         base.OnDpiChangedAfterParent(e);
-        if (IsConnected)
+        if (IsConnected && !IsAppOnly)
         {
             _resizeTimer.Stop();
             _resizeTimer.Start();
@@ -363,6 +465,7 @@ internal sealed class RdpSessionControl : UserControl
 
             IsConnected = true;
             LoggedInAt = DateTimeOffset.Now;
+            _appPanel?.SetCanSignOut(true);
             LoggedIn?.Invoke(this, EventArgs.Empty);
 
             // 接続中にウィンドウの大きさが変わっていたら合わせる
@@ -373,9 +476,26 @@ internal sealed class RdpSessionControl : UserControl
         {
             if (!_closed && ReferenceEquals(rdp, _rdp))
             {
+                _reached = true;
                 Reached?.Invoke(this, EventArgs.Empty);
+
+                // アプリだけ接続: 頼まれていたアプリをここで開く (つながる前には開けない)
+                if (IsAppOnly)
+                {
+                    ShowAppPanel(null);
+                    var pending = _pendingApps.ToList();
+                    _pendingApps.Clear();
+                    foreach (var app in pending)
+                    {
+                        StartProgram(rdp, app);
+                    }
+                }
             }
         };
+        if (IsAppOnly)
+        {
+            rdp.OnRemoteProgramResult += (_, e) => OnProgramResult(rdp, e.bstrRemoteProgram, Convert.ToInt32(e.lError, System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         // 接続先の確認の警告 (証明書を確かめられない など)。「はい」を押すまで接続は進まない。
         // 警告がほかの窓の後ろに出ると、答えられないまま接続先が待ちきれずに切断する (理由コード 2308)。
@@ -422,7 +542,9 @@ internal sealed class RdpSessionControl : UserControl
         // 画面
         // 最初の解像度は、いまのウィンドウの中の大きさ (ウィンドウは設定の解像度に合わせて開いている)。
         // 縮小して表示するとにじむので、リモート側をウィンドウに合わせる。
-        var remote = ClientSize.Width >= 200 && ClientSize.Height >= 200
+        // アプリだけ接続は、アプリの窓を手元のどの画面にも置けるよう、手元の画面全体 (全モニター) の大きさにする。
+        var remote = IsAppOnly ? RemoteSizeFor(SystemInformation.VirtualScreen.Size)
+            : ClientSize.Width >= 200 && ClientSize.Height >= 200
             ? RemoteSizeFor(ClientSize)
             : new Size(o.DesktopWidth, o.DesktopHeight);
         rdp.DesktopWidth = remote.Width;
@@ -486,10 +608,58 @@ internal sealed class RdpSessionControl : UserControl
             // 古い RDP コントロールでは使えない。100% のまま接続する
         }
 
+        // アプリだけ接続。つなぐ前に決める (つないでからは変えられない)。アプリはつながってから ServerStartProgram で開く
+        if (IsAppOnly)
+        {
+            rdp.RemoteProgram.RemoteProgramMode = true;
+            _appPanel?.BringToFront();
+        }
+
         // パスワードはここでコントロールに渡すだけ
         ((IMsTscNonScriptable)ocx).ClearTextPassword = password;
 
         rdp.Connect();
+    }
+
+    /// <summary>接続先でアプリを開く。結果は OnRemoteProgramResult に届く。</summary>
+    private void StartProgram(AxMsRdpClient9NotSafeForScripting rdp, RemoteAppEntry app)
+    {
+        try
+        {
+            _launching.Enqueue(app);
+            rdp.RemoteProgram.ServerStartProgram(app.Path, string.Empty, "%HOMEDRIVE%%HOMEPATH%", true, app.Arguments, false);
+            _appPanel?.SetMessage($"{app.Title} を開いています…", error: false);
+        }
+        catch (Exception ex) when (IsComFailure(ex))
+        {
+            // 呼べなかったときは結果のイベントも来ないので、ここで失敗として扱う
+            RemoveLaunching(app);
+            ReportAppResult(app, RemoteAppResults.Failure, $"{RemoteAppResults.Describe(RemoteAppResults.Failure)}\n{ex.Message}");
+        }
+    }
+
+    private void OnProgramResult(AxMsRdpClient9NotSafeForScripting rdp, string? program, int code)
+    {
+        if (_closed || !ReferenceEquals(rdp, _rdp) || IsDisposed)
+        {
+            return;
+        }
+
+        // どのアプリの結果か。届いたパスで探し、なければ呼んだ順の先頭
+        var app = _launching.FirstOrDefault(a => string.Equals(a.Path, program, StringComparison.OrdinalIgnoreCase))
+            ?? (_launching.Count > 0 ? _launching.Peek() : new RemoteAppEntry { Path = program ?? "" });
+        RemoveLaunching(app);
+        ReportAppResult(app, code, RemoteAppResults.Describe(code));
+    }
+
+    private void RemoveLaunching(RemoteAppEntry app)
+    {
+        var rest = _launching.Where(a => !ReferenceEquals(a, app)).ToList();
+        _launching.Clear();
+        foreach (var a in rest)
+        {
+            _launching.Enqueue(a);
+        }
     }
 
     /// <summary>
@@ -499,6 +669,12 @@ internal sealed class RdpSessionControl : UserControl
     /// </summary>
     private void UpdateRemoteSize()
     {
+        // アプリだけ接続は、手元の画面全体の大きさのまま (タブの小さな画面に合わせない)
+        if (IsAppOnly)
+        {
+            return;
+        }
+
         var rdp = _rdp;
         if (rdp is null || !IsConnected || _closed || ClientSize.Width < 50 || ClientSize.Height < 50)
         {
@@ -576,6 +752,7 @@ internal sealed class RdpSessionControl : UserControl
 
             DisposeRdp();
             IsActive = false;
+            ClearPendingApps();
             ShowOverlay(message, showReconnect: true, showEdit: LastLogonFailure is RdpLogonFailure.WrongCredentials or RdpLogonFailure.PasswordExpired);
             Disconnected?.Invoke(this, message);
         });
@@ -651,6 +828,59 @@ internal sealed class RdpSessionControl : UserControl
     }
 #endif
 
+    /// <summary>アプリを開いた結果を、画面とイベントに出す。</summary>
+    private void ReportAppResult(RemoteAppEntry app, int code, string? reason)
+    {
+        if (_closed || IsDisposed)
+        {
+            return;
+        }
+
+        var signOut = RemoteAppPresets.IsSignOut(app);
+        if (code == RemoteAppResults.Ok)
+        {
+            if (!signOut)
+            {
+                _openedApps.Add(app.Title);
+            }
+
+            _appPanel?.SetOpened(_openedApps);
+            _appPanel?.SetMessage(signOut ? "サインアウトしています…" : $"{app.Title} を開きました。手元のデスクトップに窓が出ます。", error: false);
+        }
+        else
+        {
+            _appPanel?.SetMessage($"{app.Title}: {reason}", error: true);
+        }
+
+        AppResult?.Invoke(this, new RemoteAppResultEventArgs(app, code, reason));
+    }
+
+    /// <summary>つながらずに終わったので、開くのを待っていたアプリを捨てる (接続の失敗はログに残っている)。</summary>
+    private void ClearPendingApps()
+    {
+        _pendingApps.Clear();
+        _launching.Clear();
+    }
+
+    /// <summary>手元に出ているアプリの窓の数を画面に出す (分からないときは null)。</summary>
+    public void ShowAppWindowCount(int? count) => _appPanel?.SetWindowCount(count);
+
+    /// <summary>アプリだけ接続の画面を前に出す。message が null なら「接続中」の説明。</summary>
+    private void ShowAppPanel(string? message)
+    {
+        if (_appPanel is null || IsDisposed)
+        {
+            return;
+        }
+
+        _appPanel.SetStatus(message ?? "接続中です。アプリは手元のデスクトップに、別の窓で出ます。\n" +
+            "このタブを閉じると切断します。切断してもアプリは接続先で開いたまま残り、次に接続したときに戻ってきます。" +
+            "終わるときは「サインアウト」を押してください。", connecting: message is not null);
+        _appPanel.SetOpened(_openedApps);
+        _appPanel.Visible = true;
+        _appPanel.BringToFront();
+    }
+
     /// <summary>接続中の画面 (グレーの画面) の上に、ボタンなしで説明だけを出す。</summary>
     private void ShowNotice(string message)
     {
@@ -684,6 +914,11 @@ internal sealed class RdpSessionControl : UserControl
         _overlay.Text = message;
         _overlay.Visible = true;
         _overlay.BringToFront();
+        if (_appPanel is not null)
+        {
+            _appPanel.Visible = false;
+        }
+
         _reconnectButton.Visible = showReconnect;
         _reconnectButton.Text = showEdit ? "同じパスワードで再接続" : "再接続";
         _reconnectButton.BringToFront();

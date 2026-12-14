@@ -40,6 +40,12 @@ public static class ConnectionEvents
 
     /// <summary>ログオンに失敗したあと、セッションの画面からパスワードを入れ直した (中身は書かない)。</summary>
     public const string PasswordReentered = "password_reentered";
+
+    /// <summary>アプリだけ接続で、接続先のアプリを開いた (メッセージにアプリの名前。パスと引数は書かない)。</summary>
+    public const string AppStarted = "app_started";
+
+    /// <summary>アプリだけ接続で、接続先がアプリを開けなかった (メッセージにアプリの名前と理由)。</summary>
+    public const string AppFailed = "app_failed";
 }
 
 /// <summary>接続ログの 1 行。パスワードは持たない。</summary>
