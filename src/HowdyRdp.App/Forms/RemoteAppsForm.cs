@@ -49,8 +49,8 @@ internal sealed class RemoteAppsForm : Form
         _add.Click += (_, _) => AddApp();
         _edit.Click += (_, _) => EditApp();
         _remove.Click += (_, _) => RemoveApp();
-        _up.Click += (_, _) => Move(-1);
-        _down.Click += (_, _) => Move(1);
+        _up.Click += (_, _) => MoveSelected(-1);
+        _down.Click += (_, _) => MoveSelected(1);
         _list.DoubleClick += (_, _) => EditApp();
         _list.SelectedIndexChanged += (_, _) => UpdateButtons();
         _list.KeyDown += (_, e) =>
@@ -109,7 +109,7 @@ internal sealed class RemoteAppsForm : Form
         RefreshList(Math.Min(index, _apps.Count - 1));
     }
 
-    private void Move(int delta)
+    private void MoveSelected(int delta)
     {
         var index = _list.SelectedIndex;
         var target = index + delta;
