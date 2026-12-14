@@ -51,9 +51,11 @@ internal static class Ui
         return info[..plus];
     }
 
+    // 説明の文は & をそのまま出す (WinForms のラベルは & を「次の文字に下線」の印として消してしまう)
     public static Label Caption(string text) => new()
     {
         Text = text,
+        UseMnemonic = false,
         AutoSize = true,
         ForeColor = SystemColors.GrayText,
         Margin = new Padding(0, 8, 0, 2),
@@ -62,6 +64,7 @@ internal static class Ui
     public static Label Note(string text, int width = 360) => new()
     {
         Text = text,
+        UseMnemonic = false,
         AutoSize = true,
         MaximumSize = new Size(width, 0),
         ForeColor = SystemColors.GrayText,
