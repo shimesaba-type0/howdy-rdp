@@ -221,7 +221,7 @@ internal sealed class LogViewerForm : Form
         item.SubItems.Add((e.Message ?? "").ReplaceLineEndings(" "));
         item.ForeColor = e.Event switch
         {
-            ConnectionEvents.Failed or ConnectionEvents.CredentialNotUsed => Color.Firebrick,
+            ConnectionEvents.Failed or ConnectionEvents.CredentialNotUsed or ConnectionEvents.AppFailed => Color.Firebrick,
             ConnectionEvents.Connected => Color.FromArgb(0x1B, 0x6E, 0x34),
             ConnectionEvents.ServerWarningShown => Color.FromArgb(0xA0, 0x52, 0x00),
             _ => SystemColors.WindowText,

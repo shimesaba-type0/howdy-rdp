@@ -75,7 +75,7 @@ internal sealed class SessionForm : Form
     /// <summary>セッションをこのウィンドウの新しいタブに入れる。ほかのウィンドウにあったものはそこから移る。</summary>
     public void Adopt(RdpSessionControl session)
     {
-        var page = new TabPage(session.Host.Title) { ToolTipText = $"{session.Host.Title} ({session.Host.HostName})" };
+        var page = new TabPage(session.TabTitle) { ToolTipText = $"{session.TabTitle} ({session.Host.HostName})" };
         _tabs.TabPages.Add(page);
         page.Controls.Add(session);
         _tabs.SelectedTab = page;
@@ -83,7 +83,7 @@ internal sealed class SessionForm : Form
 
         if (!_sized)
         {
-            FitTo(session.DesktopSize, null);
+            FitTo(session.WindowContentSize, null);
         }
     }
 
@@ -92,8 +92,8 @@ internal sealed class SessionForm : Form
     {
         if (session.Parent is TabPage page)
         {
-            page.Text = session.Host.Title + (disconnected ? " (切断)" : "");
-            page.ToolTipText = $"{session.Host.Title} ({session.Host.HostName})";
+            page.Text = session.TabTitle + (disconnected ? " (切断)" : "");
+            page.ToolTipText = $"{session.TabTitle} ({session.Host.HostName})";
         }
 
         UpdateTitle();
@@ -249,7 +249,7 @@ internal sealed class SessionForm : Form
             return new OverlayTab(page.Text, s is null ? null : _windows.LookOf(s.Host).Color, i == _tabs.SelectedIndex);
         }).ToList();
         _overlay.Update(new OverlayModel(
-            session?.Host.Title ?? "",
+            session?.TabTitle ?? "",
             look.Color,
             look.GroupName,
             look.GroupColor,
@@ -305,7 +305,8 @@ internal sealed class SessionForm : Form
         }
 
         var session = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
-        if (session is { IsConnected: true } && !Ui.Confirm(this, $"「{page.Text}」を切断してタブを閉じますか?"))
+        var note = session is { IsAppOnly: true } ? "\n開いているアプリは、接続先で開いたまま残ります (次に接続したときに戻ってきます)。" : "";
+        if (session is { IsConnected: true } && !Ui.Confirm(this, $"「{page.Text}」を切断してタブを閉じますか?{note}"))
         {
             return;
         }

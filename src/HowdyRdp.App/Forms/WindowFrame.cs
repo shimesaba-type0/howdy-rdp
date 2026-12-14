@@ -20,7 +20,16 @@ internal static class WindowFrame
     /// <summary>色 ("#RRGGBB") を付ける。null なら Windows の既定に戻す。</summary>
     public static void SetColor(Form form, string? hex)
     {
-        if (!form.IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        if (form.IsHandleCreated)
+        {
+            SetColor(form.Handle, hex);
+        }
+    }
+
+    /// <summary>ほかの窓 (アプリだけ接続で出たリモートのアプリの窓など) に色を付ける。null なら既定に戻す。</summary>
+    public static void SetColor(IntPtr hwnd, string? hex)
+    {
+        if (hwnd == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
             return;
         }
@@ -30,9 +39,9 @@ internal static class WindowFrame
         var text = rgb is null ? DwmwaColorDefault : HostColors.PrefersWhiteText(hex) ? ColorRef(255, 255, 255) : ColorRef(0x20, 0x21, 0x24);
         try
         {
-            DwmSetWindowAttribute(form.Handle, DwmwaCaptionColor, ref caption, sizeof(uint));
-            DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref caption, sizeof(uint));
-            DwmSetWindowAttribute(form.Handle, DwmwaTextColor, ref text, sizeof(uint));
+            DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref caption, sizeof(uint));
+            DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref caption, sizeof(uint));
+            DwmSetWindowAttribute(hwnd, DwmwaTextColor, ref text, sizeof(uint));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {

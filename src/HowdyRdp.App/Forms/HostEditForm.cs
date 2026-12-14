@@ -39,6 +39,9 @@ internal sealed class HostEditForm : Form
         MaxLength = HostEntry.MaxNotesLength,
         PlaceholderText = "用途、担当、注意点など (ホスト一覧の右の詳細に全文が出ます)",
     };
+    private readonly Label _appsSummary = new() { AutoSize = true, MaximumSize = new Size(380, 0), UseMnemonic = false, ForeColor = SystemColors.GrayText, Padding = new Padding(0, 6, 8, 0) };
+    private readonly Button _appsButton = new() { Text = "アプリの一覧…", AutoSize = true };
+    private List<RemoteAppEntry> _apps;
     private readonly RdpOptions _defaults;
     private readonly HostRepository? _repo;
     private RdpOptions? _custom;
@@ -61,6 +64,7 @@ internal sealed class HostEditForm : Form
         _group.SelectedIndexChanged += (_, _) => UpdateColor();
         _colorButton.Click += (_, _) => PickColor();
         _custom = Host.Rdp?.Clone();
+        _apps = [.. Host.Apps.Select(a => a.Clone())];
         IsNew = existing is null;
         Ui.SetupDialog(this, IsNew ? "ホストの追加" : "ホストの編集");
 
@@ -166,6 +170,14 @@ internal sealed class HostEditForm : Form
         layout.Controls.Add(rdpChoice);
         layout.Controls.Add(_rdpSummary);
 
+        layout.Controls.Add(Ui.Caption("アプリだけ接続 (接続先のアプリを、手元のデスクトップに別の窓で開く)"));
+        _appsButton.Click += (_, _) => EditApps();
+        var appsRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        appsRow.Controls.Add(_appsButton);
+        appsRow.Controls.Add(_appsSummary);
+        layout.Controls.Add(appsRow);
+        UpdateAppsSummary();
+
         layout.Controls.Add(Ui.Caption("メモ"));
         layout.Controls.Add(_notes);
 
@@ -252,6 +264,7 @@ internal sealed class HostEditForm : Form
         Host.Color = _color;
         Host.Tags = HostTags.Parse(_tags.Text);
         Host.Notes = _notes.Text;
+        Host.Apps = [.. _apps.Select(a => a.Clone())];
         return true;
     }
 
@@ -305,6 +318,22 @@ internal sealed class HostEditForm : Form
 
         UpdateRdpSummary();
     }
+
+    private void EditApps()
+    {
+        var title = _displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim();
+        using var form = new RemoteAppsForm(title, _apps);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _apps = [.. form.Apps.Select(a => a.Clone())];
+            UpdateAppsSummary();
+        }
+    }
+
+    private void UpdateAppsSummary() =>
+        _appsSummary.Text = _apps.Count == 0
+            ? "登録なし (使わないなら、このままで大丈夫です)"
+            : $"{_apps.Count} 個: {string.Join("、", _apps.Take(3).Select(a => a.Title))}{(_apps.Count > 3 ? " ほか" : "")}";
 
     private void UpdateRdpSummary()
     {

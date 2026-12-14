@@ -48,6 +48,9 @@ public sealed class HostEntry
     /// <summary>このホストだけの接続設定。null なら設定画面の既定値を使う。</summary>
     public RdpOptions? Rdp { get; set; }
 
+    /// <summary>アプリだけ接続 (RemoteApp) で開くアプリ。並びはホストの詳細のボタンの順。</summary>
+    public List<RemoteAppEntry> Apps { get; set; } = [];
+
     /// <summary>KeePassXC で照合するときの URL。</summary>
     public string KeePassXcUrl => $"rdp://{HostName}";
 
@@ -77,6 +80,7 @@ public sealed class HostEntry
         var copy = (HostEntry)MemberwiseClone();
         copy.Rdp = Rdp?.Clone();
         copy.Tags = [.. Tags ?? []];
+        copy.Apps = [.. (Apps ?? []).Where(a => a is not null).Select(a => a.Clone())];
         return copy;
     }
 }

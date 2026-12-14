@@ -50,10 +50,10 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `host` / `hostName` / `port` / `userName` | 接続先 (表示名、ホスト名、ポート、ユーザー名)。起動時のロック中は書かない |
 | `targetHidden` | 起動時のロック中で、接続先を伏せた行なら `true` |
 | `source` | パスワードの保管先 (`BuiltIn` / `KeePassXc`) |
-| `reason` | RDP コントロールの切断理由のコード |
+| `reason` | RDP コントロールの切断理由のコード。`app_failed` の行では、アプリを開けなかった理由のコード (3: 接続先が受け付けなかった、5: ファイルが見つからない など) |
 | `extendedReason` | RDP コントロールの拡張理由コード (`ExtendedDisconnectReason`)。0 (理由なし) のときは書かない |
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
-| `message` | 画面に出した説明 |
+| `message` | 画面に出した説明。アプリだけ接続の `connecting` の行は「アプリだけ接続」、`app_started` / `app_failed` の行は「アプリ: 名前」(パスは書かない) |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
 | `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`0.1.11+コミット`) |
 
@@ -69,6 +69,8 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `disconnected` | ログオンしたあとで切断された (自分で切断、相手側でログオフ、回線が切れた など) |
 | `failed` | ログオンまで行かずに失敗した |
 | `closed` | 接続中 (または接続の途中) にタブやウィンドウを閉じた |
+| `app_started` | アプリだけ接続で、接続先がアプリを開いた |
+| `app_failed` | アプリだけ接続で、接続先がアプリを開かなかった |
 | `credential_not_used` | 本人確認のキャンセルなどで、パスワードを取り出さなかった (接続はしていない) |
 | `password_reentered` | ログオンに失敗したあと、セッションの画面の「ホストの設定を編集」からパスワードを変えた (内蔵に保存したかどうかを `message` に書く。パスワードは書かない) |
 

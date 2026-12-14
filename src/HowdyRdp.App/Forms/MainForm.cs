@@ -30,6 +30,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly Panel _listPanel = new() { Dock = DockStyle.Fill };
     private HostListHeader? _header;
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
+    private readonly ToolStripMenuItem _appMenu = new("アプリだけ接続");
     private readonly ToolStripTextBox _search = new() { Width = 230 };
     private readonly ToolStripStatusLabel _lockChip = Chip();
     private readonly ToolStripStatusLabel _helloChip = Chip();
@@ -52,7 +53,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _editor = new HostEditor(hosts, vault, log);
         _backup = new BackupFlow(hosts, vault, settings, log, Ui.BuildVersion);
 
-        _windows = new SessionWindows((h, session) => ConnectAsync(h, session), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
+        _windows = new SessionWindows((h, session) => ConnectAsync(h, session, app: null), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
         _windows.SessionsChanged += (_, _) =>
         {
             // タブを閉じたときは、閉じ終わってから数え直す
@@ -165,12 +166,20 @@ internal sealed class MainForm : Form, IConnectPrompts
                 await ConnectAsync(d.Host, existing: null);
             }
         };
+        _detail.AppClicked += async (_, app) =>
+        {
+            if (_detail.Detail is { } d)
+            {
+                await ConnectAsync(d.Host, existing: null, app);
+            }
+        };
         _detail.EditClicked += async (_, _) => await EditSelectedAsync();
         _detail.DeleteConfirmed += (_, _) => DeleteSelected(confirm: false);
 
         // 右クリックでも接続・編集・削除できるように
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
+        menu.Items.Add(_appMenu);
         menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
         menu.Items.Add(_moveMenu);
         menu.Items.Add(new ToolStripMenuItem("削除…", null, (_, _) => DeleteSelected(confirm: true)) { ShortcutKeyDisplayString = "Del" });
@@ -181,6 +190,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             if (host is not null)
             {
                 BuildMoveMenu(host);
+                BuildAppMenu(host);
             }
         };
         _list.ContextMenuStrip = menu;
@@ -375,6 +385,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         var group = _hosts.GroupOf(host);
         var session = _windows.FindSession(host.Id);
+        var appSession = _windows.FindSession(host.Id, appOnly: true);
         var source = CredentialSourceRegistry.DisplayNameOf(host.Source);
         _detail.ShowDetail(new HostDetail(
             host,
@@ -384,6 +395,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             _hosts.TagsOf(host),
             HasTwin(host, _hosts.All),
             session is { IsConnected: true } ? session.LoggedInAt ?? DateTimeOffset.Now : null,
+            appSession is { IsConnected: true } ? appSession.LoggedInAt ?? DateTimeOffset.Now : null,
             host.Source == CredentialSourceKind.BuiltIn ? $"{source} (Windows Hello で保護)" : source));
     }
 
@@ -399,6 +411,18 @@ internal sealed class MainForm : Form, IConnectPrompts
     {
         var q = query.Replace("-", "", StringComparison.Ordinal);
         return q.Length >= 4 && host.Id.ToString("N").StartsWith(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>右クリックの「アプリだけ接続 ▸」。アプリを登録していないホストでは出さない。</summary>
+    private void BuildAppMenu(HostEntry host)
+    {
+        _appMenu.DropDownItems.Clear();
+        _appMenu.Visible = host.Apps.Count > 0;
+        foreach (var app in host.Apps)
+        {
+            var chosen = app;
+            _appMenu.DropDownItems.Add(new ToolStripMenuItem(app.Title, null, async (_, _) => await ConnectAsync(host, existing: null, chosen)) { ToolTipText = app.CommandLine });
+        }
     }
 
     private void BuildMoveMenu(HostEntry host)
@@ -914,27 +938,47 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
     }
 
-    /// <summary>パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。流れそのものは <see cref="ConnectFlow"/>。</summary>
-    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing)
+    /// <summary>
+    /// パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。流れそのものは <see cref="ConnectFlow"/>。
+    /// app を渡すと、アプリだけ接続でそのアプリを開く (アプリだけ接続のタブがつながっていれば、そこで開くだけ)。
+    /// </summary>
+    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null)
     {
         if (_busy)
         {
             return;
         }
 
+        var appOnly = app is not null || existing is { IsAppOnly: true };
         host = _connect.Current(host); // 編集したあとなら、新しいホスト名や設定で接続する
 
-        // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す
-        if (existing is null && _windows.FindSession(host.Id) is { } open)
+        // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す。
+        // アプリだけ接続がつながっていれば、パスワードは要らないので、そのままアプリを開く
+        if (existing is null && _windows.FindSession(host.Id, appOnly) is { } open)
         {
             if (open.IsActive)
             {
+                if (app is not null)
+                {
+                    open.OpenApp(app);
+                    UpdateStatus($"{host.Title}: {app.Title} を開いています…");
+                    return;
+                }
+
                 _windows.Activate(open);
                 UpdateStatus($"{host.Title} は接続中です。そのタブに切り替えました (もう 1 本はつなぎません)。");
                 return;
             }
 
             existing = open;
+        }
+
+        // デスクトップとアプリだけ接続を同じホストに同時につなぐと、Windows 11 では先の接続が切れる (1 人 1 セッション)
+        if (_windows.FindSession(host.Id, !appOnly) is { IsActive: true } && !Ui.Confirm(this, appOnly
+            ? $"{host.Title} はデスクトップで接続中です。\nWindows 11 は同じユーザーで 1 つしか接続できないので、アプリだけ接続を始めると、デスクトップの接続が切れることがあります。続けますか?"
+            : $"{host.Title} はアプリだけで接続中です。\nWindows 11 は同じユーザーで 1 つしか接続できないので、デスクトップで接続すると、アプリだけ接続が切れることがあります。続けますか?"))
+        {
+            return;
         }
 
         _busy = true;
@@ -956,10 +1000,10 @@ internal sealed class MainForm : Form, IConnectPrompts
                 return;
             }
 
-            OpenSession(prep.Host, prep.Password!, existing);
+            OpenSession(prep.Host, prep.Password!, existing, appOnly, app);
             _connect.MarkConnecting(prep.Host);
             RefreshList();
-            UpdateStatus($"{prep.Host.Title} に接続しています…");
+            UpdateStatus(app is null ? $"{prep.Host.Title} に接続しています…" : $"{prep.Host.Title} に接続して、{app.Title} を開きます…");
         }
         finally
         {
@@ -989,7 +1033,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
     }
 
-    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing)
+    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app)
     {
         var options = host.EffectiveRdp(_settings.Current.DefaultRdp);
 
@@ -1003,7 +1047,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         else
         {
             form = _windows.GetOrCreatePrimary();
-            session = _windows.NewSession(host, options);
+            session = _windows.NewSession(host, options, appOnly);
             form.Adopt(session);
         }
 
@@ -1013,6 +1057,12 @@ internal sealed class MainForm : Form, IConnectPrompts
         try
         {
             session.Connect(host, password, options);
+            if (app is not null)
+            {
+                // つながってから開く (接続先に届くまでは待たせておく)
+                session.OpenApp(app);
+            }
+
             form.RefreshSession(session, disconnected: false);
         }
         catch (Exception ex) when (RdpSessionControl.IsComFailure(ex))
