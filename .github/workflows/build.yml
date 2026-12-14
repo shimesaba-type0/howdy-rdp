@@ -102,6 +102,38 @@ jobs:
           Get-ChildItem publish | Format-Table Name, Length
           (Get-Item publish\howdy-rdp.exe).VersionInfo | Format-List FileVersion, ProductVersion
 
+      # 試作 (このブランチだけ。main には入れない): アプリだけ接続 (RemoteApp) を実機で試す exe。
+      # 接続先に入れる .reg・元に戻す .reg・手順 (HOWTO.txt) と一緒に、別の Artifact にする。
+      - name: Publish probe (remoteapp-probe, prototype only)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "remoteapp-probe"
+          & $env:MSBUILD_EXE prototype/remoteapp-probe/src/RemoteAppProbe.csproj `
+            -restore -t:Publish -nologo -v:minimal `
+            -p:Configuration=Release `
+            -p:RuntimeIdentifier=win-x64 `
+            -p:SelfContained=true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:Version=$env:APP_VERSION `
+            -p:FileVersion=$env:APP_FILE_VERSION `
+            -p:AssemblyVersion=$env:APP_FILE_VERSION `
+            -p:InformationalVersion="$env:APP_VERSION+$env:APP_COMMIT" `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
+            -p:PublishDir="$out\"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item prototype/remoteapp-probe/target/* -Destination $out
+          Get-ChildItem $out | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remoteapp-probe-${{ env.APP_VERSION }}-win-x64
+          path: ${{ runner.temp }}/remoteapp-probe/
+          if-no-files-found: error
+          retention-days: 14
+
       # 配る形: howdy-rdp-<版>-win-x64.zip (中身は howdy-rdp.exe・LICENSE・README.md)。
       # SHA256SUMS.txt は zip に対して取る。
       - name: Package (zip) and checksum

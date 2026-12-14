@@ -1,0 +1,67 @@
+﻿howdy-rdp 試作: アプリだけ接続 (RemoteApp) を試す
+================================================
+
+これは試すためだけの exe です。howdy-rdp 本体とは別で、main には入っていません。
+パスワードは画面に入れるだけで、どこにも保存しません。
+
+■ 確かめたいこと
+今の RDP 部品 (howdy-rdp と同じもの) で、リモートのアプリの窓だけが出るか。
+それとも黒い画面 (または青い画面) になるか。
+
+■ 中身
+- remoteapp-probe.exe ... 試す exe (こちらの PC で動かす)
+- 1-apply-on-target.reg ... 接続される側の PC に入れる設定
+- 2-undo.reg ... 1 を元に戻す設定
+- HOWTO.txt ... この説明
+
+■ レジストリで変わるところ (接続される側の PC だけ)
+次のキーの下に、キーを 2 つ足すだけです。ほかのキーや値は変えません。
+
+  HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList\Applications
+
+  足すキー 1: howdy-charmap (文字コード表)
+    Name                (文字列) 文字コード表 (howdy-rdp 試作)
+    Path                (文字列) C:\Windows\System32\charmap.exe
+    CommandLineSetting  (DWORD)  0  ... 引数は受け付けない
+    RequiredCommandLine (文字列) 空
+
+  足すキー 2: howdy-eventvwr (イベント ビューアー)
+    Name                (文字列) イベント ビューアー (howdy-rdp 試作)
+    Path                (文字列) C:\Windows\System32\mmc.exe
+    CommandLineSetting  (DWORD)  2  ... 引数が eventvwr.msc のときだけ受け付ける
+    RequiredCommandLine (文字列) eventvwr.msc
+
+2-undo.reg は、この 2 つのキーを消すだけです。
+TSAppAllowList と Applications のキーがもともと無かった場合、1 を入れると空の親キーができ、
+2 で戻してもその空のキーは残ります (中身がないので動きには関係しません)。
+
+■ 手順
+接続される側の PC (Windows 11 Pro):
+ 1. 念のため、今の状態を取っておく。管理者のターミナルで:
+      reg export "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList" "%USERPROFILE%\Desktop\TSAppAllowList-before.reg"
+    「指定されたレジストリ キーまたは値が見つかりません」と出たら、もともとキーが無かったということで、それで大丈夫です。
+ 2. 1-apply-on-target.reg をダブルクリックし、管理者の確認と「はい」で取り込む。
+    (普通は再起動なしで効くはずです。効かなければ 1 回再起動してください)
+ 3. その PC にサインインしたままなら、サインアウトしておく (つなぐと、その画面はロックされます)。
+
+こちらの PC:
+ 4. remoteapp-probe.exe を起動する (署名がないので、SmartScreen が出たら「詳細情報」→「実行」)。
+ 5. ホスト名、ユーザー名、パスワードを入れる。
+ 6. まず「デスクトップ全体」で接続して、普通につながるか確かめる。確かめたら「切断」。
+ 7. 「アプリだけ: つないでから開く」、アプリは C:\Windows\System32\charmap.exe のまま「接続」。
+    文字コード表の窓が出るか、右側の「RDP コントロールの中身」がどう見えるか (黒・青・何もなし) を見る。
+ 8. うまくいったら、アプリを C:\Windows\System32\mmc.exe、引数を eventvwr.msc にして
+    「このアプリをもう 1 つ開く」も試す (同じ接続で 2 個目が開くか)。
+ 9. 「アプリだけ: つなぐ前に指定する」でも、アプリを ||howdy-charmap にして試す。
+10. 終わったら「ログをコピー」で、ログを貼ってください (パスワードは入っていません)。
+    窓が出たときは、その画面の写真もあると助かります。
+
+元に戻す (接続される側の PC):
+11. 2-undo.reg をダブルクリックして取り込む。
+    心配なら、管理者のターミナルで次を実行し、howdy- のキーが無いことを確かめる:
+      reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList\Applications"
+
+■ ログの見どころ
+- OnRemoteProgramResult の 0 は「開けた」、3 は「許可リストにない」(.reg が効いていない)。
+- OnRemoteWindowDisplayed が出たら、リモートの窓がこちらに出た合図です。
+- 「この試作が出している窓」に、リモートのアプリの題の窓があるか。
