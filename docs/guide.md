@@ -55,7 +55,7 @@ howdy-rdp は、RDP のパスワードを Windows Hello で守って保存し、
 ### 入手と起動
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の zip (`howdy-rdp-<バージョン>-win-x64.zip`、例: `howdy-rdp-1.0.0-win-x64.zip`) をダウンロードします。中身は `howdy-rdp.exe`・`LICENSE`・`README.md` です。
-   - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
+   - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-<次の版>-dev.<番号>-win-x64`、例: `howdy-rdp-1.1.0-dev.90-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
 2. **（任意）ファイルを確かめる:** ダウンロードした zip が、GitHub で公開しているファイルと同じかを確かめられます。ダウンロードしたフォルダーで PowerShell を開き、どちらかの方法で比べます。下のコマンドのファイル名 (`howdy-rdp-1.0.0-win-x64.zip`) は、ダウンロードしたものに合わせます。
    - **目で比べる:** 次の 1 行で出た 64 文字をコピーし、GitHub のリリースページを開いて、ブラウザーの検索 (Ctrl+F) に貼り付けます。本文の「SHA256 (howdy-rdp-1.0.0-win-x64.zip)」の値に当たれば同じファイルです (大文字・小文字の違いは検索では気にしなくてかまいません)。
 
