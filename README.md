@@ -35,7 +35,7 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 > **前提:** Windows 11 (x64) で、Windows Hello (顔・指紋・PIN) のどれか 1 つ以上を有効にしておいてください (設定 → アカウント → サインイン オプション)。Hello がないと、パスワードを保存も取り出しもできません。
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリース (v1.0.0 から) を開き、**Assets** の zip (`howdy-rdp-<バージョン>-win-x64.zip`、例: `howdy-rdp-1.0.0-win-x64.zip`) をダウンロードします。中身は `howdy-rdp.exe`・`LICENSE`・`README.md` です。
-   - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-0.1.<番号>-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
+   - 開発中の版 (リリース前のもの) は、**Actions** → **build** の実行の **Artifacts** (`howdy-rdp-<次の版>-dev.<番号>-win-x64`、例: `howdy-rdp-1.1.0-dev.90-win-x64`) から入手できます。GitHub へのサインインが要り、一定の日数で消えます。
 2. （任意）GitHub で公開しているファイルと同じかを確かめます。ダウンロードしたフォルダーで PowerShell を開き、`(Get-FileHash .\howdy-rdp-1.0.0-win-x64.zip -Algorithm SHA256).Hash` を実行して (ファイル名はダウンロードしたものに合わせます) 値をコピーし、リリースページを開いてブラウザーの検索 (Ctrl+F) に貼り付けます。本文の「SHA256 (howdy-rdp-1.0.0-win-x64.zip)」に当たれば同じです。PowerShell だけで比べる方法は[使い方](docs/guide.md#入手と起動)にあります。
 3. zip を右クリック →「すべて展開」で、好きなフォルダーに展開します (例: `ドキュメント\howdy-rdp`)。インストールは要りません。
    - 設定とホスト一覧は `%APPDATA%\howdy-rdp\` にあるので、展開先を移しても、新しい版の exe に置き換えても消えません。

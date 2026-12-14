@@ -38,8 +38,10 @@ jobs:
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           & $vswhere -latest -prerelease -products * -format text | Select-String -Pattern 'displayName|installationVersion'
 
-      # バージョンは、タグ (v1.0.0 / v1.0.0-rc.1) のビルドならタグの番号 (1.0.0 / 1.0.0-rc.1)、それ以外は 0.1.<実行番号>。
-      # exe のファイルバージョンは数字だけ (1.0.0.0)。
+      # バージョンは、タグ (v1.0.0 / v1.0.0-rc.1) のビルドならタグの番号 (1.0.0 / 1.0.0-rc.1)。
+      # それ以外 (main とプルリクエスト) は、次に出すリリースの番号 (Directory.Build.props の VersionPrefix) に
+      # -dev.<実行番号> を付ける (1.1.0-dev.90)。
+      # exe のファイルバージョンは数字だけ (リリースは 1.1.0.0、開発中は 1.1.0.90)。
       # どのコミットから作ったかも残す。
       - name: Version
         id: version
@@ -50,14 +52,19 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          $next = (Select-Xml -Path Directory.Build.props -XPath '//VersionPrefix').Node.InnerText.Trim()
+          if ($next -notmatch '^\d+\.\d+\.\d+$') { throw "Directory.Build.props の VersionPrefix は 1.1.0 の形にしてください: $next" }
           if ($env:REF_TYPE -eq 'tag') {
             # v1.0.0 か、お試し版の v1.0.0-rc.1 の形。お試し版はリリースを「プレリリース」にする (下の release ジョブ)。
             if ($env:REF_NAME -notmatch '^v((\d+\.\d+\.\d+)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?)$') { throw "タグは v1.0.0 か v1.0.0-rc.1 の形にしてください: $env:REF_NAME" }
             $version = $Matches[1]
             $fileVersion = "$($Matches[2]).0"
+            if ($Matches[2] -ne $next) {
+              "::warning::タグ ($($Matches[2])) と Directory.Build.props の VersionPrefix ($next) が違います。リリースのあと、VersionPrefix を次に出す番号に上げてください。"
+            }
           } else {
-            $version = "0.1.$env:RUN_NUMBER"
-            $fileVersion = "$version.0"
+            $version = "$next-dev.$env:RUN_NUMBER"
+            $fileVersion = "$next.$env:RUN_NUMBER"
           }
           $sha = $env:COMMIT_SHA.Substring(0, 7)
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

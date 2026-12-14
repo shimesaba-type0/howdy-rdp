@@ -5,10 +5,10 @@ internal static class Ui
 {
     public const string AppName = "howdy-rdp";
 
-    /// <summary>画面に出すバージョン (0.1.11、リリースでは 1.0.0 や 1.0.0-rc.1)。</summary>
+    /// <summary>画面に出すバージョン (開発中は 1.1.0-dev.90、リリースでは 1.1.0 や 1.1.0-rc.1)。</summary>
     public static string AppVersion { get; } = ReadVersion();
 
-    /// <summary>どのコミットのビルドか追えるバージョン (0.1.11+コミット)。接続ログに書く。</summary>
+    /// <summary>どのコミットのビルドか追えるバージョン (1.1.0-dev.90+コミット)。接続ログに書く。</summary>
     public static string BuildVersion { get; } = typeof(Ui).Assembly
         .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
         .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
