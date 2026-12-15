@@ -144,17 +144,15 @@ def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
         memo = ["社内ポータルの Web サーバー。", "再起動は 22 時以降。"]
         last = "2026/12/14 09:12"
         sid = "3f2a9c41"
-        apps = []
     else:
         group, gcol, tags, addr, port, user, title = "支店", GROUPS["支店"], ["本番", "監視"], "jump.example", 13389, "EXAMPLE\\ops", "jump01"
         memo = ["踏み台"]
         last = "2026/12/14 13:05"
         sid = "b7d0e215"
-        apps = []
     hc = host_color(tags)
     s.rect(x + 1, y, w - 1, 30, gcol)
     s.text(x + 18, y + 15, group, 12, DARK, bold=True)
-    s.rect(x + 1, y + 30, w - 1, 6, hc)
+    s.rect(x + 1, y + 30, w - 1, 6, hc or gcol)
     cy = y + 36 + 14
     lx = x + 18
     s.text(lx, cy + 13, title, 21.6, DARK, bold=True)
@@ -201,19 +199,6 @@ def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
         s.text(lx + bw / 2, cy + 17, f"▶ {title} に接続", 13.8, "#FFFFFF", bold=True, anchor="middle")
         s.text(lx + bw / 2, cy + 36, f"{user} → {addr}" + ("" if port == 3389 else f":{port}"), 11, "#DCE8F8", mono=True, anchor="middle")
     cy += 62
-    if apps:
-        s.text(lx, cy + 8, "アプリだけ接続 (アプリが手元のデスクトップに別の窓で出ます)", 11, GRAY)
-        cy += 20
-        ax = lx
-        for a in apps:
-            t = f"▶ {a}"
-            aw = tw(t) + 18
-            if ax + aw > lx + bw:
-                ax = lx
-                cy += 29
-            button(s, ax, cy, t, w=aw, minw=0)
-            ax += aw + 6
-        cy += 36
     for label, val, mono in [("保管先", "内蔵 (Windows Hello で保護)", False), ("最終接続", last, False), ("ホスト ID", sid, True)]:
         s.text(lx, cy + 10, label, 12, "#555555")
         s.text(lx + 84, cy + 10, val, 12, DARK, mono=mono)
@@ -340,55 +325,6 @@ def session():
     return "session.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (バーとつまみ)")
 
 
-def app_only():
-    s = Svg()
-    W, H = 760, 430
-    gcol, hcol = GROUPS["本社"], TAGS["本番"]
-    x0, y0 = window(s, M, M, W, H, "[本社] web01 (アプリ) - howdy-rdp", kind="main", title_back=gcol, body="#202024", border=blend(gcol, "#000000", 0.35))
-    border = s.els.pop()
-    s.rect(x0 + 1, y0, W - 2, 4, hcol)
-    px, py = x0 + 21, y0 + 4 + 18
-    s.text(px, py + 10, "アプリだけ接続", 16.8, "#FFFFFF", bold=True)
-    py += 34
-    status = ("接続中です。アプリは手元のデスクトップに、別の窓で出ます。\n"
-              "このタブを閉じると切断します。切断してもアプリは接続先で開いたまま残り、次に接続したときに戻ってきます。終わるときは「サインアウト」を押してください。")
-    py += s.lines(px, py, status, 12, "#FFFFFF", maxw=W - 60) + 10
-    py += s.lines(px, py, "この接続で開いたアプリ: イベント ビューアー、サービス", 12, "#B8BCC4") + 2
-    py += s.lines(px, py, "手元に出ているアプリの窓: 2 個", 12, "#B8BCC4") + 14
-    for t in ["アプリを開く ▾", "サインアウト…"]:
-        bw = tw(t) + 24
-        s.rect(px + 0.5, py + 0.5, bw - 1, 27, "#2E2E34", "#5A5A63", rx=4)
-        s.text(px + bw / 2, py + 14, t, 12, "#FFFFFF", anchor="middle")
-        px += bw + 8
-    s.add(border)
-    # 手元に出たアプリの窓
-    ax, ay, aw, ah = M + 360, M + 230, 520, 300
-    s.rect(ax, ay, aw, ah, "#FFFFFF", "#909090", rx=8, extra=' filter="url(#sh)"')
-    s.path(f"M{ax},{ay + 32} V{ay + 8} a8,8 0 0 1 8,-8 H{ax + aw - 8} a8,8 0 0 1 8,8 V{ay + 32} Z", fill=gcol)
-    s.text(ax + 14, ay + 16, "イベント ビューアー", 12, DARK)
-    for i, gx in enumerate([aw - 138, aw - 92, aw - 46]):
-        mx, my = ax + gx + 23, ay + 16
-        if i == 0:
-            s.line(mx - 5, my, mx + 5, my, "#333")
-        elif i == 1:
-            s.rect(mx - 5, my - 5, 10, 10, "none", "#333", rx=1.5)
-        else:
-            s.line(mx - 5, my - 5, mx + 5, my + 5, "#333")
-            s.line(mx - 5, my + 5, mx + 5, my - 5, "#333")
-    s.rect(ax + 1, ay + 33, 150, ah - 34, "#F5F5F5")
-    for i, (t, ind) in enumerate([("イベント ビューアー", 0), ("カスタム ビュー", 1), ("Windows ログ", 1), ("Application", 2), ("System", 2)]):
-        s.text(ax + 8 + ind * 12, ay + 50 + i * 20, t, 11, DARK)
-    for i in range(8):
-        ry = ay + 40 + i * 24
-        s.line(ax + 160, ry + 22, ax + aw - 8, ry + 22, "#EEEEEE")
-        lv = ["情報", "情報", "警告", "情報", "情報", "情報", "エラー", "情報"][i]
-        s.text(ax + 168, ry + 11, lv, 11, DARK)
-        s.text(ax + 230, ry + 11, f"2026/12/14 13:{40 - i:02d}:1{i}", 11, DARK, mono=True)
-        s.text(ax + 390, ry + 11, ["Service Control Manager", "Winlogon", "DNS Client Events", "EventLog", "Kernel-General", "Time-Service", "DCOM", "User32"][i], 11, DARK)
-    s.rect(ax, ay, aw, ah, "none", blend(gcol, "#000000", 0.35), rx=8)
-    return "app-only.svg", s.render(M + 360 + aw + M, M + 230 + ah + M, "アプリだけ接続のタブと、手元に出たアプリの窓")
-
-
 def log_viewer():
     s = Svg()
     W, H = 1150, 640
@@ -437,8 +373,8 @@ def log_viewer():
         ("2026/12/14 09:12:03", "接続開始", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "", "", ""),
         ("2026/12/14 09:12:05", "接続先に到達", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "", "", ""),
         ("2026/12/14 09:12:07", "ログオン", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "", "", ""),
-        ("2026/12/14 10:31:22", "切断", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "79 分", "", "ユーザーが切断"),
-        ("2026/12/14 13:05:10", "失敗", "web01", "(伏せています)", "(伏せています)", "3f2a9c41", "", "認証", "ログオンに失敗しました"),
+        ("2026/12/14 10:31:22", "切断", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "01:19:15", "", "タブやウィンドウを閉じて切断しました。"),
+        ("2026/12/14 13:05:10", "失敗", "web01", "192.0.2.10", "EXAMPLE\\admin", "3f2a9c41", "", "パスワードかユーザー名が違う", ""),
     ]
     for i, r in enumerate(rows):
         ry = y + 27 + i * 20
@@ -466,7 +402,7 @@ def log_viewer():
     s.text(x + 167, y + 12, "値", 12, DARK)
     s.line(x + 160, y + 4, x + 160, y + 21, "#E5E5E5")
     s.line(x + 1, y + 25, x + lw - 1, y + 25, "#E5E5E5")
-    for i, (k, v) in enumerate([("日時", "2026/12/14 09:12:07"), ("出来事", "ログオン"), ("接続先名", "web01"), ("アドレス", "192.0.2.10:3389")]):
+    for i, (k, v) in enumerate([("日時", "2026/12/14 09:12:07 (+09:00)"), ("出来事", "ログオン (connected)"), ("接続先名", "web01"), ("アドレス", "192.0.2.10")]):
         ry = y + 27 + i * 20
         if ry + 18 > y + dh:
             break

@@ -261,35 +261,6 @@ def settings():
     return dialog("settings.svg", "設定", draw)
 
 
-def remote_apps():
-    def draw(f: Flow):
-        s = f.s
-        f.note("アプリだけ接続では、接続先のアプリが、手元のデスクトップに普通の窓で出ます (リモートのデスクトップは出ません)。ここに登録したアプリは、ホスト一覧の右の詳細と、右クリックの「アプリだけ接続」から開けます。", 440)
-        f.caption("開くアプリ (上から順に並びます。30 個まで)")
-        x, y = f.row(160)
-        s.rect(x + 0.5, y + 0.5, 439, 159, "#FFFFFF", "#8A8A8A")
-        items = [("イベント ビューアー", "mmc.exe eventvwr.msc"), ("サービス", "mmc.exe services.msc"), ("コマンド プロンプト", "cmd.exe")]
-        for i, (t, cmd) in enumerate(items):
-            iy = y + 2 + i * 17
-            if i == 0:
-                s.rect(x + 2, iy, 436, 17, "#CCE4F7")
-            s.text(x + 5, iy + 8.5, t, 12, DARK)
-            s.text(x + 150, iy + 8.5, cmd, 12, DARK)
-        x, y = f.row()
-        bx = x
-        for t in ["追加…", "編集…", "削除"]:
-            bx += button(s, bx, y, t) + 6
-        bx += 14
-        for t in ["上へ", "下へ"]:
-            bx += button(s, bx, y, t) + 6
-        f.caption("接続先の PC に一度だけ入れる設定")
-        f.note("接続先の PC にこの設定が入っていないと、Windows がアプリだけ接続を断ります。", 440)
-        x, y = f.row()
-        button(s, x, y, "接続先に入れる設定…")
-
-    return dialog("remote-apps.svg", "アプリだけ接続 - web01", draw, buttons=("OK", "キャンセル"))
-
-
 def groups():
     def draw(f: Flow):
         s = f.s

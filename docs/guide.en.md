@@ -151,7 +151,7 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 
 ![The host edit dialog: display name, target and port, user name, tags, group and host color, password, connection settings, notes and host ID](images/host-edit.svg)
 
-「追加」 opens 「ホストの追加」 (Add host).
+「追加」 opens 「ホストの追加」 (Add host). The picture shows 「ホストの編集」 (Edit host) for a host that is already registered; when adding, the title is 「ホストの追加」 and the password field is empty.
 
 | Field | What to enter |
 | --- | --- |
@@ -190,7 +190,7 @@ flowchart LR
 
 - If no password is stored, 「パスワードの入力」 (Enter password) appears. Keep 「内蔵に保存する (Windows Hello で確認して暗号化)」 (save in built-in storage, confirmed with Hello and encrypted) ticked and press 「接続」 to save it as well.
 
-![The Enter password dialog: the user name, a password field and the save-in-built-in-storage box](images/password-prompt.svg)
+  ![The Enter password dialog: the user name, a password field and the save-in-built-in-storage box](images/password-prompt.svg)
 
 - With "skip for N minutes", Hello is not asked again within that time. Locking the PC ends the skip.
 - The password goes straight to the RDP control (Windows' own RDP component). It is never written to a file.

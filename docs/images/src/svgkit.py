@@ -313,7 +313,6 @@ def dialog(name: str, title: str, draw, min_w=0, pad=(16, 12, 16, 4), buttons=("
     btn_h = 0
     if buttons:
         y += 8
-        bx = m + w - 8
         widths = []
         for i, b in enumerate(reversed(buttons)):
             widths.append(max(88 if i == len(buttons) - 1 else 75, tw(b) + 18))
