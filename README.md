@@ -27,6 +27,37 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 
 </details>
 
+## 画面
+
+![ホスト一覧の画面。左にグループごとのホストの一覧、右に選んだホストの詳細と接続ボタン](docs/images/main.svg)
+
+ホスト一覧です。左にグループごとのホスト、右に選んだホストの詳細と「接続」ボタンが出ます。グループの色が帯に、本番・開発などのホストの色が左の線に付きます。
+
+![接続中のウィンドウ。タイトル バーはグループの色、その下にホストの色の線と、タブのバー](docs/images/session.svg)
+
+接続するとこのウィンドウにタブで開きます。タイトル バーはグループの色、すぐ下の線はホストの色です。上の小さな「つまみ」から、タブの切り替えやキーの送信ができます。
+
+<details>
+<summary>ほかの画面</summary>
+
+| 画面 | すること |
+| --- | --- |
+| [ホストの編集](docs/images/host-edit.svg) | 接続先・ユーザー名・タグ・グループ・パスワード・メモを登録します |
+| [パスワードの入力](docs/images/password-prompt.svg) | パスワードをまだ保存していないホストに接続するときに出ます |
+| [接続中のホストの詳細](docs/images/detail-connected.svg) | 緑の帯に、いつから何分つないでいるかが出ます |
+| [ホスト一覧を開く](docs/images/unlock.svg) | 起動時のロックを使っているときに、起動すると出ます |
+| [起動時のロックの設定](docs/images/startup-lock.svg) | 開け方 (Windows Hello・マスターパスワード) を選びます |
+| [設定](docs/images/settings.svg) | 起動時のロック・本人確認の省略・内蔵の保管先 |
+| [グループ](docs/images/groups.svg) | グループは 2 段まで。色も決めます |
+| [タグの色](docs/images/tag-colors.svg) | タグごとに色を決めます。色つきは 1 ホスト 2 個まで |
+| [バックアップ](docs/images/export.svg) | 種類・暗号化・パスワードを入れるかを選びます |
+| [バックアップから戻す](docs/images/import.svg) | 重なったホストをどうするかを選んで戻します |
+| [接続ログ](docs/images/log-viewer.svg) | 期間と条件で絞り込み、行をコピーできます |
+
+画面ごとの使い方は[使い方のページ](docs/guide.md)にあります。図は説明のための絵で、文字の形や幅は実際の画面と少し違うことがあります。
+
+</details>
+
 ## 使い方
 
 できること・画面ごとの使い方・注意事項は、使い方のページにまとめています: [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
@@ -78,6 +109,7 @@ tests/HowdyRdp.Core.Tests
 - テスト: `dotnet test tests/HowdyRdp.Core.Tests`
 - RDP ActiveX の相互運用 (`COMReference`) は Visual Studio の `MSBuild.exe` でしかビルドできません。Windows 以外で `dotnet build` すると、RDP 部分を外したものができます (`NO_RDP_COM`)。配布用の exe は GitHub Actions (`.github/workflows/build.yml`) で作ります。
 - テストやサンプルに本物のホスト名・パスワード・鍵を入れないでください (`example.invalid` などを使う)。
+- 画面の図 (`docs/images/*.svg`) は、`python3 docs/images/src/make_screens.py` で作り直します ([docs/images/src/README.md](docs/images/src/README.md))。
 
 脆弱性の報告は [SECURITY.md](SECURITY.md) を見てください。
 

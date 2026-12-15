@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="535" height="730" viewBox="0 0 535 730" role="img">
+<title>バックアップ (エクスポート)</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="499" height="694" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H509.0 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="517" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">バックアップ (エクスポート)</text>
+<line x1="489" y1="29" x2="499" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="489" y1="39" x2="499" y2="29" stroke="#404040" stroke-width="1"/>
+<text class="t" x="34" y="82.2" font-size="12" fill="#6D6D6D">バックアップの種類</text>
+<circle cx="41" cy="98.5" r="6.5" fill="#005FB8"/>
+<circle cx="41" cy="98.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="54" y="102.7" font-size="12" fill="#202124">すべて (ホスト一覧・パスワード・設定。これがあれば元に戻せる)</text>
+<circle cx="41" cy="119.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="123.7" font-size="12" fill="#202124">ホスト一覧だけ (グループ・ホスト・パスワード)</text>
+<circle cx="41" cy="140.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="144.7" font-size="12" fill="#202124">設定だけ (Hello の省略・接続の既定・ログ・ロックの画面)</text>
+<text class="t" x="34" y="166.7" font-size="12" fill="#202124">入るもの: ホスト 8 件、グループ 3 件 (色・メモ・ホストごとの接続の設定も) と</text>
+<text class="t" x="34" y="183.7" font-size="12" fill="#202124">設定</text>
+<text class="t" x="34" y="211.2" font-size="12" fill="#6D6D6D">ファイルの暗号化</text>
+<circle cx="41" cy="227.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="231.7" font-size="12" fill="#202124">暗号化しない (中身を読める JSON)</text>
+<circle cx="41" cy="248.5" r="6.5" fill="#005FB8"/>
+<circle cx="41" cy="248.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="54" y="252.7" font-size="12" fill="#202124">パスフレーズで暗号化する (別の PC でも開ける)</text>
+<circle cx="41" cy="269.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="273.7" font-size="12" fill="#202124">Windows Hello で暗号化する (この PC でしか開けない)</text>
+<text class="t" x="34" y="300.2" font-size="12" fill="#6D6D6D">パスワード</text>
+<rect x="34" y="309.5" width="14" height="14" rx="3" fill="#005FB8"/>
+<path d="M37.2,316.5 L40,319.5 L45,313.0" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text class="t" x="54" y="320.7" font-size="12" fill="#202124">内蔵に保存したパスワードも入れる</text>
+<text class="t" x="34" y="343.7" font-size="12" fill="#6D6D6D">パスワードを Hello で復号し、パスフレーズで暗号化したファイルの中に入れま</text>
+<text class="t" x="34" y="360.7" font-size="12" fill="#6D6D6D">す。別の PC でもパスワードごと戻せ、戻すときにその PC の Hello で暗号化し直</text>
+<text class="t" x="34" y="377.7" font-size="12" fill="#6D6D6D">します。このファイルとパスフレーズがあれば、だれでも全部のパスワードを取</text>
+<text class="t" x="34" y="394.7" font-size="12" fill="#6D6D6D">り出せます。ファイルとパスフレーズは別々に、大切に保管してください。</text>
+<text class="t" x="34" y="423.2" font-size="12" fill="#6D6D6D">パスフレーズ (32 - 128 文字。半角の英字・数字と - _)</text>
+<rect x="34.5" y="432.5" width="299" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="433" width="298" height="21" fill="#FFFFFF"/>
+<circle cx="42" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="49.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="57" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="64.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="72" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="79.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="87" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="94.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="102" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="109.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="117" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="124.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="132" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="139.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="147" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="154.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="162" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="169.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="177" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="184.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="192" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="199.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="207" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="214.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="222" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="229.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="237" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="244.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="252" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="259.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="267" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="274.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="282" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="289.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="297" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="304.5" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="312" cy="443.5" r="2.4" fill="#333333"/>
+<circle cx="319.5" cy="443.5" r="2.4" fill="#333333"/>
+<rect x="342.5" y="432.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="346" y1="454.5" x2="416" y2="454.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="381" y="447.7" font-size="12" fill="#202124" text-anchor="middle">自動で作る</text>
+<rect x="426.5" y="432.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="430" y1="454.5" x2="497" y2="454.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="463.5" y="447.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
+<text class="t" x="34" y="474.7" font-size="12" fill="#6D6D6D">41 文字</text>
+<rect x="34.5" y="487" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="497.7" font-size="12" fill="#202124">パスフレーズを表示する</text>
+<text class="t" x="34" y="524.2" font-size="12" fill="#6D6D6D">パスフレーズ (確認)</text>
+<rect x="34.5" y="533.5" width="299" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="534" width="298" height="21" fill="#FFFFFF"/>
+<circle cx="42" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="49.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="57" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="64.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="72" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="79.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="87" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="94.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="102" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="109.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="117" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="124.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="132" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="139.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="147" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="154.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="162" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="169.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="177" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="184.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="192" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="199.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="207" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="214.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="222" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="229.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="237" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="244.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="252" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="259.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="267" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="274.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="282" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="289.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="297" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="304.5" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="312" cy="544.5" r="2.4" fill="#333333"/>
+<circle cx="319.5" cy="544.5" r="2.4" fill="#333333"/>
+<text class="t" x="34" y="575.7" font-size="12" fill="#6D6D6D">パスフレーズは自分で決めて入れてください。思いつかないときは「自動で作る」</text>
+<text class="t" x="34" y="592.7" font-size="12" fill="#6D6D6D">で、英字と数字を 6 文字ずつ 6 組、アンダーバーでつないだもの (41 文字) を作</text>
+<text class="t" x="34" y="609.7" font-size="12" fill="#6D6D6D">れます。作ったあとに書き換えてもかまいません。パスフレーズを忘れると開け</text>
+<text class="t" x="34" y="626.7" font-size="12" fill="#6D6D6D">ません。コピーしてパスワード マネージャーに控えておいてください (コピーは</text>
+<text class="t" x="34" y="643.7" font-size="12" fill="#6D6D6D">Windows のクリップボード履歴に残らず、1 分で消えます)。ホスト名やユーザー</text>
+<text class="t" x="34" y="660.7" font-size="12" fill="#6D6D6D">名を人に見られたくないときは、暗号化してください。</text>
+<rect x="431.5" y="681.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="435" y1="703.5" x2="505" y2="703.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="470" y="696.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="329.26" y="681.5" width="95.24" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="332.76" y1="703.5" x2="421" y2="703.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="376.88" y="696.7" font-size="12" fill="#202124" text-anchor="middle">エクスポート…</text>
+<rect x="18" y="18" width="499" height="694" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="355" viewBox="0 0 552 355" role="img">
+<title>タグの色</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="516" height="319" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H526 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="534" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">タグの色</text>
+<line x1="506" y1="29" x2="516" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="506" y1="39" x2="516" y2="29" stroke="#404040" stroke-width="1"/>
+<rect x="34.5" y="65.5" width="363" height="149" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="235" y1="69" x2="235" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="41" y="82.2" font-size="12" fill="#202124">タグ</text>
+<line x1="335" y1="69" x2="335" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="241" y="82.2" font-size="12" fill="#202124">色</text>
+<line x1="395" y1="69" x2="395" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="341" y="82.2" font-size="12" fill="#202124">ホスト</text>
+<line x1="35" y1="90" x2="397" y2="90" stroke="#E5E5E5" stroke-width="1"/>
+<rect x="36" y="92" width="360" height="20" fill="#CCE4F7"/>
+<text class="t" x="41" y="106.2" font-size="12" fill="#202124">本番</text>
+<rect x="241.5" y="95.5" width="13" height="13" rx="2" fill="#E48E8B" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="260" y="106.2" font-size="12" fill="#202124">赤</text>
+<text class="t" x="341" y="106.2" font-size="12" fill="#202124">4</text>
+<text class="t" x="41" y="126.2" font-size="12" fill="#202124">AD</text>
+<rect x="241.5" y="115.5" width="13" height="13" rx="2" fill="#DCC5F7" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="260" y="126.2" font-size="12" fill="#202124">淡い紫</text>
+<text class="t" x="341" y="126.2" font-size="12" fill="#202124">3</text>
+<text class="t" x="41" y="146.2" font-size="12" fill="#202124">開発</text>
+<rect x="241.5" y="135.5" width="13" height="13" rx="2" fill="#E4DB8B" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="260" y="146.2" font-size="12" fill="#202124">黄</text>
+<text class="t" x="341" y="146.2" font-size="12" fill="#202124">1</text>
+<text class="t" x="41" y="166.2" font-size="12" fill="#202124">監視</text>
+<text class="t" x="241" y="166.2" font-size="12" fill="#6D6D6D">なし</text>
+<text class="t" x="341" y="166.2" font-size="12" fill="#202124">2</text>
+<text class="t" x="41" y="186.2" font-size="12" fill="#202124">バックアップ</text>
+<text class="t" x="241" y="186.2" font-size="12" fill="#6D6D6D">なし</text>
+<text class="t" x="341" y="186.2" font-size="12" fill="#202124">2</text>
+<rect x="408.5" y="65.5" width="109" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="412" y1="87.5" x2="514" y2="87.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="463" y="80.7" font-size="12" fill="#202124" text-anchor="middle">色…</text>
+<rect x="408.5" y="92.5" width="109" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="412" y1="114.5" x2="514" y2="114.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="463" y="107.7" font-size="12" fill="#202124" text-anchor="middle">色なしにする</text>
+<text class="t" x="34" y="234.7" font-size="12" fill="#6D6D6D">ホストに付けたタグが並びます。タグを付けるのは、ホストの編集からです。</text>
+<text class="t" x="34" y="251.7" font-size="12" fill="#6D6D6D">色が付くのは 1 ホスト 2 個まで (色つきが先頭に並び、3 個目からは灰色で出ます)。ホス</text>
+<text class="t" x="34" y="268.7" font-size="12" fill="#6D6D6D">トの色を決めていないホストは、色つきタグの 1 個目の色が、一覧の左の線とセッション</text>
+<text class="t" x="34" y="285.7" font-size="12" fill="#6D6D6D">の窓の線の色になります。</text>
+<rect x="438.5" y="306.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="442" y1="328.5" x2="522" y2="328.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="482" y="321.7" font-size="12" fill="#202124" text-anchor="middle">閉じる</text>
+<rect x="18" y="18" width="516" height="319" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

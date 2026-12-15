@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1186" height="676" viewBox="0 0 1186 676" role="img">
+<title>接続ログの画面</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="1150" height="640" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H1160 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="1168" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">howdy-rdp - 接続ログ</text>
+<line x1="1140" y1="29" x2="1150" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="1140" y1="39" x2="1150" y2="29" stroke="#404040" stroke-width="1"/>
+<rect x="1094" y="29" width="10" height="10" rx="1.5" fill="none" stroke="#404040" stroke-width="1"/>
+<line x1="1048" y1="34" x2="1058" y2="34" stroke="#404040" stroke-width="1"/>
+<text class="t" x="30" y="75.7" font-size="12" fill="#202124">フォルダー:</text>
+<text class="t" x="100" y="75.7" font-size="12" fill="#202124">C:\Users\example\AppData\Roaming\howdy-rdp\logs</text>
+<rect x="389.06" y="60.5" width="119.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="392.56" y1="82.5" x2="504.8" y2="82.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="448.68" y="75.7" font-size="12" fill="#202124" text-anchor="middle">フォルダーを選ぶ…</text>
+<rect x="515.3" y="60.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="518.8" y1="82.5" x2="585.8" y2="82.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="552.3" y="75.7" font-size="12" fill="#202124" text-anchor="middle">読み直す</text>
+<text class="t" x="30" y="109.7" font-size="12" fill="#202124">期間</text>
+<rect x="74.5" y="99" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="94" y="109.7" font-size="12" fill="#202124"></text>
+<rect x="94.5" y="94.5" width="119" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="99" y="109.7" font-size="12" fill="#202124">2026/12/01</text>
+<text class="t" x="222" y="109.7" font-size="12" fill="#202124">から</text>
+<rect x="256.5" y="99" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="276" y="109.7" font-size="12" fill="#202124"></text>
+<rect x="276.5" y="94.5" width="119" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="281" y="109.7" font-size="12" fill="#202124">2026/12/14</text>
+<text class="t" x="404" y="109.7" font-size="12" fill="#6D6D6D">まで (チェックした日だけ使う)</text>
+<text class="t" x="30" y="139.7" font-size="12" fill="#202124">条件 1</text>
+<rect x="82.5" y="124.5" width="129" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="87" y="139.7" font-size="12" fill="#202124">接続先名</text>
+<path d="M195,133.5 L199,137.5 L203,133.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="218.5" y="124.5" width="149" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="223" y="139.7" font-size="12" fill="#202124">を含む</text>
+<path d="M351,133.5 L355,137.5 L359,133.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="374.5" y="124.5" width="319" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="379" y="139.7" font-size="12" fill="#202124">web01</text>
+<text class="t" x="30" y="167.7" font-size="12" fill="#202124">条件 2</text>
+<rect x="82.5" y="152.5" width="129" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="87" y="167.7" font-size="12" fill="#202124">出来事</text>
+<path d="M195,161.5 L199,165.5 L203,161.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="218.5" y="152.5" width="149" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="223" y="167.7" font-size="12" fill="#202124">を含まない</text>
+<path d="M351,161.5 L355,165.5 L359,161.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="374.5" y="152.5" width="319" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="379" y="167.7" font-size="12" fill="#202124">パスワード</text>
+<text class="t" x="30" y="195.7" font-size="12" fill="#202124">条件 3</text>
+<rect x="82.5" y="180.5" width="129" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="87" y="195.7" font-size="12" fill="#202124">どこか</text>
+<path d="M195,189.5 L199,193.5 L203,189.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="218.5" y="180.5" width="149" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="223" y="195.7" font-size="12" fill="#202124">を含む</text>
+<path d="M351,189.5 L355,193.5 L359,189.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="374.5" y="180.5" width="319" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="379" y="195.7" font-size="12" fill="#8E8E8E">検索する文字 (空なら使わない)</text>
+<circle cx="37" cy="219.5" r="6.5" fill="#005FB8"/>
+<circle cx="37" cy="219.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="50" y="223.7" font-size="12" fill="#202124">すべて満たす (AND)</text>
+<circle cx="187" cy="219.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="200" y="223.7" font-size="12" fill="#202124">どれかを満たす (OR)</text>
+<rect x="340.5" y="208.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="344" y1="230.5" x2="414" y2="230.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="379" y="223.7" font-size="12" fill="#202124" text-anchor="middle">条件を消す</text>
+<text class="t" x="1144" y="223.7" font-size="12" fill="#202124" text-anchor="end">128 件中 5 件</text>
+<rect x="30.5" y="240.5" width="1125" height="230" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="37" y="256.2" font-size="12" fill="#202124">日時</text>
+<line x1="181" y1="244" x2="181" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="187" y="256.2" font-size="12" fill="#202124">出来事</text>
+<line x1="311" y1="244" x2="311" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="317" y="256.2" font-size="12" fill="#202124">接続先名</text>
+<line x1="481" y1="244" x2="481" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="487" y="256.2" font-size="12" fill="#202124">アドレス</text>
+<line x1="641" y1="244" x2="641" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="647" y="256.2" font-size="12" fill="#202124">ユーザー</text>
+<line x1="771" y1="244" x2="771" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="777" y="256.2" font-size="12" fill="#202124">接続先ホスト ID</text>
+<line x1="881" y1="244" x2="881" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="887" y="256.2" font-size="12" fill="#202124">接続時間</text>
+<line x1="961" y1="244" x2="961" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="967" y="256.2" font-size="12" fill="#202124">失敗の種類</text>
+<line x1="1091" y1="244" x2="1091" y2="261" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="1097" y="256.2" font-size="12" fill="#202124">メッセージ</text>
+<line x1="31" y1="265" x2="1155" y2="265" stroke="#E5E5E5" stroke-width="1"/>
+<text class="m" x="37" y="281.2" font-size="12" fill="#202124">2026/12/14 09:12:03</text>
+<text class="t" x="187" y="281.2" font-size="12" fill="#202124">接続開始</text>
+<text class="t" x="317" y="281.2" font-size="12" fill="#202124">web01</text>
+<text class="m" x="487" y="281.2" font-size="12" fill="#202124">192.0.2.10</text>
+<text class="t" x="647" y="281.2" font-size="12" fill="#202124">EXAMPLE\admin</text>
+<text class="m" x="777" y="281.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="955" y="281.2" font-size="12" fill="#202124" text-anchor="end"></text>
+<text class="t" x="967" y="281.2" font-size="12" fill="#202124"></text>
+<text class="t" x="1097" y="281.2" font-size="12" fill="#202124"></text>
+<text class="m" x="37" y="301.2" font-size="12" fill="#202124">2026/12/14 09:12:05</text>
+<text class="t" x="187" y="301.2" font-size="12" fill="#202124">接続先に到達</text>
+<text class="t" x="317" y="301.2" font-size="12" fill="#202124">web01</text>
+<text class="m" x="487" y="301.2" font-size="12" fill="#202124">192.0.2.10</text>
+<text class="t" x="647" y="301.2" font-size="12" fill="#202124">EXAMPLE\admin</text>
+<text class="m" x="777" y="301.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="955" y="301.2" font-size="12" fill="#202124" text-anchor="end"></text>
+<text class="t" x="967" y="301.2" font-size="12" fill="#202124"></text>
+<text class="t" x="1097" y="301.2" font-size="12" fill="#202124"></text>
+<rect x="32" y="307" width="1122" height="20" fill="#CCE4F7"/>
+<text class="m" x="37" y="321.2" font-size="12" fill="#202124">2026/12/14 09:12:07</text>
+<text class="t" x="187" y="321.2" font-size="12" fill="#202124">ログオン</text>
+<text class="t" x="317" y="321.2" font-size="12" fill="#202124">web01</text>
+<text class="m" x="487" y="321.2" font-size="12" fill="#202124">192.0.2.10</text>
+<text class="t" x="647" y="321.2" font-size="12" fill="#202124">EXAMPLE\admin</text>
+<text class="m" x="777" y="321.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="955" y="321.2" font-size="12" fill="#202124" text-anchor="end"></text>
+<text class="t" x="967" y="321.2" font-size="12" fill="#202124"></text>
+<text class="t" x="1097" y="321.2" font-size="12" fill="#202124"></text>
+<text class="m" x="37" y="341.2" font-size="12" fill="#202124">2026/12/14 10:31:22</text>
+<text class="t" x="187" y="341.2" font-size="12" fill="#202124">切断</text>
+<text class="t" x="317" y="341.2" font-size="12" fill="#202124">web01</text>
+<text class="m" x="487" y="341.2" font-size="12" fill="#202124">192.0.2.10</text>
+<text class="t" x="647" y="341.2" font-size="12" fill="#202124">EXAMPLE\admin</text>
+<text class="m" x="777" y="341.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="955" y="341.2" font-size="12" fill="#202124" text-anchor="end">79 分</text>
+<text class="t" x="967" y="341.2" font-size="12" fill="#202124"></text>
+<text class="t" x="1097" y="341.2" font-size="12" fill="#202124">ユーザ…</text>
+<text class="m" x="37" y="361.2" font-size="12" fill="#202124">2026/12/14 13:05:10</text>
+<text class="t" x="187" y="361.2" font-size="12" fill="#202124">失敗</text>
+<text class="t" x="317" y="361.2" font-size="12" fill="#202124">web01</text>
+<text class="m" x="487" y="361.2" font-size="12" fill="#6D6D6D">(伏せています)</text>
+<text class="t" x="647" y="361.2" font-size="12" fill="#6D6D6D">(伏せています)</text>
+<text class="m" x="777" y="361.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="955" y="361.2" font-size="12" fill="#202124" text-anchor="end"></text>
+<text class="t" x="967" y="361.2" font-size="12" fill="#202124">認証</text>
+<text class="t" x="1097" y="361.2" font-size="12" fill="#202124">ログオ…</text>
+<text class="t" x="30" y="495.7" font-size="12" fill="#202124" font-weight="bold">2026/12/14 09:12:07 の行</text>
+<rect x="199.148" y="480.5" width="101" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="202.648" y1="502.5" x2="296.648" y2="502.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="249.648" y="495.7" font-size="12" fill="#202124" text-anchor="middle">この行をコピー</text>
+<rect x="307.148" y="480.5" width="149" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="310.648" y1="502.5" x2="452.648" y2="502.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="381.648" y="495.7" font-size="12" fill="#202124" text-anchor="middle">この行の生ログをコピー</text>
+<rect x="30.5" y="510.5" width="1125" height="102" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="37" y="526.2" font-size="12" fill="#202124">項目</text>
+<text class="t" x="197" y="526.2" font-size="12" fill="#202124">値</text>
+<line x1="190" y1="514" x2="190" y2="531" stroke="#E5E5E5" stroke-width="1"/>
+<line x1="31" y1="535" x2="1155" y2="535" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="37" y="551.2" font-size="12" fill="#202124">日時</text>
+<text class="m" x="197" y="551.2" font-size="12" fill="#202124">2026/12/14 09:12:07</text>
+<text class="t" x="37" y="571.2" font-size="12" fill="#202124">出来事</text>
+<text class="t" x="197" y="571.2" font-size="12" fill="#202124">ログオン</text>
+<text class="t" x="37" y="591.2" font-size="12" fill="#202124">接続先名</text>
+<text class="t" x="197" y="591.2" font-size="12" fill="#202124">web01</text>
+<rect x="30.5" y="622.5" width="173" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="34" y1="644.5" x2="200" y2="644.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="117" y="637.7" font-size="12" fill="#202124" text-anchor="middle">表示中の行をコピー (生ログ)</text>
+<rect x="210.5" y="622.5" width="227.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="214" y1="644.5" x2="434.24" y2="644.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="324.12" y="637.7" font-size="12" fill="#202124" text-anchor="middle">表示中の行をテキストで保存して開く…</text>
+<rect x="1068.5" y="622.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="1072" y1="644.5" x2="1152" y2="644.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="1112" y="637.7" font-size="12" fill="#202124" text-anchor="middle">閉じる</text>
+<rect x="18" y="18" width="1150" height="640" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>
