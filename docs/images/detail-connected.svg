@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="398" height="596" viewBox="0 0 398 596" role="img">
+<title>接続中のホストの詳細</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="362" height="560" rx="6" fill="#FCFCFB" stroke="#C8C8C8" stroke-width="1" filter="url(#sh)"/>
+<rect x="19" y="19" width="360" height="558" fill="#FCFCFB"/>
+<line x1="19.5" y1="19" x2="19.5" y2="577" stroke="#E6E6E6" stroke-width="1"/>
+<rect x="20" y="19" width="359" height="30" fill="#C5F7D1"/>
+<text class="t" x="37" y="38.2" font-size="12" fill="#202124" font-weight="bold">支店</text>
+<rect x="20" y="49" width="359" height="6" fill="#E48E8B"/>
+<text class="t" x="37" y="89.56" font-size="21.6" fill="#202124" font-weight="bold">jump01</text>
+<rect x="37.5" y="103.5" width="40.2" height="21" rx="11.0" fill="#E48E8B"/>
+<text class="t" x="57.6" y="118.2" font-size="12" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="83.7" y="103.5" width="39" height="21" rx="11.0" fill="#F4F3EF" stroke="#D6D4CE" stroke-width="1"/>
+<text class="t" x="103.2" y="118.2" font-size="12" fill="#333" text-anchor="middle">監視</text>
+<rect x="37" y="135" width="324" height="34" rx="6" fill="#DDF3E4"/>
+<circle cx="51" cy="152" r="4.5" fill="#2E8B57"/>
+<text class="t" x="63" y="156.2" font-size="12" fill="#1B4D2C" font-weight="bold">接続中です。</text>
+<text class="t" x="351" y="156.2" font-size="12" fill="#1B4D2C" text-anchor="end">13:05 から・42 分</text>
+<rect x="37.5" y="179.5" width="323" height="104" rx="6" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+<rect x="38" y="180" width="5" height="103" fill="#E48E8B"/>
+<text class="t" x="53" y="203.2" font-size="12" fill="#555555">接続先</text>
+<text class="m" x="113" y="205.09" font-size="17.4" fill="#202124" font-weight="bold">jump.example</text>
+<text class="t" x="53" y="235.2" font-size="12" fill="#555555">ポート</text>
+<rect x="113.5" y="221.5" width="50.5375" height="19" rx="10.0" fill="#FFF1CC" stroke="#E8CF8A" stroke-width="1"/>
+<text class="t" x="138.769" y="235.55" font-size="13" fill="#6B4A00" font-weight="bold" text-anchor="middle">13389</text>
+<text class="t" x="172.537" y="234.85" font-size="11" fill="#8A5A00">標準 (3389) から変更</text>
+<text class="t" x="53" y="267.2" font-size="12" fill="#555555">ユーザー</text>
+<text class="m" x="113" y="269.09" font-size="17.4" fill="#202124" font-weight="bold">EXAMPLE\ops</text>
+<rect x="37" y="295" width="324" height="50" rx="8" fill="#E4E7EB"/>
+<text class="t" x="199" y="324.83" font-size="13.8" fill="#4A5866" font-weight="bold" text-anchor="middle">jump01 は接続中</text>
+<text class="t" x="37" y="371.2" font-size="12" fill="#555555">保管先</text>
+<text class="t" x="121" y="371.2" font-size="12" fill="#202124">内蔵 (Windows Hello で保護)</text>
+<text class="t" x="37" y="393.2" font-size="12" fill="#555555">最終接続</text>
+<text class="t" x="121" y="393.2" font-size="12" fill="#202124">2026/12/14 13:05</text>
+<text class="t" x="37" y="415.2" font-size="12" fill="#555555">ホスト ID</text>
+<text class="m" x="121" y="415.2" font-size="12" fill="#202124">b7d0e215</text>
+<text class="t" x="37" y="441.2" font-size="12" fill="#555555">メモ</text>
+<rect x="37.5" y="447.5" width="323" height="30" rx="4" fill="#FFFFFF" stroke="#E3E3E3" stroke-width="1"/>
+<text class="t" x="47" y="466.2" font-size="12" fill="#202124">踏み台</text>
+<line x1="20" y1="529" x2="379" y2="529" stroke="#ECECEC" stroke-width="1"/>
+<rect x="37.5" y="537.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="41" y1="559.5" x2="108" y2="559.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="74.5" y="552.7" font-size="12" fill="#202124" text-anchor="middle">編集 (F2)</text>
+<text class="t" x="353" y="552.7" font-size="12" fill="#A3271F" text-anchor="end">削除…</text>
+<rect x="18" y="18" width="362" height="560" rx="6" fill="none" stroke="#C8C8C8" stroke-width="1"/>
+</svg>

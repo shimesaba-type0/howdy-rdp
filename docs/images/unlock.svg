@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="587" height="286" viewBox="0 0 587 286" role="img">
+<title>howdy-rdp - ホスト一覧を開く</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="551" height="250" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H561 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="569" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">howdy-rdp - ホスト一覧を開く</text>
+<line x1="541" y1="29" x2="551" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="541" y1="39" x2="551" y2="29" stroke="#404040" stroke-width="1"/>
+<text class="t" x="34" y="77.7" font-size="12" fill="#202124">ホスト一覧はロックされています。マスターパスワードを入れるか、</text>
+<text class="t" x="34" y="94.7" font-size="12" fill="#202124">「Windows Hello」を押してください。</text>
+<text class="t" x="34" y="122.2" font-size="12" fill="#6D6D6D">マスターパスワード</text>
+<rect x="34.5" y="131.5" width="319" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="362.5" y="131.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="366" y1="153.5" x2="433" y2="153.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="399.5" y="146.7" font-size="12" fill="#202124" text-anchor="middle">開く</text>
+<rect x="443.5" y="131.5" width="90.56" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="447" y1="153.5" x2="530.56" y2="153.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="488.78" y="146.7" font-size="12" fill="#202124" text-anchor="middle">Windows Hello</text>
+<rect x="34.5" y="161" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="171.7" font-size="12" fill="#202124">表示する</text>
+<rect x="34.5" y="182" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="192.7" font-size="12" fill="#202124">Windows Hello を優先する (この画面で Hello を自動で出す)</text>
+<text class="t" x="34" y="217.2" font-size="12" fill="#0066CC">どちらでも開けないとき</text>
+<line x1="34" y1="220" x2="166" y2="220" stroke="#0066CC" stroke-width="1"/>
+<rect x="473.5" y="237.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="477" y1="259.5" x2="557" y2="259.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="517" y="252.7" font-size="12" fill="#202124" text-anchor="middle">終了</text>
+<rect x="18" y="18" width="551" height="250" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="626.04" height="772" viewBox="0 0 626.04 772" role="img">
+<title>起動時のロック</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="590.04" height="736" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H600.04 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="608.04" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">起動時のロック</text>
+<line x1="580.04" y1="29" x2="590.04" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="580.04" y1="39" x2="590.04" y2="29" stroke="#404040" stroke-width="1"/>
+<text class="t" x="34" y="78.7" font-size="12" fill="#6D6D6D">ロックすると、ホスト一覧 (ホスト名・IP アドレス・ユーザー名・グループ・色・メ</text>
+<text class="t" x="34" y="95.7" font-size="12" fill="#6D6D6D">モ) をまるごと暗号化し、起動のたびに Windows Hello かマスターパスワードで開きま</text>
+<text class="t" x="34" y="112.7" font-size="12" fill="#6D6D6D">す。両方にしておくと、ふだんは Hello で開き、Hello が使えないときはマスターパス</text>
+<text class="t" x="34" y="129.7" font-size="12" fill="#6D6D6D">ワードで開けます。PC を乗っ取られても、ツールを起動しただけでは接続先の一覧</text>
+<text class="t" x="34" y="146.7" font-size="12" fill="#6D6D6D">を見られません。接続ごとのパスワードは今までどおり、接続のたびに Hello で確認</text>
+<text class="t" x="34" y="163.7" font-size="12" fill="#6D6D6D">します。</text>
+<text class="t" x="34" y="192.2" font-size="12" fill="#6D6D6D">起動時のロック</text>
+<circle cx="41" cy="208.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="212.7" font-size="12" fill="#202124">ロックしない (ホスト一覧は暗号化しない)</text>
+<circle cx="41" cy="229.5" r="6.5" fill="#005FB8"/>
+<circle cx="41" cy="229.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="54" y="233.7" font-size="12" fill="#202124">Windows Hello でも、マスターパスワードでも開ける (おすすめ)</text>
+<rect x="54.5" y="244" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="74" y="254.7" font-size="12" fill="#202124">Windows Hello を優先する (起動時に Hello を自動で出す。キャンセルするとマスターパスワード)</text>
+<circle cx="41" cy="271.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="275.7" font-size="12" fill="#202124">Windows Hello だけで開く</text>
+<circle cx="41" cy="292.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="296.7" font-size="12" fill="#202124">マスターパスワードだけで開く</text>
+<text class="t" x="34" y="323.2" font-size="12" fill="#6D6D6D">マスターパスワード</text>
+<rect x="34.5" y="332.5" width="299" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="333" width="298" height="21" fill="#FFFFFF"/>
+<circle cx="42" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="49.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="57" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="64.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="72" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="79.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="87" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="94.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="102" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="109.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="117" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="124.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="132" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="139.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="147" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="154.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="162" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="169.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="177" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="184.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="192" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="199.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="207" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="214.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="222" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="229.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="237" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="244.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="252" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="259.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="267" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="274.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="282" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="289.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="297" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="304.5" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="312" cy="343.5" r="2.4" fill="#333333"/>
+<circle cx="319.5" cy="343.5" r="2.4" fill="#333333"/>
+<rect x="342.5" y="332.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="346" y1="354.5" x2="416" y2="354.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="381" y="347.7" font-size="12" fill="#202124" text-anchor="middle">自動で作る</text>
+<rect x="426.5" y="332.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="430" y1="354.5" x2="497" y2="354.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="463.5" y="347.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
+<text class="t" x="34" y="374.7" font-size="12" fill="#6D6D6D">41 文字</text>
+<rect x="34.5" y="387" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="397.7" font-size="12" fill="#202124">マスターパスワードを表示する</text>
+<text class="t" x="34" y="424.2" font-size="12" fill="#6D6D6D">マスターパスワード (確認)</text>
+<rect x="34.5" y="433.5" width="299" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="434" width="298" height="21" fill="#FFFFFF"/>
+<circle cx="42" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="49.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="57" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="64.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="72" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="79.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="87" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="94.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="102" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="109.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="117" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="124.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="132" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="139.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="147" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="154.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="162" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="169.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="177" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="184.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="192" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="199.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="207" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="214.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="222" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="229.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="237" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="244.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="252" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="259.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="267" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="274.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="282" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="289.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="297" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="304.5" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="312" cy="444.5" r="2.4" fill="#333333"/>
+<circle cx="319.5" cy="444.5" r="2.4" fill="#333333"/>
+<text class="t" x="34" y="475.7" font-size="12" fill="#6D6D6D">マスターパスワードの決まりは、バックアップのパスフレーズと同じです (32 - 128</text>
+<text class="t" x="34" y="492.7" font-size="12" fill="#6D6D6D">文字、半角の英字・数字と - _)。自分で決めて入れてください。思いつかないときは</text>
+<text class="t" x="34" y="509.7" font-size="12" fill="#6D6D6D">「自動で作る」も使えます。コピーは Windows のクリップボード履歴に残らず、1 分</text>
+<text class="t" x="34" y="526.7" font-size="12" fill="#6D6D6D">で消えます。</text>
+<text class="t" x="34" y="555.2" font-size="12" fill="#6D6D6D">忘れたとき</text>
+<text class="t" x="34" y="576.7" font-size="12" fill="#B22222">選んだ開け方がすべて使えなくなると (マスターパスワードを忘れた、Windows の再</text>
+<text class="t" x="34" y="593.7" font-size="12" fill="#B22222">インストールや Hello・PIN のリセットで Hello の鍵が消えた)、ロックしたホスト一</text>
+<text class="t" x="34" y="610.7" font-size="12" fill="#B22222">覧はだれにも開けません。戻せるのは、エクスポートしたバックアップからだけです。</text>
+<text class="t" x="34" y="627.7" font-size="12" fill="#B22222">ロックしたら、バックアップを取っておいてください。</text>
+<text class="t" x="34" y="651.7" font-size="12" fill="#6D6D6D">Windows Hello のロックは、パスワードの保管庫とは別の鍵を使います (設定の「鍵を</text>
+<text class="t" x="34" y="668.7" font-size="12" fill="#6D6D6D">作り直す」をしても、ホスト一覧は開けます)。ロック中の接続ログには、接続先 (ホ</text>
+<text class="t" x="34" y="685.7" font-size="12" fill="#6D6D6D">スト名・アドレス・ユーザー名) を書かず、ホスト ID だけを残します。ロックする</text>
+<text class="t" x="34" y="702.7" font-size="12" fill="#6D6D6D">前に書いたログはそのまま残ります。</text>
+<rect x="522.54" y="723.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="526.04" y1="745.5" x2="596.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="561.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="428.54" y="723.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="432.04" y1="745.5" x2="512.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="472.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="18" y="18" width="590.04" height="736" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="627.68" height="434" viewBox="0 0 627.68 434" role="img">
+<title>グループ</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="591.68" height="398" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H601.6800000000001 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="609.68" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">グループ</text>
+<line x1="581.68" y1="29" x2="591.68" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="581.68" y1="39" x2="591.68" y2="29" stroke="#404040" stroke-width="1"/>
+<rect x="34.5" y="65.5" width="399" height="211" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="66" width="240" height="24" fill="#FFFFFF"/>
+<line x1="275" y1="69" x2="275" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="41" y="82.2" font-size="12" fill="#202124">名前</text>
+<rect x="275" y="66" width="90" height="24" fill="#FFFFFF"/>
+<line x1="365" y1="69" x2="365" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="281" y="82.2" font-size="12" fill="#202124">色</text>
+<rect x="365" y="66" width="60" height="24" fill="#FFFFFF"/>
+<line x1="425" y1="69" x2="425" y2="87" stroke="#E5E5E5" stroke-width="1"/>
+<text class="t" x="371" y="82.2" font-size="12" fill="#202124">ホスト</text>
+<line x1="35" y1="90" x2="433" y2="90" stroke="#E5E5E5" stroke-width="1"/>
+<rect x="36" y="92" width="396" height="20" fill="#CCE4F7"/>
+<text class="t" x="41" y="106.2" font-size="12" fill="#202124">本社</text>
+<rect x="281.5" y="95.5" width="13" height="13" rx="2" fill="#C5DAF7" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="300" y="106.2" font-size="12" fill="#202124">淡い青</text>
+<text class="t" x="371" y="106.2" font-size="12" fill="#202124">3</text>
+<text class="t" x="41" y="126.2" font-size="12" fill="#202124">　└ 検証ラボ</text>
+<text class="t" x="281" y="126.2" font-size="12" fill="#6D6D6D">親の色</text>
+<text class="t" x="371" y="126.2" font-size="12" fill="#202124">1</text>
+<text class="t" x="41" y="146.2" font-size="12" fill="#202124">支店</text>
+<rect x="281.5" y="135.5" width="13" height="13" rx="2" fill="#C5F7D1" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="300" y="146.2" font-size="12" fill="#202124">淡い緑</text>
+<text class="t" x="371" y="146.2" font-size="12" fill="#202124">3</text>
+<rect x="444.5" y="65.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="87.5" x2="570" y2="87.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="80.7" font-size="12" fill="#202124" text-anchor="middle">追加…</text>
+<rect x="444.5" y="92.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="114.5" x2="570" y2="114.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="107.7" font-size="12" fill="#202124" text-anchor="middle">この下に追加…</text>
+<rect x="444.5" y="119.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="141.5" x2="570" y2="141.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="134.7" font-size="12" fill="#202124" text-anchor="middle">名前の変更… (F2)</text>
+<rect x="444.5" y="146.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="168.5" x2="570" y2="168.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="161.7" font-size="12" fill="#202124" text-anchor="middle">色…</text>
+<rect x="444.5" y="173.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="195.5" x2="570" y2="195.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="188.7" font-size="12" fill="#202124" text-anchor="middle">親を変える…</text>
+<rect x="444.5" y="200.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="222.5" x2="570" y2="222.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="215.7" font-size="12" fill="#202124" text-anchor="middle">削除</text>
+<rect x="444.5" y="227.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="249.5" x2="570" y2="249.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="242.7" font-size="12" fill="#202124" text-anchor="middle">上へ</text>
+<rect x="444.5" y="254.5" width="129" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="448" y1="276.5" x2="570" y2="276.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="509" y="269.7" font-size="12" fill="#202124" text-anchor="middle">下へ</text>
+<text class="t" x="34" y="296.7" font-size="12" fill="#6D6D6D">グループは 2 段まで入れ子にできます (例: 九州 の下に 本社・福岡支店)。子に色がなければ親の色を使</text>
+<text class="t" x="34" y="313.7" font-size="12" fill="#6D6D6D">います。</text>
+<text class="t" x="34" y="330.7" font-size="12" fill="#6D6D6D">グループを削除しても、中のホストは消えません (子のグループなら親へ、いちばん上なら「グループな</text>
+<text class="t" x="34" y="347.7" font-size="12" fill="#6D6D6D">し」へ移ります)。子のグループは、いちばん上の段に移ります。</text>
+<text class="t" x="34" y="364.7" font-size="12" fill="#6D6D6D">ホストをグループに入れるのは、ホストの編集か、一覧の右クリックの「グループへ移す」からです。</text>
+<rect x="514.18" y="385.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="517.68" y1="407.5" x2="597.68" y2="407.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="557.68" y="400.7" font-size="12" fill="#202124" text-anchor="middle">閉じる</text>
+<rect x="18" y="18" width="591.68" height="398" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>
