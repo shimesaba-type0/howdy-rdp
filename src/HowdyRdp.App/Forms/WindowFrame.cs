@@ -26,7 +26,7 @@ internal static class WindowFrame
         }
     }
 
-    /// <summary>ほかの窓 (アプリだけ接続で出たリモートのアプリの窓など) に色を付ける。null なら既定に戻す。</summary>
+    /// <summary>窓の handle で色を付ける。null なら既定に戻す。</summary>
     public static void SetColor(IntPtr hwnd, string? hex)
     {
         if (hwnd == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))

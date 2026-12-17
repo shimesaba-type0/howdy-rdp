@@ -109,6 +109,7 @@ internal sealed class RdpSessionControl : UserControl
             _appPanel = new AppOnlyPanel { Visible = false };
             _appPanel.OpenRequested += (_, app) => OpenApp(app);
             _appPanel.SignOutRequested += (_, _) => SignOut();
+            _appPanel.DisconnectRequested += (_, _) => BeginInvoke(() => CloseRequested?.Invoke(this, EventArgs.Empty));
             _appPanel.AppsMenuOpening = () => Host.Apps;
             Controls.Add(_appPanel);
         }
@@ -171,7 +172,12 @@ internal sealed class RdpSessionControl : UserControl
             return;
         }
 
-        if (!HowdyRdp.App.Forms.Ui.Confirm(FindForm(), $"{Host.Title} でサインアウトしますか?\n接続先で開いているアプリはすべて閉じます (保存していない内容は消えることがあります)。"))
+        if (!HowdyRdp.App.Forms.Ui.Confirm(FindForm(),
+                $"{Host.Title} でサインアウトしますか?\n\n" +
+                "接続先の PC で、このユーザーがサインアウトします。この接続で開いたアプリだけでなく、" +
+                "そのユーザーが接続先で開いているアプリはすべて閉じます。保存していない内容は消えることがあります。\n\n" +
+                "アプリを残したまま終わるときは、サインアウトではなく「切断」を使ってください。",
+                MessageBoxIcon.Warning))
         {
             return;
         }
@@ -874,8 +880,8 @@ internal sealed class RdpSessionControl : UserControl
         }
 
         _appPanel.SetStatus(message ?? "接続中です。アプリは手元のデスクトップに、別の窓で出ます。\n" +
-            "このタブを閉じると切断します。切断してもアプリは接続先で開いたまま残り、次に接続したときに戻ってきます。" +
-            "終わるときは「サインアウト」を押してください。", connecting: message is not null);
+            "「切断」かタブを閉じると切断します。切断してもアプリは接続先で開いたまま残り、次に接続したときに戻ってきます。" +
+            "アプリも全部閉じて終わるときは、「アプリを開く」のメニューの「サインアウト」を使います。", connecting: message is not null);
         _appPanel.SetOpened(_openedApps);
         _appPanel.Visible = true;
         _appPanel.BringToFront();
