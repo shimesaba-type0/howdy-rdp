@@ -20,11 +20,14 @@ internal sealed class SessionWindows
     private readonly SessionLog _log;
     private readonly Func<HostEntry, HostLook> _look;
 
-    /// <summary>アプリだけ接続で出たリモートのアプリの窓を、数えて色を付けるためのタイマー。</summary>
-    private readonly System.Windows.Forms.Timer _appWindowTimer = new() { Interval = 1000 };
+    /// <summary>
+    /// アプリだけ接続で出たリモートのアプリの窓を、数えて色の枠を付けるためのタイマー。
+    /// 枠は窓に合わせて動かすので、短い間隔で見る。
+    /// </summary>
+    private readonly System.Windows.Forms.Timer _appWindowTimer = new() { Interval = 200 };
 
-    /// <summary>色を付けた窓と、その色 (同じ色なら付け直さない)。</summary>
-    private readonly Dictionary<IntPtr, string?> _coloredAppWindows = [];
+    /// <summary>リモートのアプリの窓と、それに重ねた色の枠。</summary>
+    private readonly Dictionary<IntPtr, AppWindowFrame> _appFrames = [];
 
     /// <param name="reconnect">そのタブで再接続する (パスワードは取り出し直す)。</param>
     /// <param name="editHost">ホストの設定を編集する (ログオンに失敗したとき)。</param>
@@ -49,8 +52,7 @@ internal sealed class SessionWindows
             form.RefreshAppearance();
         }
 
-        // アプリの窓の色も付け直す
-        _coloredAppWindows.Clear();
+        // アプリの窓の枠の色も合わせ直す
         TrackAppWindows();
     }
 
@@ -206,12 +208,12 @@ internal sealed class SessionWindows
         else if (!any)
         {
             _appWindowTimer.Stop();
-            _coloredAppWindows.Clear();
+            ClearAppFrames();
         }
     }
 
     /// <summary>
-    /// リモートのアプリの窓を数えて、ホストの色を付ける。
+    /// リモートのアプリの窓を数えて、ホストの色の枠を重ねる。
     /// どの接続の窓かは分からないので、アプリだけ接続が 1 本のときだけ、その接続のものとして扱う。
     /// 2 本以上のときは、数も色も出さない (違うホストの色を付けてしまわないため)。
     /// </summary>
@@ -230,6 +232,7 @@ internal sealed class SessionWindows
                 s.ShowAppWindowCount(null);
             }
 
+            ClearAppFrames();
             return;
         }
 
@@ -237,21 +240,40 @@ internal sealed class SessionWindows
         var windows = RemoteAppWindows.Find();
         session.ShowAppWindowCount(windows.Count);
 
-        var color = SessionForm.OuterColorOf(_look(session.Host));
-        foreach (var hwnd in windows)
+        // 閉じた窓の枠は捨てる (同じ値が別の窓に使われることがあるため)
+        foreach (var gone in _appFrames.Keys.Except(windows).ToList())
         {
-            if (!_coloredAppWindows.TryGetValue(hwnd, out var done) || done != color)
-            {
-                WindowFrame.SetColor(hwnd, color);
-                _coloredAppWindows[hwnd] = color;
-            }
+            _appFrames[gone].Dispose();
+            _appFrames.Remove(gone);
         }
 
-        // 閉じた窓は忘れる (同じ値が別の窓に使われることがあるため)
-        foreach (var gone in _coloredAppWindows.Keys.Except(windows).ToList())
+        if (Ui.ToColor(SessionForm.OuterColorOf(_look(session.Host))) is not { } color)
         {
-            _coloredAppWindows.Remove(gone);
+            ClearAppFrames();
+            return;
         }
+
+        foreach (var hwnd in windows)
+        {
+            if (!_appFrames.TryGetValue(hwnd, out var frame))
+            {
+                frame = new AppWindowFrame(hwnd, color);
+                _appFrames[hwnd] = frame;
+            }
+
+            frame.SetColor(color);
+            frame.Follow();
+        }
+    }
+
+    private void ClearAppFrames()
+    {
+        foreach (var frame in _appFrames.Values)
+        {
+            frame.Dispose();
+        }
+
+        _appFrames.Clear();
     }
 
     private SessionForm Create()

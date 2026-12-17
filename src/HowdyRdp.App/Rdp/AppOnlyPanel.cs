@@ -15,7 +15,8 @@ internal sealed class RemoteAppResultEventArgs(RemoteAppEntry app, int code, str
 
 /// <summary>
 /// アプリだけ接続のタブの中身。RDP コントロールの中は黒いままなので、その上に重ねて、
-/// 接続の状態・開いたアプリ・「アプリを開く」「サインアウト」を出す。
+/// 接続の状態・開いたアプリ・「アプリを開く」「切断」を出す。
+/// サインアウトは、接続先でその人のアプリが全部閉じるので、ボタンにはせず「アプリを開く」のメニューの下に置く。
 /// </summary>
 internal sealed class AppOnlyPanel : Panel
 {
@@ -27,8 +28,10 @@ internal sealed class AppOnlyPanel : Panel
     private readonly Label _opened = new() { AutoSize = true, UseMnemonic = false, ForeColor = Muted, Margin = new Padding(0, 0, 0, 4) };
     private readonly Label _windows = new() { AutoSize = true, UseMnemonic = false, ForeColor = Muted, Visible = false, Margin = new Padding(0, 0, 0, 4) };
     private readonly Label _message = new() { AutoSize = true, UseMnemonic = false, Visible = false, Margin = new Padding(0, 6, 0, 6) };
-    private readonly Button _open = new() { Text = "アプリを開く ▾", AutoSize = true, BackColor = SystemColors.Control, UseVisualStyleBackColor = false };
-    private readonly Button _signOut = new() { Text = "サインアウト…", AutoSize = true, BackColor = SystemColors.Control, UseVisualStyleBackColor = false, Enabled = false };
+    // 暗い背景の白い字を引き継ぐと、ボタンの字が薄くて読めない。ボタンはふつうの色にする
+    private readonly Button _open = NewButton("アプリを開く ▾");
+    private readonly Button _disconnect = NewButton("切断");
+    private bool _canSignOut;
     private readonly ContextMenuStrip _menu = new();
     private Font? _titleFont;
     private readonly TableLayoutPanel _stack = new()
@@ -49,9 +52,9 @@ internal sealed class AppOnlyPanel : Panel
 
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.Add(_open);
-        buttons.Controls.Add(_signOut);
+        buttons.Controls.Add(_disconnect);
         _open.Click += (_, _) => ShowMenu();
-        _signOut.Click += (_, _) => SignOutRequested?.Invoke(this, EventArgs.Empty);
+        _disconnect.Click += (_, _) => DisconnectRequested?.Invoke(this, EventArgs.Empty);
 
         _stack.Controls.Add(_title);
         _stack.Controls.Add(_status);
@@ -67,8 +70,11 @@ internal sealed class AppOnlyPanel : Panel
     /// <summary>「アプリを開く」のメニューで選ばれた。</summary>
     public event EventHandler<RemoteAppEntry>? OpenRequested;
 
-    /// <summary>「サインアウト…」が押された (確認はまだ)。</summary>
+    /// <summary>メニューの「サインアウト…」が選ばれた (確認はまだ)。</summary>
     public event EventHandler? SignOutRequested;
+
+    /// <summary>「切断」が押された (確認はまだ)。アプリは接続先で開いたまま残る。</summary>
+    public event EventHandler? DisconnectRequested;
 
     /// <summary>メニューを開くときに、今のホストのアプリの一覧を取る。</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -87,8 +93,13 @@ internal sealed class AppOnlyPanel : Panel
     /// <summary>手元に出ているアプリの窓の数。数えられないときは null (出さない)。</summary>
     public void SetWindowCount(int? count)
     {
-        _windows.Visible = count is > 0;
-        _windows.Text = count is > 0 ? $"手元に出ているアプリの窓: {count} 個" : "";
+        // 短い間隔で呼ばれるので、変わったときだけ出し直す
+        var text = count is > 0 ? $"手元に出ているアプリの窓: {count} 個" : "";
+        if (_windows.Text != text)
+        {
+            _windows.Text = text;
+            _windows.Visible = text.Length > 0;
+        }
     }
 
     /// <summary>最後の知らせ (開いた・開けなかった)。null なら消す。</summary>
@@ -100,7 +111,19 @@ internal sealed class AppOnlyPanel : Panel
         FitWidth();
     }
 
-    public void SetCanSignOut(bool can) => _signOut.Enabled = can;
+    /// <summary>メニューの「サインアウト…」を選べるか (接続先にサインインしたあと)。</summary>
+    public void SetCanSignOut(bool can) => _canSignOut = can;
+
+    private static Button NewButton(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        FlatStyle = FlatStyle.System,
+        ForeColor = SystemColors.ControlText,
+        BackColor = SystemColors.Control,
+        UseVisualStyleBackColor = true,
+        Margin = new Padding(0, 0, 8, 0),
+    };
 
     protected override void OnFontChanged(EventArgs e)
     {
@@ -160,6 +183,11 @@ internal sealed class AppOnlyPanel : Panel
         {
             _menu.Items.Add(new ToolStripMenuItem("アプリが登録されていません (ホストの編集で足せます)") { Enabled = false });
         }
+
+        _menu.Items.Add(new ToolStripSeparator());
+        var signOut = new ToolStripMenuItem("サインアウト… (接続先のアプリを全部閉じる)") { Enabled = _canSignOut };
+        signOut.Click += (_, _) => SignOutRequested?.Invoke(this, EventArgs.Empty);
+        _menu.Items.Add(signOut);
 
         _menu.Show(_open, new Point(0, _open.Height));
     }

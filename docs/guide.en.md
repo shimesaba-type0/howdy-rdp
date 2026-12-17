@@ -246,14 +246,17 @@ File Explorer (`explorer.exe`) is not recommended: it brings up the whole deskto
 ### Open an app
 
 - When you select a host, buttons for its apps (「▶ name」) appear under the connect button. Pressing one checks Windows Hello, connects, and opens that app. The right-click menu has 「アプリだけ接続」 (App-only) too.
-- The session window gets a tab named 「name (アプリ)」 (name, app). Its inside is black, so howdy-rdp shows the opened apps and the buttons 「アプリを開く ▾」 (Open app) and 「サインアウト…」 (Sign out) there.
+- 「アプリを選ばずに接続」 (Connect without an app) connects without opening a new app. Use it after closing the tab to bring back the windows of apps still open on the remote PC.
+- The session window gets a tab named 「name (アプリ)」 (name, app). Its inside is black, so howdy-rdp shows the opened apps and the buttons 「アプリを開く ▾」 (Open app) and 「切断」 (Disconnect) there.
+- With only one app-only connection, howdy-rdp lays a thin frame in the group color (or the host color) over the edges of the app windows, and shows the number of windows in the tab. With two or more, it can't tell which host a window belongs to, so it shows neither.
 - While connected, an app button opens the app right away, without taking out the password again.
 - It is a separate tab from a desktop connection to the same host. Windows 11 allows one connection per user, so howdy-rdp asks before opening both at once (the earlier one may be disconnected).
 
 ### When you are done
 
-- **Close the tab or disconnect:** the apps stay open on the remote PC. The next app-only connection brings their windows back.
-- **「サインアウト…」 (Sign out):** signs out on the remote PC and closes all its apps. Unsaved work may be lost.
+- **「切断」 (Disconnect) or close the tab:** the apps stay open on the remote PC. The next app-only connection (「アプリを選ばずに接続」 too) brings their windows back. This is the usual way to finish.
+- **「サインアウト…」 (Sign out) in the 「アプリを開く ▾」 menu:** signs the user out on the remote PC. It closes every app that user has open there, not only the ones opened over this connection. Unsaved work may be lost. howdy-rdp asks first.
+- Closing an app window is not recorded in the connection log (the RDP control does not report it).
 
 ### If an app does not open
 

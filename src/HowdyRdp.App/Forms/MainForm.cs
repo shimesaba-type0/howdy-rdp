@@ -173,6 +173,13 @@ internal sealed class MainForm : Form, IConnectPrompts
                 await ConnectAsync(d.Host, existing: null, app);
             }
         };
+        _detail.AppOnlyClicked += async (_, _) =>
+        {
+            if (_detail.Detail is { } d)
+            {
+                await ConnectAsync(d.Host, existing: null, appOnly: true);
+            }
+        };
         _detail.EditClicked += async (_, _) => await EditSelectedAsync();
         _detail.DeleteConfirmed += (_, _) => DeleteSelected(confirm: false);
 
@@ -418,6 +425,11 @@ internal sealed class MainForm : Form, IConnectPrompts
     {
         _appMenu.DropDownItems.Clear();
         _appMenu.Visible = host.Apps.Count > 0;
+        _appMenu.DropDownItems.Add(new ToolStripMenuItem("アプリを選ばずに接続", null, async (_, _) => await ConnectAsync(host, existing: null, appOnly: true))
+        {
+            ToolTipText = "接続先で開いたままのアプリの窓が戻ってきます。新しいアプリは開きません。",
+        });
+        _appMenu.DropDownItems.Add(new ToolStripSeparator());
         foreach (var app in host.Apps)
         {
             var chosen = app;
@@ -941,15 +953,16 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// <summary>
     /// パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。流れそのものは <see cref="ConnectFlow"/>。
     /// app を渡すと、アプリだけ接続でそのアプリを開く (アプリだけ接続のタブがつながっていれば、そこで開くだけ)。
+    /// appOnly だけなら、アプリを選ばずにアプリだけ接続でつなぐ (接続先で開いたままのアプリの窓が戻る)。
     /// </summary>
-    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null)
+    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null, bool appOnly = false)
     {
         if (_busy)
         {
             return;
         }
 
-        var appOnly = app is not null || existing is { IsAppOnly: true };
+        appOnly = appOnly || app is not null || existing is { IsAppOnly: true };
         host = _connect.Current(host); // 編集したあとなら、新しいホスト名や設定で接続する
 
         // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す。

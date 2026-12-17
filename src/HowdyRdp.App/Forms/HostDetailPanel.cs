@@ -62,6 +62,7 @@ internal sealed class HostDetailPanel : UserControl
         _doDelete.FlatAppearance.BorderSize = 0;
         _body.ConnectClicked += (_, _) => ConnectClicked?.Invoke(this, EventArgs.Empty);
         _body.AppClicked += (_, app) => AppClicked?.Invoke(this, app);
+        _body.AppOnlyClicked += (_, _) => AppOnlyClicked?.Invoke(this, EventArgs.Empty);
         _edit.Click += (_, _) => EditClicked?.Invoke(this, EventArgs.Empty);
         _delete.Click += (_, _) => AskDelete();
         _cancelDelete.Click += (_, _) => HideConfirm();
@@ -97,6 +98,9 @@ internal sealed class HostDetailPanel : UserControl
 
     /// <summary>アプリだけ接続のアプリのボタンが押された。</summary>
     public event EventHandler<RemoteAppEntry>? AppClicked;
+
+    /// <summary>「アプリを選ばずに接続」が押された (接続先で開いたままのアプリの窓が戻る)。</summary>
+    public event EventHandler? AppOnlyClicked;
 
     public event EventHandler? EditClicked;
 
@@ -287,6 +291,8 @@ internal sealed class HostDetailPanel : UserControl
         public event EventHandler? ConnectClicked;
 
         public event EventHandler<RemoteAppEntry>? AppClicked;
+
+        public event EventHandler? AppOnlyClicked;
 
         public void SetDetail(HostDetail? detail)
         {
@@ -547,7 +553,7 @@ internal sealed class HostDetailPanel : UserControl
         /// <summary>アプリのボタンを作り直す (ホストを選び直したとき・編集したとき)。</summary>
         private void RebuildAppButtons(IReadOnlyList<RemoteAppEntry> apps)
         {
-            if (apps.Select(a => (a.Id, a.Title, a.CommandLine)).SequenceEqual(_appButtons.Select(b => b.Tag is RemoteAppEntry a ? (a.Id, a.Title, a.CommandLine) : default)))
+            if (apps.Select(a => (a.Id, a.Title, a.CommandLine)).SequenceEqual(_appButtons.Where(b => b.Tag is RemoteAppEntry).Select(b => b.Tag is RemoteAppEntry a ? (a.Id, a.Title, a.CommandLine) : default)))
             {
                 return;
             }
@@ -574,6 +580,22 @@ internal sealed class HostDetailPanel : UserControl
                 button.Click += (_, _) => AppClicked?.Invoke(this, chosen);
                 _appButtons.Add(button);
                 Controls.Add(button);
+            }
+
+            // アプリを選ばずにつなぐ。タブを閉じた (切断した) あと、接続先で開いたままのアプリの窓を戻すとき用
+            if (apps.Count > 0)
+            {
+                var reconnect = new Button
+                {
+                    Text = "アプリを選ばずに接続",
+                    AutoSize = false,
+                    AutoEllipsis = true,
+                    UseMnemonic = false,
+                    Cursor = Cursors.Hand,
+                };
+                reconnect.Click += (_, _) => AppOnlyClicked?.Invoke(this, EventArgs.Empty);
+                _appButtons.Add(reconnect);
+                Controls.Add(reconnect);
             }
         }
 
