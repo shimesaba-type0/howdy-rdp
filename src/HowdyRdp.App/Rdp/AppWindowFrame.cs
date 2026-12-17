@@ -123,9 +123,17 @@ internal sealed class AppWindowFrame : Form
     {
         const int WmMouseActivate = 0x0021;
         const int MaNoActivate = 3;
+        const int WmDpiChanged = 0x02E0;
         if (m.Msg == WmMouseActivate)
         {
             m.Result = MaNoActivate;
+            return;
+        }
+
+        // DPI の違う画面へ動いたとき、WinForms に大きさを変えさせない (大きさはアプリの窓に合わせる)
+        if (m.Msg == WmDpiChanged)
+        {
+            _bounds = Rectangle.Empty;
             return;
         }
 

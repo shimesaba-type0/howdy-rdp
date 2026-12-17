@@ -32,8 +32,12 @@ internal static class RemoteAppWindows
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
 
+    // GetWindowTextLength は窓へメッセージを送るので、窓に覚えてあるタイトルを読むだけのこちらを使う
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowTextLength(IntPtr hwnd);
+    private static extern int InternalGetWindowText(IntPtr hwnd, StringBuilder text, int max);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
@@ -89,11 +93,12 @@ internal static class RemoteAppWindows
     {
         // 見えている窓に持たれた窓 (保存の画面など) は、本体の窓の一部として数えない
         var owner = GetWindow(hwnd, GwOwner);
-        if ((GetWindowLong(hwnd, GwlExStyle) & WsExToolWindow) != 0 || (owner != IntPtr.Zero && IsWindowVisible(owner)) || GetWindowTextLength(hwnd) == 0)
+        if ((GetWindowLong(hwnd, GwlExStyle) & WsExToolWindow) != 0 || (owner != IntPtr.Zero && IsWindowVisible(owner)) || InternalGetWindowText(hwnd, new StringBuilder(2), 2) == 0)
         {
             return false;
         }
 
-        return GetWindowRect(hwnd, out var r) && r.Right - r.Left >= MinSize && r.Bottom - r.Top >= MinSize;
+        // 最小化した窓は小さな四角になるので、大きさでは除かない
+        return IsIconic(hwnd) || (GetWindowRect(hwnd, out var r) && r.Right - r.Left >= MinSize && r.Bottom - r.Top >= MinSize);
     }
 }
