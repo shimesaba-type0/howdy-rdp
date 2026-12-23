@@ -20,6 +20,18 @@ internal sealed class SessionForm : Form
 
     /// <summary>左の接続先のツリー。リモートの画面の横に並ぶ (重ねない)。</summary>
     private readonly HostTreePane _tree;
+
+    /// <summary>タブがひとつもないときに、リモートの画面の場所に出す案内。</summary>
+    private readonly Label _emptyNote = new()
+    {
+        Dock = DockStyle.Fill,
+        Visible = false,
+        TextAlign = ContentAlignment.MiddleCenter,
+        BackColor = Color.FromArgb(0xF4, 0xF5, 0xF7),
+        ForeColor = Color.FromArgb(0x5F, 0x63, 0x68),
+        Text = "左のツリーから接続先を選んでください (ダブルクリックで接続)",
+        UseMnemonic = false,
+    };
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
@@ -78,7 +90,8 @@ internal sealed class SessionForm : Form
             _detachItem.Enabled = _tabs.TabCount > 1;
             _backItem.Visible = !_windows.IsPrimary(this);
         };
-        // 後から足したものほど先に配置される: 細い線 (上) → ツリー (その下の左) → 残りにタブ
+        // 後から足したものほど先に配置される: 細い線 (上) → ツリー (その下の左) → 残りにタブ (タブがなければ案内)
+        Controls.Add(_emptyNote);
         Controls.Add(_tabs);
         Controls.Add(_tree);
         Controls.Add(_line);
@@ -87,9 +100,41 @@ internal sealed class SessionForm : Form
     public IEnumerable<RdpSessionControl> Sessions =>
         _tabs.TabPages.Cast<TabPage>().SelectMany(p => p.Controls.OfType<RdpSessionControl>());
 
+    /// <summary>
+    /// 接続せずに開いた (ホスト一覧の「セッションのウィンドウ」) ウィンドウか。
+    /// そうなら、タブを全部閉じても閉じずに、空の形 (左のツリーと案内) に戻る。
+    /// </summary>
+    public bool KeepOpenWhenEmpty { get; set; }
+
+    /// <summary>タブがひとつもないなら案内を出す (タブの場所に重ねる)。</summary>
+    public void UpdateEmpty()
+    {
+        var empty = _tabs.TabCount == 0;
+        _emptyNote.Visible = empty;
+        _tabs.Visible = !empty;
+    }
+
+    /// <summary>タブがなくなったとき。接続せずに開いたウィンドウなら空の形に戻し、そうでなければ閉じる。</summary>
+    private void OnLastTabClosed()
+    {
+        if (KeepOpenWhenEmpty)
+        {
+            UpdateEmpty();
+            RefreshAppearance();
+        }
+        else
+        {
+            CloseAll();
+        }
+    }
+
     /// <summary>セッションをこのウィンドウの新しいタブに入れる。ほかのウィンドウにあったものはそこから移る。</summary>
     public void Adopt(RdpSessionControl session)
     {
+        // RDP の部品は見えている入れ物の中で作る (隠れたタブに入れると作られないことがある)
+        _emptyNote.Visible = false;
+        _tabs.Visible = true;
+
         var page = new TabPage(session.TabTitle) { ToolTipText = $"{session.TabTitle} ({session.Host.HostName})" };
         _tabs.TabPages.Add(page);
         page.Controls.Add(session);
@@ -160,7 +205,7 @@ internal sealed class SessionForm : Form
 
         if (_tabs.TabCount == 0)
         {
-            CloseAll();
+            OnLastTabClosed();
         }
         else
         {
@@ -350,7 +395,7 @@ internal sealed class SessionForm : Form
 
         if (_tabs.TabCount == 0)
         {
-            CloseAll();
+            OnLastTabClosed();
         }
         else
         {

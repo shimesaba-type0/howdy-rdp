@@ -227,6 +227,10 @@ internal sealed class MainForm : Form, IConnectPrompts
         var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
         tools.Items.Add(new ToolStripButton("＋ 追加", null, async (_, _) => await AddHostAsync()));
         tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
+        tools.Items.Add(new ToolStripButton("セッションのウィンドウ", null, (_, _) => OpenEmptySession())
+        {
+            ToolTipText = "接続せずに、セッションのウィンドウだけを開きます。左のツリーから接続できます。",
+        });
         tools.Items.Add(new ToolStripSeparator());
         tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
         tools.Items.Add(new ToolStripButton("タグの色…", null, (_, _) => OpenTagColors()));
@@ -502,6 +506,13 @@ internal sealed class MainForm : Form, IConnectPrompts
         using var form = new TagColorsForm(_hosts);
         form.ShowDialog(this);
         AfterGroupsChanged();
+    }
+
+    /// <summary>接続せずに、セッションのウィンドウだけを開く (全体の既定の画面の大きさで)。</summary>
+    private void OpenEmptySession()
+    {
+        var rdp = _settings.Current.DefaultRdp;
+        _windows.OpenEmpty(new Size(rdp.DesktopWidth, rdp.DesktopHeight));
     }
 
     private void OpenGroups()

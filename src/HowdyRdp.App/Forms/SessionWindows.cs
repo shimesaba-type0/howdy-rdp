@@ -96,6 +96,26 @@ internal sealed class SessionWindows
 
     public SessionForm GetOrCreatePrimary() => Primary ?? Create();
 
+    /// <summary>
+    /// 接続せずに、セッションのウィンドウだけを開く (左のツリーから接続する)。
+    /// メインのウィンドウがもうあれば、前に出すだけ。新しく開いたウィンドウは、タブを全部閉じても閉じない。
+    /// </summary>
+    /// <param name="remote">最初のリモートの画面の大きさ (全体の既定の大きさ)。ウィンドウはこれにツリーの幅を足した大きさで開く。</param>
+    public void OpenEmpty(Size remote)
+    {
+        if (Primary is { } primary)
+        {
+            primary.ShowAndActivate();
+            return;
+        }
+
+        var form = Create();
+        form.KeepOpenWhenEmpty = true;
+        form.FitTo(remote, null);
+        form.UpdateEmpty();
+        form.ShowAndActivate();
+    }
+
     /// <summary>新しいセッションを作る。どのウィンドウに入っても動くよう、イベントはここでつなぐ。</summary>
     public RdpSessionControl NewSession(HostEntry host, RdpOptions options, bool appOnly = false)
     {
