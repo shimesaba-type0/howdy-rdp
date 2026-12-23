@@ -45,7 +45,7 @@ public sealed class HostEntry
     /// <summary>メモの最大の文字数。</summary>
     public const int MaxNotesLength = 2000;
 
-    /// <summary>このホストだけの接続設定。null なら設定画面の既定値を使う。</summary>
+    /// <summary>このホストだけの接続設定。null なら親 (入っているグループ) の設定を使う。グループにもなければ設定画面の既定値。</summary>
     public RdpOptions? Rdp { get; set; }
 
     /// <summary>アプリだけ接続 (RemoteApp) で開くアプリ。並びはホストの詳細のボタンの順。</summary>
@@ -71,9 +71,6 @@ public sealed class HostEntry
 
         return (null, name);
     }
-
-    /// <summary>実際に使う接続設定 (このホストの設定、なければ既定値)。</summary>
-    public RdpOptions EffectiveRdp(RdpOptions defaults) => (Rdp ?? defaults).Clone().Normalize();
 
     public HostEntry Clone()
     {

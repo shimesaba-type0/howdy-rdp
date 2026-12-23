@@ -134,6 +134,49 @@ public sealed class HostRepository : IDisposable
     /// <summary>実際に使う色 (セッションの窓の線など)。ホストの線の色があればそれ、なければグループの色。どちらもなければ null。</summary>
     public string? ColorOf(HostEntry host) => LineColorOf(host) ?? ColorOfGroup(GroupOf(host));
 
+    /// <summary>
+    /// グループから受け継ぐ接続設定の出どころ。<paramref name="groupId"/> のグループから親へたどり、
+    /// 最初に自分の設定を持つグループ。どこにもなければ (グループなしも) 全体の既定値。
+    /// </summary>
+    public RdpSource InheritedRdpOf(Guid? groupId)
+    {
+        var group = FindGroup(groupId);
+
+        // グループは 2 段までだが、壊れたファイルで親がめぐっていても止まるように、グループの数までで打ち切る
+        for (var i = 0; group is not null && i <= _groups.Count; i++)
+        {
+            if (group.Rdp is not null)
+            {
+                return new RdpSource(RdpSourceKind.Group, group, group.Rdp);
+            }
+
+            group = ParentOf(group);
+        }
+
+        return RdpSource.Defaults;
+    }
+
+    /// <summary>ホストが実際に使う接続設定の出どころ。ホストだけの設定があればそれ、なければ入っているグループから受け継ぐ。</summary>
+    public RdpSource RdpSourceOf(HostEntry host) =>
+        host.Rdp is not null ? new RdpSource(RdpSourceKind.Host, null, host.Rdp) : InheritedRdpOf(host.GroupId);
+
+    /// <summary>ホストが実際に使う接続設定 (写し)。</summary>
+    public RdpOptions EffectiveRdpOf(HostEntry host, RdpOptions defaults) => RdpSourceOf(host).OptionsOr(defaults);
+
+    /// <summary>グループだけの接続設定を決める。null なら親の設定を使う。変えたら true。</summary>
+    public bool SetGroupRdp(Guid id, RdpOptions? rdp)
+    {
+        var group = FindGroup(id);
+        if (group is null)
+        {
+            return false;
+        }
+
+        group.Rdp = rdp?.Clone().Normalize();
+        Save();
+        return true;
+    }
+
     /// <summary>ホストの線の色。ホストの色があればそれ、なければ色つきタグの 1 個目の色。どちらもなければ null。</summary>
     public string? LineColorOf(HostEntry host) =>
         HostColors.Normalize(host.Color) ?? TagsOf(host).Select(t => t.Color).FirstOrDefault(c => c is not null);
@@ -239,6 +282,7 @@ public sealed class HostRepository : IDisposable
 
         group.Name = CleanName(group.Name);
         group.Color = HostColors.Normalize(group.Color);
+        group.Rdp = group.Rdp?.Normalize();
         if (!CanHaveChildren(group.ParentId) || group.ParentId == group.Id)
         {
             group.ParentId = null;
@@ -248,7 +292,7 @@ public sealed class HostRepository : IDisposable
         Save();
     }
 
-    /// <summary>名前・色・開閉を変える。親は変えない (<see cref="SetParent"/> で変える)。</summary>
+    /// <summary>名前・色・開閉・接続設定を変える。親は変えない (<see cref="SetParent"/> で変える)。</summary>
     public void UpdateGroup(HostGroup group)
     {
         var index = _groups.FindIndex(g => g.Id == group.Id);
@@ -259,6 +303,7 @@ public sealed class HostRepository : IDisposable
 
         group.Name = CleanName(group.Name);
         group.Color = HostColors.Normalize(group.Color);
+        group.Rdp = group.Rdp?.Normalize();
         group.ParentId = _groups[index].ParentId;
         _groups[index] = group;
         Save();
@@ -421,6 +466,7 @@ public sealed class HostRepository : IDisposable
         {
             group.Name = CleanName(group.Name);
             group.Color = HostColors.Normalize(group.Color);
+            group.Rdp = group.Rdp?.Normalize();
             if (group.ParentId == group.Id || (group.ParentId is not null && FindGroup(group.ParentId) is null))
             {
                 group.ParentId = null;

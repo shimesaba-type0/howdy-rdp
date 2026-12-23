@@ -23,8 +23,8 @@
 <text class="t" x="54" y="123.7" font-size="12" fill="#202124">ホスト一覧だけ (グループ・ホスト・パスワード)</text>
 <circle cx="41" cy="140.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
 <text class="t" x="54" y="144.7" font-size="12" fill="#202124">設定だけ (Hello の省略・接続の既定・ログ・ロックの画面)</text>
-<text class="t" x="34" y="166.7" font-size="12" fill="#202124">入るもの: ホスト 8 件、グループ 3 件 (色・メモ・ホストごとの接続の設定も) と</text>
-<text class="t" x="34" y="183.7" font-size="12" fill="#202124">設定</text>
+<text class="t" x="34" y="166.7" font-size="12" fill="#202124">入るもの: ホスト 8 件、グループ 3 件 (色・メモ・グループとホストごとの接続の</text>
+<text class="t" x="34" y="183.7" font-size="12" fill="#202124">設定も) と設定</text>
 <text class="t" x="34" y="211.2" font-size="12" fill="#6D6D6D">ファイルの暗号化</text>
 <circle cx="41" cy="227.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
 <text class="t" x="54" y="231.7" font-size="12" fill="#202124">暗号化しない (中身を読める JSON)</text>

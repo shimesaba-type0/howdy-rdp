@@ -394,6 +394,8 @@ internal sealed class MainForm : Form, IConnectPrompts
         var session = _windows.FindSession(host.Id);
         var appSession = _windows.FindSession(host.Id, appOnly: true);
         var source = CredentialSourceRegistry.DisplayNameOf(host.Source);
+        var rdpSource = _hosts.RdpSourceOf(host);
+        var rdp = rdpSource.OptionsOr(_settings.Current.DefaultRdp);
         _detail.ShowDetail(new HostDetail(
             host,
             _hosts.PathOf(group),
@@ -403,7 +405,8 @@ internal sealed class MainForm : Form, IConnectPrompts
             HasTwin(host, _hosts.All),
             session is { IsConnected: true } ? session.LoggedInAt ?? DateTimeOffset.Now : null,
             appSession is { IsConnected: true } ? appSession.LoggedInAt ?? DateTimeOffset.Now : null,
-            host.Source == CredentialSourceKind.BuiltIn ? $"{source} (Windows Hello で保護)" : source));
+            host.Source == CredentialSourceKind.BuiltIn ? $"{source} (Windows Hello で保護)" : source,
+            $"{rdpSource.Describe()} ({rdp.DesktopWidth} × {rdp.DesktopHeight})"));
     }
 
     private void OpenLogViewer()
@@ -479,7 +482,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private void OpenGroups()
     {
-        using var form = new GroupsForm(_hosts);
+        using var form = new GroupsForm(_hosts, _settings.Current.DefaultRdp);
         form.ShowDialog(this);
         AfterGroupsChanged();
     }
@@ -617,6 +620,9 @@ internal sealed class MainForm : Form, IConnectPrompts
         settings.DefaultRdp = form.DefaultRdp;
         settings.Log = form.Log;
         _settings.Save(settings);
+
+        // 詳細の「接続の設定」は全体の既定値を使っていることがあるので、出し直す
+        ShowSelectedDetail();
         _log.Configure(_settings.Current.Log);
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
@@ -1048,7 +1054,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app)
     {
-        var options = host.EffectiveRdp(_settings.Current.DefaultRdp);
+        var options = _hosts.EffectiveRdpOf(host, _settings.Current.DefaultRdp);
 
         RdpSessionControl session;
         SessionForm form;

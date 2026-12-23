@@ -160,14 +160,16 @@
 <text class="m" x="937.5" y="353.85" font-size="11" fill="#DCE8F8" text-anchor="middle">EXAMPLE\admin → 192.0.2.10</text>
 <text class="t" x="776" y="390.2" font-size="12" fill="#555555">保管先</text>
 <text class="t" x="860" y="390.2" font-size="12" fill="#202124">内蔵 (Windows Hello で保護)</text>
-<text class="t" x="776" y="412.2" font-size="12" fill="#555555">最終接続</text>
-<text class="t" x="860" y="412.2" font-size="12" fill="#202124">2026/12/14 09:12</text>
-<text class="t" x="776" y="434.2" font-size="12" fill="#555555">ホスト ID</text>
-<text class="m" x="860" y="434.2" font-size="12" fill="#202124">3f2a9c41</text>
-<text class="t" x="776" y="460.2" font-size="12" fill="#555555">メモ</text>
-<rect x="776.5" y="466.5" width="322" height="46" rx="4" fill="#FFFFFF" stroke="#E3E3E3" stroke-width="1"/>
-<text class="t" x="786" y="485.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
-<text class="t" x="786" y="501.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
+<text class="t" x="776" y="412.2" font-size="12" fill="#555555">接続の設定</text>
+<text class="t" x="860" y="412.2" font-size="12" fill="#202124">グループ「本社」の設定 (2560 × 1440)</text>
+<text class="t" x="776" y="434.2" font-size="12" fill="#555555">最終接続</text>
+<text class="t" x="860" y="434.2" font-size="12" fill="#202124">2026/12/14 09:12</text>
+<text class="t" x="776" y="456.2" font-size="12" fill="#555555">ホスト ID</text>
+<text class="m" x="860" y="456.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="776" y="482.2" font-size="12" fill="#555555">メモ</text>
+<rect x="776.5" y="488.5" width="322" height="46" rx="4" fill="#FFFFFF" stroke="#E3E3E3" stroke-width="1"/>
+<text class="t" x="786" y="507.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
+<text class="t" x="786" y="523.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
 <line x1="759" y1="636" x2="1117" y2="636" stroke="#ECECEC" stroke-width="1"/>
 <rect x="776.5" y="644.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
 <line x1="780" y1="666.5" x2="847" y2="666.5" stroke="#A8A8A8" stroke-width="1"/>

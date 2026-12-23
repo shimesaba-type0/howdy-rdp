@@ -34,12 +34,14 @@ public class RdpOptionsTests
     [Fact]
     public void EffectiveRdp_UsesHostOverrideOrDefaults()
     {
+        using var dir = new TempDir();
+        var repo = new HostRepository(dir.Paths);
         var defaults = new RdpOptions { DesktopWidth = 1280, DesktopHeight = 720 };
         var plain = new HostEntry { HostName = "a.example.invalid" };
         var custom = new HostEntry { HostName = "b.example.invalid", Rdp = new RdpOptions { DesktopWidth = 2560, DesktopHeight = 1440 } };
 
-        Assert.Equal(1280, plain.EffectiveRdp(defaults).DesktopWidth);
-        Assert.Equal(2560, custom.EffectiveRdp(defaults).DesktopWidth);
+        Assert.Equal(1280, repo.EffectiveRdpOf(plain, defaults).DesktopWidth);
+        Assert.Equal(2560, repo.EffectiveRdpOf(custom, defaults).DesktopWidth);
     }
 
     [Fact]
