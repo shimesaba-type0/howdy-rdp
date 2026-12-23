@@ -466,6 +466,8 @@ internal sealed class HostTreePane : Panel
             TabStop = true;
         }
 
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public IReadOnlyList<HostTreeRow> Rows { get; set; } = [];
 
         private int RowHeight => _pane.S(24);
