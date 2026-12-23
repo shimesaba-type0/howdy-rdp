@@ -162,6 +162,12 @@ internal sealed class RdpSessionControl : UserControl
     }
 
     /// <summary>
+    /// アプリを選ばずにつないだとき、接続先で開いたままのアプリの窓を手元に戻す (アプリだけ接続)。
+    /// 接続先で何か 1 つ開くまで窓が戻ってこないので、窓を出さずにすぐ終わるものを開く。
+    /// </summary>
+    public void ResumeApps() => OpenApp(RemoteAppPresets.Resume);
+
+    /// <summary>
     /// 接続先でサインアウトする (アプリだけ接続)。開いているアプリはすべて閉じる。
     /// 切断だけだと、アプリは接続先で開いたまま残る (次の接続で戻ってくる)。
     /// </summary>
@@ -176,7 +182,7 @@ internal sealed class RdpSessionControl : UserControl
                 $"{Host.Title} でサインアウトしますか?\n\n" +
                 "接続先の PC で、このユーザーがサインアウトします。この接続で開いたアプリだけでなく、" +
                 "そのユーザーが接続先で開いているアプリはすべて閉じます。保存していない内容は消えることがあります。\n\n" +
-                "アプリを残したまま終わるときは、サインアウトではなく「切断」を使ってください。",
+                "アプリを残したまま終わるときは、ここで「キャンセル」を押してから、「切断」を押してください。",
                 MessageBoxIcon.Warning))
         {
             return;
@@ -843,15 +849,29 @@ internal sealed class RdpSessionControl : UserControl
         }
 
         var signOut = RemoteAppPresets.IsSignOut(app);
+        var resume = RemoteAppPresets.IsResume(app);
         if (code == RemoteAppResults.Ok)
         {
-            if (!signOut)
+            if (!signOut && !resume)
             {
                 _openedApps.Add(app.Title);
             }
 
             _appPanel?.SetOpened(_openedApps);
-            _appPanel?.SetMessage(signOut ? "サインアウトしています…" : $"{app.Title} を開きました。手元のデスクトップに窓が出ます。", error: false);
+
+            // 戻す結果が、あとから開いたアプリの知らせを上書きしないように
+            if (!resume || _openedApps.Count == 0)
+            {
+                _appPanel?.SetMessage(
+                    signOut ? "サインアウトしています…"
+                    : resume ? "接続先で開いたままのアプリがあれば、手元のデスクトップに窓が戻ります。"
+                    : $"{app.Title} を開きました。手元のデスクトップに窓が出ます。",
+                    error: false);
+            }
+        }
+        else if (resume)
+        {
+            _appPanel?.SetMessage($"開いたままのアプリの窓を戻せませんでした。{reason}", error: true);
         }
         else
         {

@@ -151,6 +151,18 @@ public class RemoteAppTests
     }
 
     [Fact]
+    public void Resume_is_rundll32_and_is_recognized()
+    {
+        var resume = RemoteAppPresets.Resume;
+        Assert.Null(RemoteAppEntry.Validate(resume.Name, resume.Path, resume.Arguments));
+        Assert.True(RemoteAppPresets.IsResume(resume));
+        Assert.False(RemoteAppPresets.IsResume(RemoteAppPresets.SignOut));
+        Assert.False(RemoteAppPresets.IsSignOut(resume));
+        Assert.False(RemoteAppPresets.IsResume(new RemoteAppEntry { Path = resume.Path, Arguments = "shell32.dll,Control_RunDLL" }));
+        Assert.DoesNotContain(RemoteAppPresets.All, RemoteAppPresets.IsResume);
+    }
+
+    [Fact]
     public void Hosts_saved_before_this_version_load_with_no_apps()
     {
         using var dir = new TempDir();

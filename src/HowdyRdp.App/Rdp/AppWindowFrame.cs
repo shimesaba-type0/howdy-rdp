@@ -20,6 +20,7 @@ internal sealed class AppWindowFrame : Form
     private const int GwlpHwndParent = -8;
     private const uint LwaAlpha = 0x2;
     private const int DwmwaExtendedFrameBounds = 9;
+    private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpShowWindow = 0x0040;
@@ -94,8 +95,9 @@ internal sealed class AppWindowFrame : Form
                 return;
             }
 
-            if (bounds != _bounds)
+            if (bounds.Size != _bounds.Size)
             {
+                // 大きさが変わったときだけ、枠の形を作り直す
                 _bounds = bounds;
                 var t = Math.Max(1, Thickness * DpiOf(Target) / 96);
                 SetWindowPos(Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SwpNoZOrder | SwpNoActivate);
@@ -104,6 +106,12 @@ internal sealed class AppWindowFrame : Form
                 var old = Region;
                 Region = ring;
                 old?.Dispose();
+            }
+            else if (bounds.Location != _bounds.Location)
+            {
+                // 動いただけなら、場所だけ変える
+                _bounds = bounds;
+                SetWindowPos(Handle, IntPtr.Zero, bounds.X, bounds.Y, 0, 0, SwpNoZOrder | SwpNoActivate | SwpNoSize);
             }
 
             if (!_shown)

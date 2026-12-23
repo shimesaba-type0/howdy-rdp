@@ -277,7 +277,7 @@ File Explorer (`explorer.exe`) is not recommended: it brings up the whole deskto
 ### When you are done
 
 - **「切断」 (Disconnect) or close the tab:** the apps stay open on the remote PC. The next app-only connection (「アプリを選ばずに接続」 too) brings their windows back. This is the usual way to finish.
-- **「サインアウト…」 (Sign out) in the 「アプリを開く ▾」 menu:** signs the user out on the remote PC. It closes every app that user has open there, not only the ones opened over this connection. Unsaved work may be lost. howdy-rdp asks first.
+- **「サインアウト…」 (Sign out) in the 「アプリを開く ▾」 menu:** signs the user out on the remote PC. It closes every app that user has open there, not only the ones opened over this connection. Unsaved work may be lost. howdy-rdp asks first: to keep the apps, press 「キャンセル」 (Cancel) there and then press 「切断」 (Disconnect).
 - Closing an app window is not recorded in the connection log (the RDP control does not report it).
 
 ### If an app does not open

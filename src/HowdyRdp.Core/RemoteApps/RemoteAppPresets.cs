@@ -30,6 +30,17 @@ public static class RemoteAppPresets
     public static bool IsSignOut(RemoteAppEntry app) =>
         string.Equals(app.Path, SignOut.Path, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(app.Arguments);
 
+    /// <summary>
+    /// 開いたままのアプリを戻す (アプリを選ばずにつなぐときに使う)。
+    /// アプリだけ接続は、接続先で何か 1 つ開くまで、開いたままのアプリの窓を手元に出さない。
+    /// rundll32.exe を引数なしで開くと、窓を出さずにすぐ終わるので、これを開いて窓を戻させる。一覧には出さない。
+    /// </summary>
+    public static RemoteAppEntry Resume => New("開いたままのアプリを戻す", @"C:\Windows\System32\rundll32.exe");
+
+    /// <summary>開いたままのアプリを戻すためのものか (開いたアプリの一覧やログに出さない)。</summary>
+    public static bool IsResume(RemoteAppEntry app) =>
+        string.Equals(app.Path, Resume.Path, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(app.Arguments);
+
     /// <summary>選んだものの写し (Id は新しくする)。</summary>
     public static RemoteAppEntry Copy(RemoteAppEntry preset)
     {
