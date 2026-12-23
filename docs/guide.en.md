@@ -93,6 +93,7 @@ Toolbar buttons:
 | --- | --- |
 | 「＋ 追加」 (Add) | Adds a host. If a group is selected, the new host goes into it |
 | 「編集 (F2)」 (Edit) | Edits the selected host. Also 「編集…」 on the right-click menu |
+| 「セッションのウィンドウ」 (Session window) | Opens a session window without connecting. Connect from its tree on the left ([The session window](#the-session-window)) |
 | 「グループ…」 (Groups) | Add, rename, recolor, re-parent, delete and reorder groups |
 | 「タグの色…」 (Tag colors) | Gives tags a color (see [Tags and groups](#tags-and-groups)) |
 | 「バックアップ」 (Backup) → 「エクスポート…」 (Export) / 「インポート…」 (Import) | Make or restore a backup |
@@ -302,6 +303,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - Click a group band to collapse it (click again to expand).
   - `«` at the top right folds the tree into a thin strip, and `»` opens it again. The strip shows the colors of the connected hosts; click one to switch to its tab. Drag the right edge of the tree to change its width (double-click it to go back to the default). Whether it is open and its width are the same in every window, and are kept for the next start.
   - The tree sits beside the remote screen, so opening, folding or resizing it also changes the remote screen's resolution (the same as resizing the window).
+- **Opening without connecting:** 「セッションのウィンドウ」 (Session window) in the host list opens an empty window with no connection. The tree is on the left and 「左のツリーから接続先を選んでください」 (choose a host from the tree on the left) on the right, so connect from the tree. A window opened this way stays open, empty, when you close all its tabs (close it with ×). If a session window is already open, that one comes to the front.
 
 ## Startup lock
 
