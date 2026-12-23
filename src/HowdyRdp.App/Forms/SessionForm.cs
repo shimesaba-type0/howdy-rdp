@@ -41,6 +41,9 @@ internal sealed class SessionForm : Form
 
     // アプリだけ接続のタブに合わせて小さく決めたか (あとからデスクトップのタブが来たら、大きさを決め直す)
     private bool _sizedForAppOnly;
+
+    // 接続せずに開いたときに、全体の既定の大きさで仮に決めたか (最初のタブが来たら、そのホストの設定の大きさで決め直す)
+    private bool _sizedForEmpty;
     private bool _closeWithoutAsking;
 
     public SessionForm(SessionWindows windows)
@@ -106,6 +109,16 @@ internal sealed class SessionForm : Form
     /// </summary>
     public bool KeepOpenWhenEmpty { get; set; }
 
+    /// <summary>
+    /// 接続せずに開くときの大きさ (全体の既定の大きさ)。仮の大きさなので、最初に接続したホストの設定
+    /// (グループやホストだけの解像度) で決め直す。
+    /// </summary>
+    public void FitEmpty(Size remote)
+    {
+        FitTo(remote, null);
+        _sizedForEmpty = true;
+    }
+
     /// <summary>タブがひとつもないなら案内を出す (タブの場所に重ねる)。</summary>
     public void UpdateEmpty()
     {
@@ -141,8 +154,9 @@ internal sealed class SessionForm : Form
         _tabs.SelectedTab = page;
         RefreshAppearance();
 
-        if (!_sized || (_sizedForAppOnly && !session.IsAppOnly))
+        if (!_sized || _sizedForEmpty || (_sizedForAppOnly && !session.IsAppOnly))
         {
+            _sizedForEmpty = false;
             _sizedForAppOnly = session.IsAppOnly;
             if (WindowState == FormWindowState.Normal)
             {

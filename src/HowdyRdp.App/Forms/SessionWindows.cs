@@ -111,7 +111,7 @@ internal sealed class SessionWindows
 
         var form = Create();
         form.KeepOpenWhenEmpty = true;
-        form.FitTo(remote, null);
+        form.FitEmpty(remote);
         form.UpdateEmpty();
         form.ShowAndActivate();
     }
