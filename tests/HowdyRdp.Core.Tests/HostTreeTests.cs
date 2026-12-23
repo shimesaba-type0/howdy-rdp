@@ -118,6 +118,20 @@ public class HostTreeTests
     }
 
     [Fact]
+    public void Build_WithOnlyEmptyGroups_StillHeadsTheUngroupedHosts_LikeTheHostList()
+    {
+        using var dir = new TempDir();
+        var repo = new HostRepository(dir.Paths);
+        repo.AddGroup("空");
+        repo.Upsert(new HostEntry { DisplayName = "a", HostName = "a.example.invalid" });
+
+        var rows = HostTree.Build(repo);
+
+        Assert.Equal(["グループなし", "a"], rows.Select(Label));
+        Assert.Equal([HostTreeGuide.Elbow], rows[1].Guides);
+    }
+
+    [Fact]
     public void Build_OnAnEmptyList_IsEmpty()
     {
         using var dir = new TempDir();

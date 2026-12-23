@@ -65,9 +65,11 @@ internal sealed class HostTreePane : Panel
         DoubleBuffered = true;
 
         _canvas = new TreeCanvas(this);
-        _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Back };
+        _body = new NoJumpPanel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Back };
         _body.Controls.Add(_canvas);
-        _body.Resize += (_, _) => _canvas.Relayout();
+
+        // 縦のスクロール バーが出入りすると、大きさは同じで中の幅だけ変わる
+        _body.ClientSizeChanged += (_, _) => _canvas.Relayout();
 
         _header = new HeaderBar(this) { Dock = DockStyle.Top };
         _footer = new Label
@@ -154,11 +156,24 @@ internal sealed class HostTreePane : Panel
     private HashSet<Guid> ConnectedHosts() =>
         _windows.Sessions.Where(s => !s.IsDisposed && s.IsActive).Select(s => s.Host.Id).ToHashSet();
 
-    private void Connect(HostEntry host, RemoteAppEntry? app = null, bool appOnly = false)
+    private async void Connect(HostEntry host, RemoteAppEntry? app = null, bool appOnly = false)
     {
-        if (_windows.Tree is { } tree)
+        if (_windows.Tree is not { } tree)
         {
-            _ = tree.Connect(host, app, appOnly);
+            return;
+        }
+
+        try
+        {
+            await tree.Connect(host, app, appOnly);
+        }
+        catch (Exception ex)
+        {
+            // 接続の流れの中で出なかった失敗 (ふつうは起きない)。黙って消さずに知らせる
+            if (!IsDisposed)
+            {
+                Ui.Error(FindForm(), $"{host.Title} に接続できませんでした。\n{ex.Message}");
+            }
         }
     }
 
@@ -166,7 +181,9 @@ internal sealed class HostTreePane : Panel
     {
         var menu = new ContextMenuStrip();
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
-        menu.Items.Add(new ToolStripMenuItem("接続", null, (_, _) => Connect(host)) { Font = new Font(menu.Font, FontStyle.Bold) });
+        var bold = new Font(menu.Font, FontStyle.Bold);
+        menu.Disposed += (_, _) => bold.Dispose();
+        menu.Items.Add(new ToolStripMenuItem("接続", null, (_, _) => Connect(host)) { Font = bold });
         if (host.Apps.Count > 0)
         {
             var apps = new ToolStripMenuItem("アプリだけ接続");
@@ -220,6 +237,15 @@ internal sealed class HostTreePane : Panel
     }
 
     private static Color Blend(Color a, Color b, double t) => SessionOverlay.Blend(a, b, t);
+
+    /// <summary>
+    /// 中のツリーにフォーカスが来ても、勝手にいちばん上へ戻らないパネル
+    /// (WinForms は、フォーカスを得た部品の左上が見えるようにスクロールしてしまう)。
+    /// </summary>
+    private sealed class NoJumpPanel : Panel
+    {
+        protected override Point ScrollToControl(Control activeControl) => DisplayRectangle.Location;
+    }
 
     /// <summary>見出し: 右に « (たたむ) だけを置く。文字やアイコンは置かない。</summary>
     private sealed class HeaderBar : Control
@@ -425,6 +451,9 @@ internal sealed class HostTreePane : Panel
         private readonly HostTreePane _pane;
         private int _hover = -1;
         private int _selected = -1;
+
+        // ダブルクリックの 1 回目で押した行 (2 回目が別の行なら接続しない)
+        private int _pressed = -1;
         private Font? _bold;
         private Font? _small;
 
@@ -671,6 +700,11 @@ internal sealed class HostTreePane : Panel
                 return;
             }
 
+            if (e.Clicks == 1)
+            {
+                _pressed = i;
+            }
+
             Select(i);
             var row = Rows[i];
             if (e.Button == MouseButtons.Left && row.Kind == HostTreeRowKind.Group && e.Clicks == 1)
@@ -686,7 +720,7 @@ internal sealed class HostTreePane : Panel
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             var i = RowAt(e.Location);
-            if (e.Button == MouseButtons.Left && i >= 0 && Rows[i].Host is { } host)
+            if (e.Button == MouseButtons.Left && i >= 0 && i == _pressed && Rows[i].Host is { } host)
             {
                 _pane.Connect(host);
             }

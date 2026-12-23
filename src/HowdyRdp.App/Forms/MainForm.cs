@@ -65,7 +65,15 @@ internal sealed class MainForm : Form, IConnectPrompts
             {
                 var current = _settings.Current;
                 current.SessionTree = layout.Clone();
-                _settings.Save(current);
+                try
+                {
+                    _settings.Save(current);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // 覚えられなくても、今のウィンドウではそのまま使える
+                    UpdateStatus($"ツリーの開閉と幅を保存できませんでした: {ex.Message}");
+                }
             },
         };
         _windows.SessionsChanged += (_, _) =>

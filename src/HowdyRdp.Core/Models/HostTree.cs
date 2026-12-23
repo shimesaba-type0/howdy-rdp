@@ -94,7 +94,8 @@ public static class HostTree
         var loose = sorted.Where(h => repo.GroupOf(h) is null).Select(h => new Node(null, h)).ToList();
         if (loose.Count > 0)
         {
-            if (roots.Count > 0)
+            // ホスト一覧と同じく、グループが 1 つでもあれば (中が空でも)「グループなし」の見出しを出す
+            if (repo.Groups.Count > 0)
             {
                 var ungrouped = new Node(null, null);
                 ungrouped.Children.AddRange(loose);
