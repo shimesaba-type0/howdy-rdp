@@ -107,6 +107,8 @@ internal sealed class SessionForm : Form
     /// 接続せずに開いた (ホスト一覧の「セッションのウィンドウ」) ウィンドウか。
     /// そうなら、タブを全部閉じても閉じずに、空の形 (左のツリーと案内) に戻る。
     /// </summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool KeepOpenWhenEmpty { get; set; }
 
     /// <summary>
