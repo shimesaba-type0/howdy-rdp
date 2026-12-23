@@ -54,6 +54,20 @@ internal sealed class MainForm : Form, IConnectPrompts
         _backup = new BackupFlow(hosts, vault, settings, log, Ui.BuildVersion);
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session, app: null), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
+        _windows.Tree = new SessionTreeSource
+        {
+            Build = collapsed => HostTree.Build(_hosts, collapsed),
+            LineColorOf = h => _hosts.LineColorOf(h),
+            ColorOfGroup = g => _hosts.ColorOfGroup(g),
+            Connect = (h, app, appOnly) => ConnectAsync(h, existing: null, app, appOnly),
+            Layout = () => _settings.Current.SessionTree,
+            SaveLayout = layout =>
+            {
+                var current = _settings.Current;
+                current.SessionTree = layout.Clone();
+                _settings.Save(current);
+            },
+        };
         _windows.SessionsChanged += (_, _) =>
         {
             // タブを閉じたときは、閉じ終わってから数え直す
@@ -334,6 +348,9 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         _list.SetRows(rows, selectedKey);
         ShowSelectedDetail();
+
+        // 接続中のウィンドウの左のツリーも、ホスト・グループ・接続中に合わせる
+        _windows.RefreshTrees();
     }
 
     private GroupListRow GroupRowOf(HostGroup group, int count, bool collapsed) => new()
@@ -355,8 +372,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         || MatchesId(host, query);
 
     /// <summary>同じ接続先 (ホスト名・ポート) で、ユーザーなどが違うホストがほかにもある。</summary>
-    private static bool HasTwin(HostEntry host, IReadOnlyList<HostEntry> all) =>
-        all.Any(o => o.Id != host.Id && o.Port == host.Port && string.Equals(o.HostName, host.HostName, StringComparison.OrdinalIgnoreCase));
+    private static bool HasTwin(HostEntry host, IReadOnlyList<HostEntry> all) => HostTree.HasTwin(host, all);
 
     /// <summary>見出しを開閉する。開閉は保存する (「グループなし」はこの起動の間だけ)。</summary>
     private void ToggleGroup(GroupListRow row)

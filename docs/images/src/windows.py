@@ -271,19 +271,112 @@ def remote_desktop(s: Svg, x, y, w, h):
     s.text(x + w - 16, tb + 28, "2026/12/14", 11, DARK, anchor="end")
 
 
+TREE_LINE = "#A3A3A3"
+
+# 接続中のウィンドウの左のツリー。("group", 名前, 色のもと, [子]) / ("host", 名前, タグ, 接続中, 今のタブ, ユーザー)
+SESSION_TREE = [
+    ("group", "本社", "本社", [
+        ("host", "dc01", "本番", False, False, "admin"),
+        ("host", "dc01", "本番", False, False, "svc-backup"),
+        ("host", "web01", "本番", True, True, None),
+        ("group", "検証ラボ", "本社", [
+            ("host", "test-win11", "開発", True, False, None),
+        ]),
+    ]),
+    ("group", "支店", "支店", [
+        ("host", "branch-fs", "本番", False, False, None),
+        ("host", "branch-pc", None, False, False, None),
+        ("host", "jump01", "本番", False, False, None),
+    ]),
+    ("group", "グループなし", None, [
+        ("host", "home-pc", None, True, False, None),
+    ]),
+]
+
+
+def _tree_rows(nodes, depth=0, cont=()):
+    """(節, 深さ, 最後の子か, 上の段の線を通すか) を上から順に。"""
+    for i, n in enumerate(nodes):
+        last = i == len(nodes) - 1
+        yield n, depth, last, cont
+        if n[0] == "group":
+            yield from _tree_rows(n[3], depth + 1, cont + (not last,) if depth else cont)
+
+
+def tree_pane(s: Svg, x, y, w, h, gap=6):
+    """接続中のウィンドウの左のツリー。グループ 2 段とホストを線でつなぐ。グループの帯は右端の gap 手前まで。"""
+    s.rect(x, y, w, h, "#FBFBFA")
+    s.rect(x, y, w, 30, "#F3F2EF")
+    s.line(x, y + 30, x + w, y + 30, "#DDDBD5")
+    bx = x + w - 30
+    s.rect(bx + 0.5, y + 4.5, 23, 21, "#FFFFFF", "#D0D0D0", rx=4)
+    s.text(bx + 12, y + 15, "«", 13, "#333", anchor="middle")
+
+    def vx(d):
+        return x + 16.5 + d * 18
+
+    ry = y + 36
+    rh = 24
+    for n, depth, last, cont in _tree_rows(SESSION_TREE):
+        mid = ry + rh / 2
+        for a, on in enumerate(cont):
+            if on:
+                s.line(vx(a), ry, vx(a), ry + rh, TREE_LINE, sw=1.2)
+        if depth:
+            px = vx(depth - 1)
+            if last:
+                s.path(f"M{px},{ry} V{mid - 5} Q{px},{mid} {px + 5},{mid} H{px + 11}", stroke=TREE_LINE, sw=1.2)
+            else:
+                s.line(px, ry, px, ry + rh, TREE_LINE, sw=1.2)
+                s.line(px, mid, px + 11, mid, TREE_LINE, sw=1.2)
+            cx = px + 15
+        else:
+            cx = x + 8
+        if n[0] == "group":
+            _, name, src, kids = n
+            base = GROUPS.get(src or "")
+            fill = "#ECECEA" if base is None else (blend(base, "#FFFFFF", 0.45) if depth else base)
+            s.rect(cx + 0.5, mid - 10.5, (x + w - gap) - cx - 1, 21, fill, blend(fill, "#000000", 0.15), rx=5)
+            s.text(cx + 9, mid, "▾", 10, "#444", anchor="middle")
+            s.text(cx + 19, mid, name, 12, DARK, bold=True)
+            if kids:
+                s.line(vx(depth), mid + 10.5, vx(depth), ry + rh, TREE_LINE, sw=1.2)
+        else:
+            _, name, tag, connected, current, user = n
+            if current:
+                s.rect(cx - 3, ry + 2, (x + w - gap) - (cx - 3), rh - 4, "#DCE8F8", "#2563A8", rx=3)
+            col = TAGS.get(tag or "")
+            if col:
+                s.rect(cx + 2, mid - 5, 10, 10, col, rx=2)
+            else:
+                s.rect(cx + 2.5, mid - 4.5, 9, 9, "#FFFFFF", "#BDBDBD", rx=2)
+            s.text(cx + 18, mid, name, 12, DARK, bold=current)
+            if user:
+                s.text(cx + 18 + tw(name, 12, current) + 5, mid, user, 10.5, GRAY)
+            if connected:
+                s.circle(x + w - gap - 8, mid, 4, "#2E8B57")
+        ry += rh
+    s.line(x, y + h - 24, x + w, y + h - 24, "#E6E6E6")
+    s.text(x + 8, y + h - 12, "ダブルクリックで接続　● 接続中", 11, "#6B7280")
+    s.line(x + w - 0.5, y, x + w - 0.5, y + h, "#DDDBD5")
+
+
 def session():
     s = Svg()
-    W, H = 980, 600
+    W, H = 1180, 600
     gcol, hcol = GROUPS["本社"], TAGS["本番"]
     x0, y0 = window(s, M, M, W, H, "[本社] web01 - howdy-rdp", kind="main", title_back=gcol, body="#000000", border=blend(gcol, "#000000", 0.35))
     border = s.els.pop()
     s.rect(x0 + 1, y0, W - 2, 4, hcol)
     area_y = y0 + 4
-    remote_desktop(s, x0 + 1, area_y, W - 2, M + H - area_y - 1)
-    # バー
-    s.rect(x0 + 1, area_y, W - 2, 37, "#FFFFFF")
-    s.rect(x0 + 1, area_y + 34, W - 2, 3, hcol)
-    cx = x0 + 9
+    pw = 240
+    tree_pane(s, x0 + 1, area_y, pw, M + H - area_y - 1)
+    ax, aw = x0 + 1 + pw, W - 2 - pw
+    remote_desktop(s, ax, area_y, aw, M + H - area_y - 1)
+    # バー (リモートの画面の上に重ねる)
+    s.rect(ax, area_y, aw, 37, "#FFFFFF")
+    s.rect(ax, area_y + 34, aw, 3, hcol)
+    cx = ax + 8
     cy = area_y + 17
     gw = tw("本社", 11) + 16
     s.rect(cx, cy - 10, gw, 20, gcol, rx=4)
@@ -306,7 +399,7 @@ def session():
     parts = [("⋮⋮", "chip"), ("web01", "title"), ("キー ▾", "btn"), ("固定", "pin"), ("▴", "btn")]
     widths = [tw("⋮⋮", 12, True) + 14, tw("web01", 12, True) + 10, tw("キー ▾") + 16, tw("固定") + 16, tw("▴") + 16]
     hw = sum(widths) + 4 * 5 + 8
-    hx = x0 + W * 0.5 - hw / 2
+    hx = ax + aw * 0.5 - hw / 2
     s.path(f"M{hx},{hy} H{hx + hw} V{hy + 24} a8,8 0 0 1 -8,8 H{hx + 8} a8,8 0 0 1 -8,-8 Z", fill=hcol, extra=' filter="url(#sh)"')
     px = hx + 4
     btn = blend(hcol, "#FFFFFF", 0.6)
@@ -323,7 +416,7 @@ def session():
             s.text(px + pw / 2, hy + 16, t, 12, "#1F1F1F", anchor="middle")
         px += pw + 4
     s.add(border)
-    return "session.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (バーとつまみ)")
+    return "session.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (左にツリー、バーとつまみ)")
 
 
 def log_viewer():

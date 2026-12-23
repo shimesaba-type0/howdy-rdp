@@ -44,6 +44,30 @@ internal sealed class SessionWindows
         _appWindowTimer.Tick += (_, _) => TrackAppWindows();
     }
 
+    /// <summary>接続中のウィンドウの左のツリーの中身と操作 (ホスト一覧が渡す)。null ならツリーは空。</summary>
+    public SessionTreeSource? Tree { get; set; }
+
+    /// <summary>ツリーでたたんでいるグループ。すべてのウィンドウのツリーで同じ (アプリを閉じると忘れる)。</summary>
+    public HashSet<Guid> TreeCollapsed { get; } = [];
+
+    /// <summary>すべてのウィンドウのツリーを作り直す (ホスト・グループ・接続中が変わったとき)。</summary>
+    public void RefreshTrees()
+    {
+        foreach (var form in _forms.Where(f => !f.IsDisposed).ToList())
+        {
+            form.RefreshTree();
+        }
+    }
+
+    /// <summary>ツリーの開閉と幅を、ほかのウィンドウにも合わせる (全体で 1 つ)。</summary>
+    public void ApplyTreeLayout(SessionTreeLayout layout, HostTreePane except)
+    {
+        foreach (var form in _forms.Where(f => !f.IsDisposed).ToList())
+        {
+            form.ApplyTreeLayout(layout, except);
+        }
+    }
+
     /// <summary>ホストの色とグループ名 (ホスト一覧の今の状態)。</summary>
     public HostLook LookOf(HostEntry host) => _look(host);
 

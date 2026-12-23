@@ -286,7 +286,7 @@ The tab shows the reason. If it says the remote PC did not accept the app-only c
 
 ## The session window
 
-![A session window: the title bar in the group color, a host-color line under it, and the handle's ▾ showing the tab bar](images/session.svg)
+![A session window: the connection tree on the left, the title bar in the group color, a host-color line under it, and the handle's ▾ showing the tab bar](images/session.svg)
 
 The top of the window is kept thin so the remote screen gets more room. Details (Japanese): [session-window.md](session-window.md).
 
@@ -296,6 +296,12 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - 「キー ▾」 (Keys): sends Ctrl + Alt + Del, Ctrl + Shift + Esc or Alt + Tab to the remote PC.
   - `▾`: opens the bar with the tabs. Click a tab to switch. Right-click for 「別のウィンドウで開く」 (open in a separate window), 「メインのウィンドウに戻す」 (back to the main window) and 「タブを閉じる」 (close tab).
   - 「固定」 (Pin): keeps the bar open.
+- **Connection tree (left):** groups (2 levels) and hosts, joined by lines. Each group is a band in the group color with its hosts under it. The host of the current tab is outlined in blue, and connected hosts have a green dot on the right.
+  - **Double-click** a host (or press Enter) to connect. If it is already connected, its tab is shown.
+  - Right-click for 「接続」 (Connect) and 「アプリだけ接続」 (App-only, for hosts with registered apps).
+  - Click a group band to collapse it (click again to expand).
+  - `«` at the top right folds the tree into a thin strip, and `»` opens it again. The strip shows the colors of the connected hosts; click one to switch to its tab. Drag the right edge of the tree to change its width (double-click it to go back to the default). Whether it is open and its width are the same in every window, and are kept for the next start.
+  - The tree sits beside the remote screen, so opening, folding or resizing it also changes the remote screen's resolution (the same as resizing the window).
 
 ## Startup lock
 
