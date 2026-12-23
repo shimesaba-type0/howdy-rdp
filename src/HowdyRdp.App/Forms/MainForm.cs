@@ -1075,6 +1075,11 @@ internal sealed class MainForm : Form, IConnectPrompts
                 // つながってから開く (接続先に届くまでは待たせておく)
                 session.OpenApp(app);
             }
+            else if (session.IsAppOnly)
+            {
+                // アプリを選ばずにつないだ (再接続も)。開いたままのアプリの窓を戻す
+                session.ResumeApps();
+            }
 
             form.RefreshSession(session, disconnected: false);
         }

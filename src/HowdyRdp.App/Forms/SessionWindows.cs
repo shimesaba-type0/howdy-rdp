@@ -29,6 +29,9 @@ internal sealed class SessionWindows
     /// <summary>リモートのアプリの窓と、それに重ねた色の枠。</summary>
     private readonly Dictionary<IntPtr, AppWindowFrame> _appFrames = [];
 
+    /// <summary>アプリの窓が動いたらすぐ枠を合わせるための知らせ (アプリだけ接続があるあいだだけ)。</summary>
+    private AppWindowEvents? _appWindowEvents;
+
     /// <param name="reconnect">そのタブで再接続する (パスワードは取り出し直す)。</param>
     /// <param name="editHost">ホストの設定を編集する (ログオンに失敗したとき)。</param>
     public SessionWindows(Func<HostEntry, RdpSessionControl, Task> reconnect, Func<HostEntry, IWin32Window, Task<bool>> editHost, Action<string> status, ConnectionLog log, Func<HostEntry, HostLook>? look = null)
@@ -81,6 +84,12 @@ internal sealed class SessionWindows
         };
         session.AppResult += (_, e) =>
         {
+            // 開いたままのアプリを戻すためのものは、アプリを開いたのではないのでログに残さない
+            if (RemoteAppPresets.IsResume(e.App))
+            {
+                return;
+            }
+
             if (e.Code == RemoteAppResults.Ok)
             {
                 _log.AppStarted(session.Host, session.ConnectionId, e.App.Title);
@@ -204,10 +213,19 @@ internal sealed class SessionWindows
         if (any && !_appWindowTimer.Enabled)
         {
             _appWindowTimer.Start();
+            _appWindowEvents ??= new AppWindowEvents(hwnd =>
+            {
+                if (_appFrames.TryGetValue(hwnd, out var frame))
+                {
+                    frame.Follow();
+                }
+            });
         }
         else if (!any)
         {
             _appWindowTimer.Stop();
+            _appWindowEvents?.Dispose();
+            _appWindowEvents = null;
             ClearAppFrames();
         }
     }
