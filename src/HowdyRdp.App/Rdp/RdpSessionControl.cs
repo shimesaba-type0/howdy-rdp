@@ -858,11 +858,16 @@ internal sealed class RdpSessionControl : UserControl
             }
 
             _appPanel?.SetOpened(_openedApps);
-            _appPanel?.SetMessage(
-                signOut ? "サインアウトしています…"
-                : resume ? "接続先で開いたままのアプリがあれば、手元のデスクトップに窓が戻ります。"
-                : $"{app.Title} を開きました。手元のデスクトップに窓が出ます。",
-                error: false);
+
+            // 戻す結果が、あとから開いたアプリの知らせを上書きしないように
+            if (!resume || _openedApps.Count == 0)
+            {
+                _appPanel?.SetMessage(
+                    signOut ? "サインアウトしています…"
+                    : resume ? "接続先で開いたままのアプリがあれば、手元のデスクトップに窓が戻ります。"
+                    : $"{app.Title} を開きました。手元のデスクトップに窓が出ます。",
+                    error: false);
+            }
         }
         else if (resume)
         {

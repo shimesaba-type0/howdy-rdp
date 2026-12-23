@@ -45,7 +45,14 @@ internal sealed class AppWindowEvents : IDisposable
     {
         if (_hook != IntPtr.Zero && hwnd != IntPtr.Zero && idObject == ObjIdWindow && idChild == 0)
         {
-            _changed(hwnd);
+            // ここで例外が出ると、Windows から呼ばれているのでアプリごと落ちる。枠はタイマーでも合わせるので、捨てる
+            try
+            {
+                _changed(hwnd);
+            }
+            catch (Exception)
+            {
+            }
         }
     }
 
