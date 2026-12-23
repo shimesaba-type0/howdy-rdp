@@ -121,7 +121,7 @@ Toolbar buttons:
 - **Connect button:** 「▶ name に接続」 (Connect to name), with 「user → target」 under it.
 - **While connected:** a green band says 「接続中です。」 (Connected) with the connect time and how long it has been. The connect button turns grey and does nothing. For an app-only connection it says 「アプリだけで接続中です。」 (Connected, apps only).
 - **App buttons:** for hosts with apps registered for app-only connections, 「▶ name」 buttons appear under the connect button. See [App-only connections](#app-only-connections).
-- Below that: password storage, last connected, host ID, and the full notes.
+- Below that: password storage, connection settings (where they come from, and the screen size), last connected, host ID, and the full notes.
 - At the bottom, 「編集 (F2)」 edits and 「削除…」 deletes (choose 「やめる」 (Cancel) or 「name を削除」 (Delete name) right there).
 
 The status bar shows the startup lock, the Hello setting (「接続のたびに」 every connection, or 「N 分は省略」 skip for N minutes), how many passwords are stored, and how many sessions are connected.
@@ -133,10 +133,11 @@ The status bar shows the startup lock, the Hello setting (「接続のたびに�
 - **Host color:** if a host has no color of its own, the first colored tag's color is used, and then the group color. This color is used for the line on the left of the list, in the details, and in the session window.
 - **Groups:** made with 「グループ…」 (Groups). **Up to 2 levels** (「この下に追加…」 adds a child group, 「親を変える…」 changes the parent). A child group without a color uses its parent's color. Collapsing a parent also hides its children.
 - Deleting a group moves its hosts to the parent group (or to 「グループなし」 if there is no parent), and its child groups move up a level. No hosts are deleted.
+- **Group connection settings:** select a group in 「グループ…」 (Groups) and press 「接続の設定…」 (Connection settings) to give the group its own connection settings (screen size, sound, clipboard and so on). Groups and hosts inside it that use their parent's settings get these. See [Inheriting connection settings](#inheriting-connection-settings).
 
 The groups dialog (「グループ…」) and the tag colors dialog (「タグの色…」):
 
-![The groups dialog: a two-level tree with buttons for color, add child, change parent and reorder](images/groups.svg)
+![The groups dialog: a two-level tree with a connection settings column, and buttons for color, connection settings, add child, change parent and reorder](images/groups.svg)
 
 ![The tag colors dialog: a color for each tag](images/tag-colors.svg)
 
@@ -163,11 +164,32 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 | 「グループとホストの色」 (Group and host color) | The group, and the host's color (「色…」). Without a host color, the first colored tag's color is used, and then the group color |
 | 「パスワードの保管先」 (Password storage) | Only 「内蔵」 (built-in) for now |
 | 「パスワード」 (Password) | Enter it and press 「保存」 (Save): Hello confirms, then it is encrypted. Leave it empty to be asked when you connect |
-| 「接続の設定」 (Connection settings) | 「既定の設定を使う」 (use the defaults) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on |
+| 「接続の設定」 (Connection settings) | 「親の設定を使う」 (use the parent's settings) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on. Next to 「親の設定を使う」 you see where the settings come from now (a group, or the defaults) |
 | 「メモ」 (Notes) | Purpose, owner, cautions. Multiple lines |
 | 「ホスト ID」 (Host ID) | A fixed ID, the same as `hostId` in the connection log. 「コピー」 (Copy) copies it |
 
 **The first time you save a password**, Hello asks twice: once to create this PC's key, and once to save.
+
+### Inheriting connection settings
+
+Connection settings (screen size, sound, clipboard, drives, connection speed and so on) can be set in three places: the defaults (「設定」 → 「接続」), a group, and a host. Each group and host either uses its parent's settings (「親の設定を使う」) or has its own. Unless you change it, it uses its parent's settings.
+
+The settings actually used are found by going **host → child group → parent group → defaults** and taking the first one that has its own settings.
+
+```
+Group HQ                 … own settings (2560 × 1440)
+├ Group Lab              … parent's settings → HQ's settings
+│ ├ test-win11           … parent's settings → HQ's settings
+│ └ test-old             … this host only (1280 × 800)
+└ Group Warehouse        … own settings (1920 × 1200)
+  └ wh-pc01              … parent's settings → Warehouse's settings
+Group Branch             … parent's settings → the defaults
+```
+
+- The whole set of settings is inherited (not item by item, such as only the screen size).
+- User names and passwords are never inherited. They always belong to each host.
+- When you move a host or group to another group, the ones that use their parent's settings use the new parent's.
+- You can see where the settings come from in the host details (「接続の設定」), in the host edit dialog, and in the 「接続の設定」 column of 「グループ…」 (Groups).
 
 ## Connecting
 
@@ -352,7 +374,7 @@ howdy-rdp records when and where you connected and disconnected. Passwords are n
 | Tab | Items |
 | --- | --- |
 | 「全般」 (General) | Startup lock; Hello (every connection / skip N minutes); built-in storage (number of stored passwords, 「鍵を作り直す…」 recreate key) |
-| 「接続」 (Connection) | Default connection settings (screen size, audio, clipboard, connection speed and so on). Each host can override them |
+| 「接続」 (Connection) | Default connection settings (screen size, audio, clipboard, connection speed and so on). Groups and hosts can have their own ([Inheriting connection settings](#inheriting-connection-settings)) |
 | 「ログ」 (Log) | Whether to log, the folder, the file name pattern |
 
 「鍵を作り直す…」 (Recreate key) is for when the Hello key is gone after reinstalling Windows or resetting Hello or the PIN. All stored passwords are deleted and must be entered again.

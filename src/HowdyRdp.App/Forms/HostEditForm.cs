@@ -20,7 +20,7 @@ internal sealed class HostEditForm : Form
     private readonly Panel _keePassPanel = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     private readonly Label _keePassUrl = new() { AutoSize = true };
     private readonly Label _passwordNote;
-    private readonly RadioButton _useDefaults = new() { Text = "既定の設定を使う (設定で変えられます)", AutoSize = true };
+    private readonly RadioButton _useDefaults = new() { Text = "親の設定を使う", AutoSize = true };
     private readonly RadioButton _useCustom = new() { Text = "このホストだけの設定を使う", AutoSize = true };
     private readonly Button _customButton = new() { Text = "接続の設定…", AutoSize = true };
     private readonly Label _rdpSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
@@ -61,7 +61,11 @@ internal sealed class HostEditForm : Form
         }
 
         _group.SelectedItem = _group.Items.Cast<GroupItem>().FirstOrDefault(i => i.Group?.Id == Host.GroupId) ?? _group.Items[0];
-        _group.SelectedIndexChanged += (_, _) => UpdateColor();
+        _group.SelectedIndexChanged += (_, _) =>
+        {
+            UpdateColor();
+            UpdateRdpSummary();
+        };
         _colorButton.Click += (_, _) => PickColor();
         _custom = Host.Rdp?.Clone();
         _apps = [.. Host.Apps.Select(a => a.Clone())];
@@ -259,7 +263,7 @@ internal sealed class HostEditForm : Form
         Host.Port = (int)_port.Value;
         Host.UserName = _userName.Text.Trim();
         Host.Source = ((SourceItem)_source.SelectedItem!).Kind;
-        Host.Rdp = _useCustom.Checked ? (_custom ?? _defaults).Clone() : null;
+        Host.Rdp = _useCustom.Checked ? (_custom ?? Inherited().OptionsOr(_defaults)).Clone() : null;
         Host.GroupId = ((GroupItem?)_group.SelectedItem)?.Group?.Id;
         Host.Color = _color;
         Host.Tags = HostTags.Parse(_tags.Text);
@@ -309,7 +313,8 @@ internal sealed class HostEditForm : Form
 
     private void EditCustomOptions()
     {
-        using var form = new RdpOptionsForm($"接続の設定 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _custom ?? _defaults);
+        // 初めて決めるときは、今受け継いでいる設定から始める
+        using var form = new RdpOptionsForm($"接続の設定 - {(_displayName.Text.Trim().Length > 0 ? _displayName.Text.Trim() : _hostName.Text.Trim())}", _custom ?? Inherited().OptionsOr(_defaults));
         if (form.ShowDialog(this) == DialogResult.OK)
         {
             _custom = form.Options;
@@ -335,10 +340,16 @@ internal sealed class HostEditForm : Form
             ? "登録なし (使わないなら、このままで大丈夫です)"
             : $"{_apps.Count} 個: {string.Join("、", _apps.Take(3).Select(a => a.Title))}{(_apps.Count > 3 ? " ほか" : "")}";
 
+    /// <summary>選んでいるグループから受け継ぐ設定の出どころ (グループなしなら全体の既定値)。</summary>
+    private RdpSource Inherited() =>
+        _repo?.InheritedRdpOf((_group.SelectedItem as GroupItem)?.Group?.Id) ?? RdpSource.Defaults;
+
     private void UpdateRdpSummary()
     {
+        var inherited = Inherited();
+        _useDefaults.Text = $"親の設定を使う (今は{inherited.Describe()})";
         _customButton.Enabled = _useCustom.Checked;
-        var o = _useCustom.Checked ? (_custom ?? _defaults) : _defaults;
+        var o = _useCustom.Checked ? (_custom ?? inherited.OptionsOr(_defaults)) : inherited.OptionsOr(_defaults);
         _rdpSummary.Text = $"{o.DesktopWidth} × {o.DesktopHeight}、{o.ColorDepth} ビット";
     }
 

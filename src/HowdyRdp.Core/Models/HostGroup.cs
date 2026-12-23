@@ -19,5 +19,16 @@ public sealed class HostGroup
     /// <summary>ホスト一覧で閉じているか。親を閉じると、子もまとめて隠れる。</summary>
     public bool Collapsed { get; set; }
 
-    public HostGroup Clone() => (HostGroup)MemberwiseClone();
+    /// <summary>
+    /// このグループだけの接続設定。null なら親の設定を使う (親もなければ設定画面の既定値)。
+    /// 中のグループとホストのうち、自分の設定を持たないものはこの設定を使う。
+    /// </summary>
+    public RdpOptions? Rdp { get; set; }
+
+    public HostGroup Clone()
+    {
+        var copy = (HostGroup)MemberwiseClone();
+        copy.Rdp = Rdp?.Clone();
+        return copy;
+    }
 }

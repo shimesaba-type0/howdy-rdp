@@ -140,8 +140,8 @@ internal sealed class ExportForm : Form
         _contents.Text = Kind switch
         {
             BackupKind.Settings => "入るもの: 設定 (ホストとパスワードは入りません。ログの保存先などのパスも入ります)",
-            BackupKind.Hosts => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・ホストごとの接続の設定も)",
-            _ => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・ホストごとの接続の設定も) と設定",
+            BackupKind.Hosts => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・グループとホストごとの接続の設定も)",
+            _ => $"入るもの: ホスト {_hostCount} 件、グループ {_groupCount} 件 (色・メモ・グループとホストごとの接続の設定も) と設定",
         };
 
         if (!withHosts)

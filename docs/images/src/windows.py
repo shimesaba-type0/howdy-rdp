@@ -199,7 +199,8 @@ def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
         s.text(lx + bw / 2, cy + 17, f"▶ {title} に接続", 13.8, "#FFFFFF", bold=True, anchor="middle")
         s.text(lx + bw / 2, cy + 36, f"{user} → {addr}" + ("" if port == 3389 else f":{port}"), 11, "#DCE8F8", mono=True, anchor="middle")
     cy += 62
-    for label, val, mono in [("保管先", "内蔵 (Windows Hello で保護)", False), ("最終接続", last, False), ("ホスト ID", sid, True)]:
+    rdp = "グループ「本社」の設定 (2560 × 1440)" if host == "web01" else "全体の既定値 (1920 × 1080)"
+    for label, val, mono in [("保管先", "内蔵 (Windows Hello で保護)", False), ("接続の設定", rdp, False), ("最終接続", last, False), ("ホスト ID", sid, True)]:
         s.text(lx, cy + 10, label, 12, "#555555")
         s.text(lx + 84, cy + 10, val, 12, DARK, mono=mono)
         cy += 22

@@ -3,29 +3,32 @@ using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>グループの追加・名前の変更・色・親・削除・並べ替え。2 段まで入れ子にできる。変えたらすぐ保存する。</summary>
+/// <summary>グループの追加・名前の変更・色・接続の設定・親・削除・並べ替え。2 段まで入れ子にできる。変えたらすぐ保存する。</summary>
 internal sealed class GroupsForm : Form
 {
     private readonly HostRepository _hosts;
+    private readonly RdpOptions _defaults;
     private readonly ListView _list = new()
     {
         View = View.Details,
         FullRowSelect = true,
         MultiSelect = false,
         HideSelection = false,
-        Size = new Size(400, 300),
+        Size = new Size(560, 300),
         HeaderStyle = ColumnHeaderStyle.Nonclickable,
     };
     private readonly ImageList _swatches = new() { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
 
-    public GroupsForm(HostRepository hosts)
+    public GroupsForm(HostRepository hosts, RdpOptions defaults)
     {
         _hosts = hosts;
+        _defaults = defaults;
         Ui.SetupDialog(this, "グループ");
 
         _list.SmallImageList = _swatches;
-        _list.Columns.Add("名前", 240);
+        _list.Columns.Add("名前", 220);
         _list.Columns.Add("色", 90);
+        _list.Columns.Add("接続の設定", 180);
         _list.Columns.Add("ホスト", 60, HorizontalAlignment.Right);
         _list.ItemActivate += (_, _) => Rename();
         _list.KeyDown += (_, e) =>
@@ -45,6 +48,7 @@ internal sealed class GroupsForm : Form
         buttons.Controls.Add(Button("この下に追加…", AddChild));
         buttons.Controls.Add(Button("名前の変更… (F2)", Rename));
         buttons.Controls.Add(Button("色…", ChangeColor));
+        buttons.Controls.Add(Button("接続の設定…", EditRdp));
         var parentButton = Button("親を変える…", () => { });
         parentButton.Click += (_, _) => ShowParentMenu(parentButton);
         buttons.Controls.Add(parentButton);
@@ -60,6 +64,7 @@ internal sealed class GroupsForm : Form
         stack.Controls.Add(row);
         stack.Controls.Add(Ui.Note(
             "グループは 2 段まで入れ子にできます (例: 九州 の下に 本社・福岡支店)。子に色がなければ親の色を使います。\n" +
+            "接続の設定は、グループごとに決められます。決めていないグループとホストは親の設定を使い、どこにもなければ全体の既定値を使います。\n" +
             "グループを削除しても、中のホストは消えません (子のグループなら親へ、いちばん上なら「グループなし」へ移ります)。子のグループは、いちばん上の段に移ります。\n" +
             "ホストをグループに入れるのは、ホストの編集か、一覧の右クリックの「グループへ移す」からです。",
             560));
@@ -102,6 +107,7 @@ internal sealed class GroupsForm : Form
             var child = group.ParentId is not null;
             var item = new ListViewItem((child ? "　└ " : "") + group.Name, key) { Tag = group };
             item.SubItems.Add(child && group.Color is null ? (color is null ? "なし" : "親の色") : HostColors.NameOf(group.Color));
+            item.SubItems.Add(RdpText(group));
             item.SubItems.Add(_hosts.All.Count(h => h.GroupId == group.Id).ToString());
             item.Selected = group.Id == select;
             _list.Items.Add(item);
@@ -214,6 +220,35 @@ internal sealed class GroupsForm : Form
         var copy = group.Clone();
         copy.Color = picker.Selected;
         _hosts.UpdateGroup(copy);
+        Reload(group.Id);
+    }
+
+    /// <summary>一覧の「接続の設定」の列。自分の設定なら「自分の設定 (大きさ)」、ほかは受け継ぐ先。</summary>
+    private string RdpText(HostGroup group)
+    {
+        if (group.Rdp is { } own)
+        {
+            return $"自分の設定 ({own.DesktopWidth} × {own.DesktopHeight})";
+        }
+
+        var inherited = _hosts.InheritedRdpOf(group.ParentId);
+        return inherited.Group is { } from ? $"「{from.Name}」から" : "全体の既定値";
+    }
+
+    private void EditRdp()
+    {
+        if (Selected is not { } group)
+        {
+            return;
+        }
+
+        using var form = new GroupRdpForm(group, _hosts.InheritedRdpOf(group.ParentId), _defaults);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        _hosts.SetGroupRdp(group.Id, form.Rdp);
         Reload(group.Id);
     }
 

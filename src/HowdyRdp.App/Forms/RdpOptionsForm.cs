@@ -4,7 +4,7 @@ namespace HowdyRdp.App.Forms;
 
 /// <summary>
 /// RDP の接続設定。mstsc の「画面」「ローカル リソース」「エクスペリエンス」に当たるもの。
-/// 設定画面 (全体の既定値) とホストの編集 (そのホストだけの設定) の両方から開く。
+/// 設定画面 (全体の既定値)、グループの接続の設定 (そのグループだけの設定)、ホストの編集 (そのホストだけの設定) から開く。
 /// </summary>
 internal sealed class RdpOptionsForm : Form
 {

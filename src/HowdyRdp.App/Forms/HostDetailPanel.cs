@@ -12,7 +12,8 @@ internal sealed record HostDetail(
     bool ShowUser,
     DateTimeOffset? ConnectedSince,
     DateTimeOffset? AppConnectedSince,
-    string SourceName)
+    string SourceName,
+    string RdpText)
 {
     /// <summary>デスクトップで接続中。</summary>
     public bool Connected => ConnectedSince is not null;
@@ -253,6 +254,9 @@ internal sealed class HostDetailPanel : UserControl
         private const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
         private const TextFormatFlags Line = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
 
+        /// <summary>接続ボタンの下の行 (保管先・接続の設定・最終接続・ホスト ID) の数。</summary>
+        private const int InfoRows = 4;
+
         private readonly ConnectButton _connect = new();
         private readonly List<Button> _appButtons = [];
         private readonly List<(Rectangle Rect, (string Name, string? Color) Tag)> _tags = [];
@@ -427,9 +431,9 @@ internal sealed class HostDetailPanel : UserControl
                 _appsCaptionRect = Rectangle.Empty;
             }
 
-            // 保管先・最終接続・ホスト ID
+            // 保管先・接続の設定・最終接続・ホスト ID
             _infoTop = y;
-            y += (S(18) * 3) + (S(7) * 2) + S(14);
+            y += (S(18) * InfoRows) + (S(7) * (InfoRows - 1)) + S(14);
 
             // メモ (全文)
             y += S(18) + S(4);
@@ -487,11 +491,12 @@ internal sealed class HostDetailPanel : UserControl
                 TextRenderer.DrawText(g, "アプリだけ接続 (アプリが手元のデスクトップに別の窓で出ます)", Font, _appsCaptionRect, Muted, Line);
             }
 
-            // 保管先・最終接続・ホスト ID
+            // 保管先・接続の設定・最終接続・ホスト ID (行の数は InfoRows と合わせる)
             var labelWidth = S(84);
             var rows = new[]
             {
                 ("保管先", d.SourceName, Font),
+                ("接続の設定", d.RdpText, Font),
                 ("最終接続", h.LastConnected?.ToLocalTime().ToString("yyyy/MM/dd HH:mm") ?? "まだ接続していません", Font),
                 ("ホスト ID", HostEntry.ShortIdOf(h.Id), _monoSmall!),
             };
