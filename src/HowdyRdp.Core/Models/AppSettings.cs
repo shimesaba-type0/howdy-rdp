@@ -8,7 +8,7 @@ public sealed class AppSettings
     /// <summary>一度 Hello を通したあと、確認を省略する分数。既定は 0 (毎回確認)。</summary>
     public int HelloSkipMinutes { get; set; }
 
-    /// <summary>RDP の接続設定の既定値。ホストごとに上書きできる。</summary>
+    /// <summary>RDP の接続設定の既定値。グループやホストごとに上書きできる。</summary>
     public RdpOptions DefaultRdp { get; set; } = new();
 
     /// <summary>接続ログの設定。</summary>
@@ -26,9 +26,13 @@ public sealed class AppSettings
     /// <summary>ホスト一覧の列の幅と、右の詳細の幅 (境目をドラッグして変えたもの)。0.1.44 から。</summary>
     public ListLayout MainList { get; set; } = new();
 
+    /// <summary>接続中のウィンドウの左のツリーを開いているかと、その幅。ウィンドウごとではなく全体で 1 つ。</summary>
+    public SessionTreeLayout SessionTree { get; set; } = new();
+
     public AppSettings Normalize()
     {
         MainList = (MainList ?? new ListLayout()).Normalize();
+        SessionTree = (SessionTree ?? new SessionTreeLayout()).Normalize();
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();
         Log = (Log ?? new LogSettings()).Normalize();
 
@@ -93,4 +97,27 @@ public sealed class ListLayout
     /// <summary>0 以下 (古い設定で項目がない) なら既定値、範囲の外なら端に寄せる。</summary>
     private static int Fix(int value, int fallback, int min, int max) =>
         value <= 0 ? fallback : Math.Clamp(value, min, max);
+}
+
+/// <summary>
+/// 接続中のウィンドウの左のツリー。開いているかと、開いたときの幅 (96 DPI での値)。
+/// 最初は開いた形。
+/// </summary>
+public sealed class SessionTreeLayout
+{
+    public const int DefaultWidth = 240;
+    public const int MinWidth = 160;
+    public const int MaxWidth = 480;
+
+    public bool Open { get; set; } = true;
+
+    public int Width { get; set; } = DefaultWidth;
+
+    public SessionTreeLayout Normalize()
+    {
+        Width = Width <= 0 ? DefaultWidth : Math.Clamp(Width, MinWidth, MaxWidth);
+        return this;
+    }
+
+    public SessionTreeLayout Clone() => (SessionTreeLayout)MemberwiseClone();
 }

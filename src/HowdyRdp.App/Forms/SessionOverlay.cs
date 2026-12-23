@@ -292,6 +292,9 @@ internal sealed class SessionOverlay : IDisposable
         _barChips.Invalidate();
     }
 
+    /// <summary>リモートの画面の場所が変わった (左のツリーを開け閉めした) ので、置き直す。</summary>
+    public void Reposition() => Place();
+
     /// <summary>つまみとバーを、セッションのウィンドウの今の位置と大きさに合わせて置く。</summary>
     private void Place()
     {

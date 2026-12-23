@@ -1,4 +1,5 @@
 using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Models;
 
 namespace HowdyRdp.App.Forms;
 
@@ -7,6 +8,7 @@ namespace HowdyRdp.App.Forms;
 /// 最初の大きさは、リモートの画面がそのまま入る大きさ。全画面にはしない。
 /// 上部は OS のタイトル バー (グループの色) と、ホストの色の細い線だけ。
 /// キーを送る・タブの切り替えなどは、リモートの画面の上に重ねる「つまみ」と「バー」(<see cref="SessionOverlay"/>) に置く。
+/// 左には接続先のツリー (<see cref="HostTreePane"/>) を、リモートの画面の横に並べる。
 /// </summary>
 internal sealed class SessionForm : Form
 {
@@ -15,6 +17,9 @@ internal sealed class SessionForm : Form
 
     /// <summary>選んでいるタブのホストの色の細い線 (タイトル バーの下)。</summary>
     private readonly Panel _line = new() { Dock = DockStyle.Top, Height = 4 };
+
+    /// <summary>左の接続先のツリー。リモートの画面の横に並ぶ (重ねない)。</summary>
+    private readonly HostTreePane _tree;
     private readonly ContextMenuStrip _tabMenu = new();
     private readonly ToolStripMenuItem _detachItem = new("別のウィンドウで開く");
     private readonly ToolStripMenuItem _backItem = new("メインのウィンドウに戻す");
@@ -53,6 +58,11 @@ internal sealed class SessionForm : Form
         _overlay.MoveBackRequested += () => WithSelectedSession(_windows.MoveToPrimary);
 
         _tabs.SelectedIndexChanged += (_, _) => RefreshAppearance();
+
+        // ツリーを開け閉めすると、ウィンドウの大きさは同じままリモートの画面の場所が変わるので、つまみを置き直す
+        _tabs.Resize += (_, _) => _overlay.Reposition();
+        _tabs.LocationChanged += (_, _) => _overlay.Reposition();
+        _tree = new HostTreePane(windows, () => SelectedSession?.Host.Id);
         UpdateLineHeight();
         DpiChanged += (_, _) => UpdateLineHeight();
 
@@ -68,7 +78,9 @@ internal sealed class SessionForm : Form
             _detachItem.Enabled = _tabs.TabCount > 1;
             _backItem.Visible = !_windows.IsPrimary(this);
         };
+        // 後から足したものほど先に配置される: 細い線 (上) → ツリー (その下の左) → 残りにタブ
         Controls.Add(_tabs);
+        Controls.Add(_tree);
         Controls.Add(_line);
     }
 
@@ -167,8 +179,8 @@ internal sealed class SessionForm : Form
         _sized = true;
         var area = Screen.FromPoint(near is null ? Cursor.Position : near.Location).WorkingArea;
 
-        // 上の細い線の高さぶんだけ足す (つまみとバーは画面の上に重ねるので、足さない)
-        var client = new Size(remote.Width, remote.Height + _line.Height);
+        // 上の細い線の高さと左のツリーの幅だけ足す (つまみとバーは画面の上に重ねるので、足さない)
+        var client = new Size(remote.Width + _tree.CurrentWidth, remote.Height + _line.Height);
         var frame = SizeFromClientSize(client);
 
         var width = Math.Min(frame.Width, area.Width);
@@ -243,6 +255,19 @@ internal sealed class SessionForm : Form
         WindowFrame.SetColor(this, OuterColorOf(look));
         UpdateTitle();
         UpdateOverlay();
+        _tree.RefreshTree();
+    }
+
+    /// <summary>左のツリーを作り直す (ホスト・グループ・接続中が変わったとき)。</summary>
+    public void RefreshTree() => _tree.RefreshTree();
+
+    /// <summary>ほかのウィンドウで変えたツリーの開閉と幅に合わせる。</summary>
+    public void ApplyTreeLayout(SessionTreeLayout layout, HostTreePane except)
+    {
+        if (!ReferenceEquals(_tree, except))
+        {
+            _tree.ApplyLayout(layout, save: false);
+        }
     }
 
     /// <summary>つまみとバーの中身 (ホスト名・グループ・タブ) を今の状態に合わせる。</summary>
