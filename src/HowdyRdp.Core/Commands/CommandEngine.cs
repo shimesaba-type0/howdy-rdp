@@ -29,7 +29,7 @@ public static class CommandEngine
     /// <param name="excluded">まとめて選んだ中から外したもの。</param>
     public static CommandView Evaluate(string text, CommandContext context, IReadOnlySet<CommandTarget>? excluded = null)
     {
-        var tokens = CommandText.Split(text);
+        var tokens = CommandText.Split(text, word => Verbs.Any(v => Same(v.Name.Split(' ')[0], word)));
         var first = tokens[0].Parts is [{ Quoted: false } word] ? word.Text : null;
         if (tokens.Count > 1 && first is not null)
         {
@@ -229,11 +229,7 @@ public static class CommandEngine
             var found = Match(part, pool);
             if (tokens.Count == 3)
             {
-                found = NarrowUser(FilterUser(found, tokens[2]), tokens[2], out var unclear);
-                if (unclear is not null)
-                {
-                    problem ??= $"「{unclear}」に当てはまるユーザーが 2 つ以上あります。ユーザー名を続けて打ってください";
-                }
+                found = FilterUser(found, tokens[2]);
             }
 
             if (!part.IsWildcard)
@@ -249,7 +245,20 @@ public static class CommandEngine
                 {
                     found = exact;
                 }
-                else if (found.Select(c => c.Target.HostId).Distinct().Count() > 1)
+            }
+
+            if (tokens.Count == 3)
+            {
+                found = NarrowUser(found, tokens[2], out var unclear);
+                if (unclear is not null)
+                {
+                    problem ??= $"「{unclear}」に当てはまるユーザーが 2 つ以上あります。ユーザー名を続けて打ってください";
+                }
+            }
+
+            if (!part.IsWildcard && !found.Any(c => Same(c.Host.Host.Title, part.Text) || Same(c.Host.Host.HostName, part.Text)))
+            {
+                if (found.Select(c => c.Target.HostId).Distinct().Count() > 1)
                 {
                     // 打ちかけの名前に当たる全部を、まとめて対象にはしない (切断やサインアウトで困る)
                     problem ??= $"「{part.Text}」は {found.Count} 件に当てはまります。続けて打つか、* を付けてください";
@@ -485,7 +494,13 @@ public static class CommandEngine
         var result = new List<Candidate>();
         foreach (var same in hosts.GroupBy(c => c.Host.Host.Title, StringComparer.OrdinalIgnoreCase))
         {
-            var exact = same.Where(c => IsUser(c, user)).ToList();
+            // 「Administrator」は、EXAMPLE\Administrator よりローカルの Administrator を先に見る
+            var exact = same.Where(c => Same(c.Host.Host.UserName, user)).ToList();
+            if (exact.Count == 0)
+            {
+                exact = same.Where(c => IsUser(c, user)).ToList();
+            }
+
             var chosen = exact.Count > 0 ? exact : same.ToList();
             if (chosen.Select(c => c.Target.HostId).Distinct().Count() > 1)
             {

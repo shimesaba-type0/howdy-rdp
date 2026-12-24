@@ -354,7 +354,7 @@ The word order is `command host[,host…] [user]`.
 - **Several hosts:** separate them with commas (`connect web01,dc01`) or use `*` (any characters) and `?` (one character), as in `connect branch-*`. The targets are listed before anything runs; remove one with `↑` `↓` and `Delete`, or by clicking it. Hosts are connected one at a time, and cancelling Windows Hello stops the rest.
 - **User:** usually not needed. When two or more hosts have the same name, choose with `connect dc01 admin`.
 - **Names with spaces** need quotes, as in `"Test PC"` (`Tab` adds them for you).
-- Right-click a row for the same menu as [right-clicking a host](#right-clicking-a-host).
+- Right-click a host row to connect, disconnect, add to favorites and so on, as when [right-clicking a host](#right-clicking-a-host).
 
 Change the shortcut in 「設定」 (Settings) → 「コマンド」 (Command). Keys that another app uses cannot be chosen. If the connection setting for Windows key combinations is 「リモート コンピューター」 (remote computer), the shortcut may go to the remote PC while you are using the remote screen.
 

@@ -1295,6 +1295,12 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// <summary>コマンド入力欄の行を右クリックしたときのメニュー (ツリーと同じ)。</summary>
     private void ShowCommandHostMenu(HostEntry host, Point screen)
     {
+        // もう一覧から消したホスト (つないだまま消した) には、接続やお気に入りを出さない
+        if (_hosts.Find(host.Id) is null)
+        {
+            return;
+        }
+
         var menu = new ContextMenuStrip();
         var bold = new Font(menu.Font, FontStyle.Bold);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);

@@ -26,7 +26,9 @@ internal sealed record CommandToken(IReadOnlyList<CommandPart> Parts, int LastPa
 internal static class CommandText
 {
     /// <summary>語に分ける。空白で終わっていたら、最後に空の語を足す (次の語を打ち始めるところなので)。</summary>
-    public static IReadOnlyList<CommandToken> Split(string text)
+    /// <param name="text">打ってある文字。</param>
+    /// <param name="isCommand">コマンドの名前か。「disconnect ,web01」のカンマを、コマンドの続きにしないため。</param>
+    public static IReadOnlyList<CommandToken> Split(string text, Func<string, bool> isCommand)
     {
         var tokens = new List<CommandToken>();
         var i = 0;
@@ -47,8 +49,7 @@ internal static class CommandText
                 return tokens;
             }
 
-            // コマンドの後の「disconnect ,web01」は、コマンドの続きにしない
-            tokens.Add(ReadToken(text, ref i, joinComma: tokens.Count > 0));
+            tokens.Add(ReadToken(text, ref i, tokens.Count == 0 ? isCommand : _ => false));
             if (i >= text.Length)
             {
                 return tokens;
@@ -62,7 +63,7 @@ internal static class CommandText
             ? $"\"{name.Replace("\"", "\"\"", StringComparison.Ordinal)}\""
             : name;
 
-    private static CommandToken ReadToken(string text, ref int i, bool joinComma)
+    private static CommandToken ReadToken(string text, ref int i, Func<string, bool> endsBeforeComma)
     {
         var parts = new List<CommandPart>();
         var current = new StringBuilder();
@@ -109,7 +110,7 @@ internal static class CommandText
                     next++;
                 }
 
-                if (!joinComma || next >= text.Length || !IsComma(text[next]))
+                if (next >= text.Length || !IsComma(text[next]) || (parts.Count == 0 && !quoted && endsBeforeComma(current.ToString())))
                 {
                     break;
                 }

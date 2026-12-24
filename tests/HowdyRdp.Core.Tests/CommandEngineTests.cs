@@ -136,6 +136,30 @@ public class CommandEngineTests
         Assert.Null(View("connect dc02,web01 adm").Action);
     }
 
+    /// <summary>ローカルとドメインで同じユーザー名のときは、打ったとおりのほうを選ぶ。</summary>
+    [Fact]
+    public void Comma_WithUser_PrefersLocalOverDomain()
+    {
+        Add("srv01", "Administrator", null);
+        Add("srv01", @"EXAMPLE\Administrator", null);
+        Assert.Equal(["Administrator"], View("connect srv* Administrator").Rows.Select(r => r.User));
+        Assert.Equal([@"EXAMPLE\Administrator"], View(@"connect srv* EXAMPLE\Administrator").Rows.Select(r => r.User));
+    }
+
+    /// <summary>対象にならないホスト (名前の途中だけが同じ) のユーザーで、止めない。</summary>
+    [Fact]
+    public void Comma_WithUser_IgnoresOtherNames()
+    {
+        Add("web011", "administrator", null);
+        Assert.Equal([Id("web01"), Id("branch-fs")], View("connect web01,branch-fs adm").Action!.Targets.Select(t => t.HostId));
+    }
+
+    [Theory]
+    [InlineData("web01,dc01")]
+    [InlineData("web01 ,dc01")]
+    [InlineData("web01 、dc01")]
+    public void BareHostList_OffersConnect(string text) => Assert.Equal($"connect {text}", Assert.Single(View(text).Rows).Fill);
+
     /// <summary>名前が同じホストがあれば、接続先だけが同じ別のホストは入れない。</summary>
     [Fact]
     public void Comma_PrefersNameOverAddress()
