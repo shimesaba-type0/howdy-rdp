@@ -522,6 +522,10 @@ internal sealed class HostTreePane : Panel
             _selected = Find(_selected);
             _pressed = Find(_pressed);
             Rows = rows;
+
+            // 行がずれると、乗せていた行は別のホストになる。乗せ直すまで色と文を消す
+            _hover = -1;
+            _pane._tip.SetToolTip(this, null);
         }
 
         /// <summary>グループの行の高さ。ホストの行は名前とユーザー名の 2 行。</summary>

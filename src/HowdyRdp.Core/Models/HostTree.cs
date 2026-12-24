@@ -137,7 +137,6 @@ public static class HostTree
         return rows;
     }
 
-    /// <summary>同じ接続先 (ホスト名・ポート) で、ユーザーなどが違うホストがほかにもあるか (ユーザー名を添えて見分ける)。</summary>
     /// <summary>同じ接続先 (ホスト名か IP アドレスとポート) かを見分けるかぎ。HasTwin と同じく大文字小文字は区別しない。</summary>
     public static string TargetKeyOf(HostEntry host) => $"{host.HostName.ToUpperInvariant()}:{host.Port}";
 
@@ -148,6 +147,7 @@ public static class HostTree
         return user.Length > 0 ? $"{host.Title}\n{user}" : host.Title;
     }
 
+    /// <summary>同じ接続先 (ホスト名・ポート) で、ユーザーなどが違うホストがほかにもあるか (ユーザー名を添えて見分ける)。</summary>
     public static bool HasTwin(HostEntry host, IReadOnlyList<HostEntry> all) =>
         all.Any(o => o.Id != host.Id && o.Port == host.Port && string.Equals(o.HostName, host.HostName, StringComparison.OrdinalIgnoreCase));
 

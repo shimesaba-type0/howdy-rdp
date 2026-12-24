@@ -66,6 +66,16 @@ public class MiddleEllipsisTests
     }
 
     [Fact]
+    public void FitDistinct_AlsoWhenOneOfTheNamesIsOnTwoRows()
+    {
+        // お気に入りに入れたホストは、お気に入りと元のグループの 2 行に出る
+        var labels = MiddleEllipsis.FitDistinct(["svc-backup-01", "svc-backup-01", "svc-batch-01"], (_, s) => s.Length <= 9);
+        Assert.Equal(labels[0], labels[1]);
+        Assert.NotEqual(labels[0], labels[2]);
+        Assert.All(labels, l => Assert.True(l.Length <= 9, l));
+    }
+
+    [Fact]
     public void FitDistinct_LeavesOtherNamesAsFitWouldMakeThem()
     {
         string[] names = ["admin", "tokyo-honsha-fileserver-01", "tokyo-honsha-fileserver-01", "jumpuser"];

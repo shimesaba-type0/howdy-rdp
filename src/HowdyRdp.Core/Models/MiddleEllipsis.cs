@@ -22,14 +22,27 @@ public static class MiddleEllipsis
             return text;
         }
 
+        // 残す数が少ないほど入りやすいので、入るいちばん長い形を二分探索で探す (幅を測る回数を減らす)
         var elements = Elements(text);
-        for (var keep = elements.Length - 1; keep >= 2; keep--)
+        string? best = null;
+        for (int lo = 2, hi = elements.Length - 1; lo <= hi;)
         {
+            var keep = (lo + hi) / 2;
             var cut = Cut(elements, HeadOf(keep), keep - HeadOf(keep));
             if (fits(cut))
             {
-                return cut;
+                best = cut;
+                lo = keep + 1;
             }
+            else
+            {
+                hi = keep - 1;
+            }
+        }
+
+        if (best is not null)
+        {
+            return best;
         }
 
         // 3 文字までは、縮めても長さが変わらないのでそのまま
@@ -49,19 +62,26 @@ public static class MiddleEllipsis
             .Where(g => g.Select(i => texts[i]).Distinct(StringComparer.Ordinal).Count() > 1);
         foreach (var clash in clashes)
         {
+            // 同じ名前の行 (お気に入りと元のグループに出る同じホストなど) は、同じ形でいい。ちがう名前ごとに形を探す
             var members = clash.ToArray();
-            var elements = members.Select(i => Elements(texts[i])).ToArray();
+            var names = members.Select(i => texts[i]).Distinct(StringComparer.Ordinal).ToArray();
+            var elements = names.Select(Elements).ToArray();
             var longest = elements.Max(e => e.Length);
-            string[]? found = null;
+            Dictionary<string, string>? found = null;
             for (var keep = longest - 1; keep >= 2 && found is null; keep--)
             {
                 foreach (var head in HeadsNearPreferred(keep))
                 {
                     var forms = elements.Select(e => e.Length <= keep ? string.Concat(e) : Cut(e, head, keep - head)).ToArray();
-                    if (forms.Distinct(StringComparer.Ordinal).Count() == forms.Length
-                        && forms.Select((f, k) => fits(members[k], f)).All(ok => ok))
+                    if (forms.Distinct(StringComparer.Ordinal).Count() != forms.Length)
                     {
-                        found = forms;
+                        continue;
+                    }
+
+                    var formOf = names.Zip(forms).ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+                    if (members.All(i => fits(i, formOf[texts[i]])))
+                    {
+                        found = formOf;
                         break;
                     }
                 }
@@ -69,9 +89,9 @@ public static class MiddleEllipsis
 
             if (found is not null)
             {
-                for (var k = 0; k < members.Length; k++)
+                foreach (var i in members)
                 {
-                    labels[members[k]] = found[k];
+                    labels[i] = found[texts[i]];
                 }
             }
         }
