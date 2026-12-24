@@ -63,6 +63,7 @@ public class HostListTests
             var host = Assert.Single(app.Hosts.All);
             Assert.Equal(("192.0.2.10", 3390, "takumi"), (host.HostName, host.Port, host.UserName));
             Assert.True(app.Vault.HasPassword(host.Id));
+            Assert.Equal(Secret, await app.Vault.GetPasswordAsync(host.Id));
             Assert.Equal("内蔵 1 件", app.Main.Get<ToolStripStatusLabel>("_vaultChip").Text);
             AssertNotOnDisk(dir, Secret);
 

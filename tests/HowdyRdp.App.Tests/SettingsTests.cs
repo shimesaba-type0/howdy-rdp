@@ -54,7 +54,9 @@ public class SettingsTests
 
             // キャンセルした設定は残らない
             form = await app.OpenSettingsAsync("全般");
-            await form.All<RadioButton>().Single(r => r.Text == "接続のたびに確認する").ToggleAsync();
+            every = form.All<RadioButton>().Single(r => r.Text == "接続のたびに確認する");
+            await every.ToggleAsync();
+            Assert.True(every.Checked);
             await form.PressAndCloseAsync("キャンセル");
             Assert.Equal(5, app.Settings.Current.HelloSkipMinutes);
         }, Seed, Passwords);
@@ -148,8 +150,9 @@ public class SettingsTests
 
                 // 短いパスフレーズは断る
                 await form.Get<TextBox>("_pass1").RetypeAsync("short");
+                await form.Get<TextBox>("_pass2").RetypeAsync("short");
                 await form.PressAsync("エクスポート…");
-                await Howdy.Answer(ok: true);
+                Assert.Contains("文字以上にしてください", await Howdy.Answer(ok: true));
                 Assert.True(form.Visible);
 
                 // 「自動で作る」で作り、保存先を選ぶ。パスワードが入ることを確かめてから、Hello を聞く
@@ -164,7 +167,7 @@ public class SettingsTests
                 var asked = app.Keys.AskedCount;
                 Assert.Contains("パスワード (2 件) の中身を、パスフレーズで暗号化したファイルに入れます。", await Howdy.Answer(ok: true));
                 Assert.Contains(file, await Howdy.Answer(ok: true, seconds: 30));
-                Assert.True(app.Keys.AskedCount > asked);
+                Assert.Equal(asked + 1, app.Keys.AskedCount); // 2 件でも、聞くのは 1 回
             }, Seed, Passwords);
         }
 
@@ -225,6 +228,7 @@ public class SettingsTests
             // 起動したときに出る画面。違うマスターパスワードでは開かない
             using (var unlock = Unlock(app, dir, out var opened))
             {
+                await Howdy.Until(() => unlock.Visible, "ロックの画面が出た状態");
                 var password = unlock.Get<TextBox>("_password");
                 await password.RetypeAsync("wrong");
                 await Keyboard.PressAsync(Keys.Enter);
@@ -244,6 +248,7 @@ public class SettingsTests
             using (var unlock = Unlock(app, dir, out var opened))
             {
                 await Howdy.Until(() => unlock.Visible, "ロックの画面が出た状態");
+                Assert.False(unlock.Get<CheckBox>("_preferHello").Checked);
                 await Task.Delay(500);
                 Assert.Equal(asked, keys.AskedCount);
                 await unlock.PressAsync("Windows Hello");
@@ -265,7 +270,7 @@ public class SettingsTests
     /// <summary>起動したときのロックの画面を、製品と同じように出す (閉じると opened に結果が入る)。</summary>
     private static UnlockForm Unlock(Howdy app, TempDir dir, out TaskCompletionSource<DialogResult> opened)
     {
-        var unlock = new UnlockForm(dir.Paths, HostListLock.ReadHeader(dir.Paths.HostsFile)!, app.LockKeys);
+        var unlock = new UnlockForm(dir.Paths, HostListLock.ReadHeader(dir.Paths.HostsFile)!, app.LockKeys, app.Settings.Current.PreferHelloAtUnlock);
         var done = opened = new TaskCompletionSource<DialogResult>();
         app.Main.BeginInvoke(() => done.SetResult(unlock.ShowDialog()));
         return unlock;

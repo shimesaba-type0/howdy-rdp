@@ -119,6 +119,16 @@ internal static class Desktop
     /// <summary>いま前にいる窓 (ほかのアプリのものも)。</summary>
     public static IntPtr Foreground => GetForegroundWindow();
 
+    /// <summary>いまキーの入力先になっている部品の種類 (ほかのアプリのものも)。</summary>
+    public static string FocusedClass
+    {
+        get
+        {
+            var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+            return GetGUIThreadInfo(0, ref info) && info.Focus != IntPtr.Zero ? ClassOf(info.Focus) : "";
+        }
+    }
+
     public static bool IsFront(Form form) => GetForegroundWindow() == form.Handle;
 
     /// <summary>画面に見えているとおりに、部品のところを写す。</summary>
@@ -302,6 +312,23 @@ internal static class Desktop
         public int Right;
         public int Bottom;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GuiThreadInfo
+    {
+        public int Size;
+        public int Flags;
+        public IntPtr Active;
+        public IntPtr Focus;
+        public IntPtr Capture;
+        public IntPtr MenuOwner;
+        public IntPtr MoveSize;
+        public IntPtr Caret;
+        public Rect CaretRect;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);

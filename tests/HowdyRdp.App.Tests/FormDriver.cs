@@ -80,7 +80,8 @@ internal static class FormDriver
         IntPtr Find() => Desktop.Dialogs().FirstOrDefault(d => Desktop.Title(d) == title);
         await Howdy.Until(() => Find() != IntPtr.Zero && Desktop.Foreground == Find(), $"「{title}」が前に出た状態", 30);
         var dialog = Find();
-        await Task.Delay(1000); // ファイル名の欄にカーソルが入るまで
+        await Howdy.Until(() => Desktop.FocusedClass == "Edit", () => $"ファイル名の欄にカーソルが入った状態 (今は {Desktop.FocusedClass})", 20);
+        await Task.Delay(300);
         await Keyboard.PressAsync(Keys.ControlKey, Keys.A);
         await Keyboard.TypeAsync(path);
         await Keyboard.PressAsync(Keys.Enter);
