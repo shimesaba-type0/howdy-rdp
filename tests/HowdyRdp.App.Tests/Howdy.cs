@@ -93,7 +93,7 @@ internal sealed class Howdy
                         errors.Enqueue(ex);
                     }
 
-                    // 閉じた接続の片付けが終わるまで待つ (製品は待たずにプロセスを終えるが、ここでは次のテストが続くため)
+                    // 閉じた接続の片付けが終わるまで待つ (製品は片付けを待たずにプロセスを終えるが、ここでは次のテストが続くため)
                     TestLog.Write($"{name}: 片付けを待つ (残り {RdpTeardown.Current.Held})");
                     try
                     {
@@ -278,12 +278,14 @@ internal sealed class Howdy
     }
 
     /// <summary>確認の画面 (OK / キャンセル) を待って、文字を読み、ボタンを押す。</summary>
-    public static async Task<string> Answer(bool ok, int seconds = 10)
+    /// <param name="check">ボタンを押す前に、文字を確かめる (押すとプロセスが終わるとき)。</param>
+    public static async Task<string> Answer(bool ok, int seconds = 10, Action<string>? check = null)
     {
         await Until(() => Desktop.Dialogs().Count > 0, "確認の画面が出た状態", seconds);
         await Task.Delay(200);
         var dialog = Desktop.Dialogs()[0];
         var text = Desktop.TextOf(dialog);
+        check?.Invoke(text);
         Desktop.Press(dialog, ok ? 1 : 2);
         await Until(() => !Desktop.Exists(dialog), "確認の画面が閉じた状態");
         return text;

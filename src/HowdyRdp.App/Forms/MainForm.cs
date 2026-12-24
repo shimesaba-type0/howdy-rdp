@@ -158,8 +158,9 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        // Windows の終了やサインアウトでは聞かない (聞くと、Windows の終了がここで止まる)
         var active = _windows.Sessions.Count(s => s.IsConnected);
-        if (active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
+        if (e.CloseReason == CloseReason.UserClosing && active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
         {
             e.Cancel = true;
             return;
@@ -1111,6 +1112,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         {
             UpdateStatus($"{host.Title}: パスワードを取り出しています…");
             prep = await _connect.PrepareAsync(host, this);
+            if (IsDisposed)
+            {
+                return false; // Windows Hello を待つ間に終了した
+            }
+
             ShowSaveResult(prep.Save);
 
             if (prep.Status == ConnectPreparationStatus.Failed)

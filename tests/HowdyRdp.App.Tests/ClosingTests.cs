@@ -88,6 +88,12 @@ public class ClosingTests(ITestOutputHelper output)
 
                 var wait = Waits[i % Waits.Length];
                 await Task.Delay(wait);
+                if (way == "Connecting" && wait == Waits[^1])
+                {
+                    // 証明書の警告が出ているときに閉じるのも、必ず 1 回は試す
+                    await Howdy.Until(() => Desktop.Dialogs().Count > 0, "証明書の警告が出た状態", 20);
+                }
+
                 TestLog.Write($"{way} {i + 1} 回目 (待ち {wait} ms、ログオン {(session.IsConnected ? "済み" : "前")})");
                 var control = session.All<AxHost>().Single();
                 controls.Add(control);
@@ -116,17 +122,25 @@ public class ClosingTests(ITestOutputHelper output)
         RemoteSide.SignOut(host.UserName);
     }
 
-    /// <summary>接続したまま howdy-rdp を終了すると、固まらずにプロセスが終わる。</summary>
+    /// <summary>
+    /// howdy-rdp を終了すると、固まらずにプロセスが終わる。QuitDesktop と QuitApps は接続したまま、QuitAfterClosing はタブを閉じてすぐ、
+    /// WindowsShutdown は接続したまま Windows の終了の知らせを受けたとき (確認の画面を出して Windows の終了を止めないことも見る)。
+    /// </summary>
     [RdpTheory]
-    [InlineData("QuitDesktop")]
-    [InlineData("QuitApps")]
-    public void QuittingWhileConnected_EndsTheProcess(string way)
+    [InlineData(QuitProgram.Desktop)]
+    [InlineData(QuitProgram.Apps)]
+    [InlineData(QuitProgram.AfterClosing)]
+    [InlineData(QuitProgram.WindowsShutdown)]
+    public void Quitting_EndsTheProcess(string way)
     {
         var host = Target.Host(1);
+        using var dir = new TempDir();
+        var tookFile = Path.Combine(dir.Path, "took.txt");
         for (var i = 0; i < Times; i++)
         {
             RemoteSide.SignOut(host.UserName);
-            using var process = Process.Start(new ProcessStartInfo(QuitProgram.Exe, way) { UseShellExecute = false })!;
+            File.Delete(tookFile);
+            using var process = Process.Start(new ProcessStartInfo(QuitProgram.Exe, [way, tookFile]) { UseShellExecute = false })!;
             var ended = process.WaitForExit(90000);
             if (!ended)
             {
@@ -135,7 +149,11 @@ public class ClosingTests(ITestOutputHelper output)
 
             Assert.True(ended, $"{i + 1} 回目: 終了を選んでも、howdy-rdp のプロセスが終わりませんでした。");
             Assert.Equal(0, process.ExitCode);
-            Assert.Empty(RemoteAppWindows.Find());
+
+            // 切断の知らせを待ちきれずに終えたのではない (待つのは 5 秒まで)
+            var took = int.Parse(File.ReadAllText(tookFile), System.Globalization.CultureInfo.InvariantCulture);
+            TestLog.Write($"[終了] {way} {i + 1} 回目: {took} ms");
+            Assert.True(took < 4500, $"{i + 1} 回目: 終了に {took} ms かかりました。");
 
             // 接続先では、サインアウトではなく切断になっている
             Assert.True(SpinWait.SpinUntil(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, 20000), $"接続先が切断になっていません: {string.Join("、", RemoteSide.All())}");

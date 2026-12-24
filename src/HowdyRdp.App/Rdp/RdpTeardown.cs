@@ -14,7 +14,7 @@ namespace HowdyRdp.App.Rdp;
 /// <para>
 /// だから、画面を動かしたまま切断の知らせ (OnDisconnected) を待ち、そのあとの片付けの時間もおいてから破棄する。
 /// 片付けが終わったという知らせは RDP コントロールにないので、時間は長めに取る。
-/// howdy-rdp を終えるときは、待たずに、破棄しないままプロセスを終える (破棄しなければ固まらない)。
+/// howdy-rdp を終えるときは、切断の知らせだけを待って、破棄しないままプロセスを終える (破棄しなければ固まらない)。
 /// </para>
 /// 画面のスレッドごとに 1 つ (製品では 1 つだけ)。
 /// </summary>
@@ -22,6 +22,9 @@ internal sealed class RdpTeardown
 {
     /// <summary>切断の知らせから破棄までの長さ。GitHub の Windows で測ると、1 秒では破棄に数秒かかることがまれにあり、10 秒ではなかった。</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(10);
+
+    /// <summary>これだけ待っても切断の知らせが来なければ、もう来ないものとして破棄する (警告の画面などを残さないため)。</summary>
+    private static readonly TimeSpan NoticeLimit = TimeSpan.FromSeconds(60);
 
     /// <summary>howdy-rdp を終えるとき、切断の知らせを待つ長さ。</summary>
     private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(5);
@@ -75,7 +78,7 @@ internal sealed class RdpTeardown
 
 #if !NO_RDP_COM
     /// <summary>預かる場所。一度も表示しない。</summary>
-    private Form? _holder;
+    private Holder? _holder;
 
     /// <summary>まだつながっていれば切断し、預かって、あとで破棄する。呼んだところはもう rdp に触らない。</summary>
     /// <param name="reached">
@@ -91,7 +94,7 @@ internal sealed class RdpTeardown
 
         if (_holder is null)
         {
-            _holder = new Form { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, AutoScaleMode = AutoScaleMode.None };
+            _holder = new Holder { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, AutoScaleMode = AutoScaleMode.None };
             _ = _holder.Handle;
         }
 
@@ -116,6 +119,11 @@ internal sealed class RdpTeardown
         }
 
         rdp.OnDisconnected += (_, _) => OnDisconnected();
+        rdp.OnFatalError += (_, _) => OnDisconnected();
+
+        // ちょうど届くところで閉じたとき
+        rdp.OnConnected += (_, _) => reached = true;
+        After(NoticeLimit, OnDisconnected);
         try
         {
             // 閉じるウィンドウと一緒に破棄されないよう、先に移す。大きさは変えない
@@ -148,8 +156,27 @@ internal sealed class RdpTeardown
         {
             // もう解放されていた
         }
+        finally
+        {
+            Held--;
+        }
+    }
 
-        Held--;
+    /// <summary>
+    /// Windows の終了やサインアウトの知らせで、中のものと一緒に破棄されないフォーム。
+    /// (ふつうのフォームは WM_ENDSESSION で自分を破棄する)。
+    /// </summary>
+    private sealed class Holder : Form
+    {
+        private const int WmEndSession = 0x0016;
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg != WmEndSession)
+            {
+                base.WndProc(ref m);
+            }
+        }
     }
 #endif
 }
