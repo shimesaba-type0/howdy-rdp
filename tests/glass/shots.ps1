@@ -132,8 +132,11 @@ function SameLook([string]$glass, [string]$plain, [string]$what) {
   $w = $root.Current.BoundingRectangle; $s1 = $status.Current.BoundingRectangle; $s2 = $search.Current.BoundingRectangle
   $img = [System.Drawing.Bitmap]::FromFile((Join-Path $Out "$glass.png")); $behind = $img.GetPixel(400, 68).R; $img.Dispose()
   $bad = 0.0
-  $text = [Glass]::Compare((Join-Path $Out "$glass.png"), (Join-Path $Out "$plain.png"), $behind, [int]$s1.X + 1, [int]$s2.Bottom + 6, [int]$s1.Right - 1, [int]$s1.Y - 1, [ref]$bad)
+  $text = [Glass]::Compare((Join-Path $Out "$glass.png"), (Join-Path $Out "$plain.png"), $behind, [int]$s1.X + 1, [int]$s2.Bottom + 6, [int]$s1.Right - 17, [int]$s1.Y - 1, [ref]$bad)
   Check ($bad -lt 0.05) "$what (うしろの色 $behind): $text"
+  # 詳細のスクロール バーは Windows が描くので、不透明のまま、いつもと同じに見えるはず
+  $text = [Glass]::Compare((Join-Path $Out "$glass.png"), (Join-Path $Out "$plain.png"), 255, [int]$s1.Right - 17, [int]$s2.Bottom + 44, [int]$s1.Right - 1, [int]$s1.Y - 48, [ref]$bad)
+  Check ($bad -lt 0.05) "全面: スクロール バーは、いつもと同じ: $text"
 }
 Check ((Look).Current.Name -eq '見た目: 全面') '起動したときは全面'
 $list = Find $ae::ControlTypeProperty ([System.Windows.Automation.ControlType]::List)
