@@ -196,6 +196,37 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         }, hosts => hosts.Upsert(host), Passwords(host));
     }
 
+    /// <summary>コマンドの logout は、必ず確かめてから、接続先でほんとうにサインアウトする。</summary>
+    [RdpFact]
+    public void TypedLogout_AsksForCtrlEnter_ThenSignsOutOnTheTarget()
+    {
+        var host = Target.Host(1);
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var session = await OpenAppAsync(app, host);
+            await app.ClickToolAsync("コマンド");
+            var bar = await app.CommandBarAsync();
+            await Keyboard.TypeAsync($"logout {host.Title}");
+            await Keyboard.PressAsync(Keys.Enter);
+            Desktop.Shot("コマンド-サインアウトの確かめ");
+
+            // Enter だけでは実行しない。Esc でやめられる
+            await Keyboard.PressAsync(Keys.Enter);
+            await Task.Delay(2000);
+            Assert.True(session.IsConnected);
+            Assert.Same(bar, app.CommandBar);
+            await Keyboard.PressAsync(Keys.Escape);
+            Assert.Same(bar, app.CommandBar);
+
+            await Keyboard.PressAsync(Keys.Enter);
+            await Keyboard.PressAsync(Keys.ControlKey, Keys.Enter);
+            await Howdy.Until(() => RemoteSide.Find(host.UserName) is null, "接続先のセッションが終わった状態", 60);
+            await Howdy.Until(() => !session.IsConnected, "howdy-rdp も切断になった状態", 20);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+    }
+
     private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
 
     /// <summary>ツリーの右クリックの「アプリだけ接続」から、アプリを 1 つ開く。</summary>

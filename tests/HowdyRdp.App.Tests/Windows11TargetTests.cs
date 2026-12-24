@@ -26,6 +26,13 @@ public sealed class Windows11FactAttribute : FactAttribute
 /// </summary>
 public class Windows11TargetTests
 {
+    // GitHub の Windows 11 は ARM 版だけで、x64 の howdy-rdp と RDP コントロールは命令を変換しながら動く。
+    // そのため、つないだ直後の切断で画面が 1〜2 秒、まれに 7 秒ほど止まってから動き出す (12 回続けて試すと、最長 2.2 秒)。
+    // ここで見つけたいのは「止まったまま戻らない」ことなので、その分だけ待つ。速さは、x64 の Windows で動かす
+    // ClosingTests (5 秒まで) と AppOnlyConnectionTests (100 ms まで) で見る。
+    private static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan LongestFrameLag = TimeSpan.FromMilliseconds(250);
+
     private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
 
     [Windows11Fact]
@@ -42,11 +49,24 @@ public class Windows11TargetTests
             watch.Start();
             var session = await ConnectAsync(app, host, null, appOnly: false);
             await Howdy.Until(() => RemoteSide.Find(host.UserName)?.Display == session.ClientSize, () => $"接続先の画面が {session.ClientSize} の状態 (今は {RemoteSide.Find(host.UserName)?.Display})", 30);
+            var closing = System.Diagnostics.Stopwatch.StartNew();
             app.Windows.Close(session, ask: false);
-            await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
+            TestLog.Write($"[Windows 11] 閉じるのに {closing.ElapsedMilliseconds} ms");
+            await Howdy.Until(() =>
+            {
+                var asking = System.Diagnostics.Stopwatch.StartNew();
+                var gone = RemoteSide.Find(host.UserName) is { Disconnected: true };
+                if (asking.ElapsedMilliseconds > 500)
+                {
+                    TestLog.Write($"[Windows 11] 接続先の様子を聞くのに {asking.ElapsedMilliseconds} ms");
+                }
+
+                return gone;
+            }, "接続先で切断された状態", 20);
+            TestLog.Write("[Windows 11] 接続先で切断された");
         }, hosts => hosts.Upsert(host), Passwords(host));
         watch.Dispose();
-        Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
+        Assert.True(watch.Longest < LongestPause, $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
         RemoteSide.SignOut(host.UserName);
     }
 
@@ -88,7 +108,7 @@ public class Windows11TargetTests
             TestLog.Write($"[Windows 11] 枠の遅れ: 測定 {samples} 回 / 窓の移動 {moves} 回 / 最長 {longest.TotalMilliseconds:0} ms");
             Assert.True(moves >= 10, $"窓が動いた回数が少なすぎて、測れていません ({moves} 回)。");
             Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
-            Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
+            Assert.True(longest < LongestFrameLag, $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
 
             // 1: 切断してもアプリは接続先に残り、アプリを選ばずにつなぐと同じ窓が戻る
             app.Windows.Close(session, ask: false);
@@ -101,7 +121,7 @@ public class Windows11TargetTests
             app.Windows.Close(session, ask: false);
         }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 360);
         watch.Dispose();
-        Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
+        Assert.True(watch.Longest < LongestPause, $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
         RemoteSide.SignOut(host.UserName);
     }
 
