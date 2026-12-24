@@ -114,9 +114,19 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
 
             // アプリの窓が前にあるまま、セッションのウィンドウを閉じる。前は、ここで howdy-rdp が固まっていた
-            app.Windows.CloseAll();
+            if (Environment.GetEnvironmentVariable("HOWDY_CASE") == "click")
+            {
+                await Desktop.ClickAsync(app.SessionOf(host, true)!.All<Button>().Single(b => b.Text == "切断"));
+                await Howdy.Answer(ok: true);
+            }
+            else
+            {
+                app.Windows.CloseAll();
+            }
+
+            TestLog.Write("閉じた: " + RdpSessionControl.DiagLog);
             await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
-        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 180);
+        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 80);
         RemoteSide.SignOut(host.UserName);
     }
 

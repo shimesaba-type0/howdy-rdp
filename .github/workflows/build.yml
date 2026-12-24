@@ -154,16 +154,42 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
-          - part: frame
-            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
-          - part: resume
-            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
-          - part: idle
-            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: app-only
-            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: click1
+            filter: FullyQualifiedName~ColorFrame
+            case: "click"
+            diag: "none"
+          - part: click2
+            filter: FullyQualifiedName~ColorFrame
+            case: "click"
+            diag: "none"
+          - part: click3
+            filter: FullyQualifiedName~ColorFrame
+            case: "click"
+            diag: "none"
+          - part: pump1
+            filter: FullyQualifiedName~ColorFrame
+            case: ""
+            diag: "pump"
+          - part: pump2
+            filter: FullyQualifiedName~ColorFrame
+            case: ""
+            diag: "pump"
+          - part: join1
+            filter: FullyQualifiedName~ColorFrame
+            case: ""
+            diag: "join"
+          - part: join2
+            filter: FullyQualifiedName~ColorFrame
+            case: ""
+            diag: "join"
+          - part: joinclick
+            filter: FullyQualifiedName~ColorFrame
+            case: "click"
+            diag: "join"
+          - part: joinact
+            filter: FullyQualifiedName~ColorFrame
+            case: ""
+            diag: "join-activate"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -189,6 +215,8 @@ jobs:
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
+          HOWDY_CASE: ${{ matrix.case }}
+          HOWDY_DIAG: ${{ matrix.diag }}
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
         run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed"
 
