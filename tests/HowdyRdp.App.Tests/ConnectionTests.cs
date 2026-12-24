@@ -50,21 +50,70 @@ internal static class Target
     public static string AppName => Path.GetFileNameWithoutExtension(App);
 }
 
+/// <summary>電話には出るが、何も話さない接続先 (接続が「つなぎかけ」のまま止まる)。</summary>
+internal sealed class SilentServer : IDisposable
+{
+    private readonly System.Net.Sockets.TcpListener _listener = new(System.Net.IPAddress.Parse("127.0.0.3"), 0);
+    private readonly List<System.Net.Sockets.TcpClient> _clients = [];
+
+    public SilentServer()
+    {
+        _listener.Start();
+        _ = AcceptAsync();
+    }
+
+    public int Port => ((System.Net.IPEndPoint)_listener.LocalEndpoint).Port;
+
+    public void Dispose()
+    {
+        _listener.Stop();
+        lock (_clients)
+        {
+            _clients.ForEach(c => c.Dispose());
+        }
+    }
+
+    private async Task AcceptAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                var client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                lock (_clients)
+                {
+                    _clients.Add(client);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ObjectDisposedException or InvalidOperationException)
+        {
+            // 閉じた
+        }
+    }
+}
+
 /// <summary>デスクトップの接続で、ツリーとウィンドウの動き。</summary>
 public class DesktopConnectionTests
 {
     private static readonly Color Green = Color.FromArgb(0x2E, 0x8B, 0x57);
     private static readonly Color Blue = Color.FromArgb(0x25, 0x63, 0xA8);
 
+    /// <summary>
+    /// 1 台目は本物のログオンまで、2 台目は「接続中 (つなぎかけ)」で止まったまま。
+    /// GitHub の Windows は、画面にいるユーザーのほかに同時に 1 人しかログオンできないため。
+    /// ツリーの印とタブは、接続を始めてから切断するまでを「接続中」として扱うので、2 台目もその印になる。
+    /// </summary>
     [RdpFact]
     public void Tree_ConnectsSwitchesMarksAndKeepsTheWindow()
     {
         var group = new HostGroup { Name = "本番", Color = "#8A3FA0" };
         var first = Target.Host(1, group, "#C0392B");
+        using var silent = new SilentServer();
         var second = Target.Host(2, group, "#1F7A8C");
+        second.Port = silent.Port;
         var idle = new HostEntry { DisplayName = "server-99", HostName = "server-99.example.invalid", UserName = "takumi", GroupId = group.Id };
         RemoteSide.SignOut(first.UserName);
-        RemoteSide.SignOut(second.UserName);
 
         using var dir = new TempDir();
         Howdy.Run(dir, async app =>
@@ -80,7 +129,8 @@ public class DesktopConnectionTests
             Assert.Equal(1, tabs.TabCount);
             Assert.True(RemoteSide.Find(first.UserName) is { Active: true });
             await tree.DoubleClickAsync(second);
-            var two = await app.ConnectedAsync(second);
+            await Howdy.Until(() => app.SessionOf(second) is { IsActive: true }, "2 台目がつなぎかけの状態");
+            var two = app.SessionOf(second)!;
             Assert.Same(form, two.FindForm());
             Assert.Equal(2, tabs.TabCount);
             Assert.Same(two.Parent, tabs.SelectedTab);
@@ -91,7 +141,7 @@ public class DesktopConnectionTests
             await Howdy.Until(() => ReferenceEquals(tabs.SelectedTab, one.Parent), "1 つ目のタブが選ばれた状態");
             Assert.Equal(2, tabs.TabCount);
             Assert.Equal(connection, one.ConnectionId);
-            Assert.True(one.IsConnected && two.IsConnected);
+            Assert.True(one.IsConnected && two.IsActive);
 
             // 7: 今のタブのホストだけ青い枠、接続中のホストだけ緑の点 (画面に出ている色で確かめる)
             await Park(form);
@@ -122,20 +172,20 @@ public class DesktopConnectionTests
             // 8: » で開くと、ツリーに戻る。どちらも接続は切れない
             await tree.ToggleAsync();
             Assert.False(tree.IsFolded);
-            Assert.True(one.IsConnected && two.IsConnected);
+            Assert.True(one.IsConnected && two.IsActive);
 
             // 11: タブを全部閉じても、ウィンドウは残って案内に戻る。接続先では切断されている
-            await CloseTabAsync(form, 1);
+            await CloseTabAsync(form, 1, confirm: false);
             Assert.Equal(1, tabs.TabCount);
             Assert.False(form.IsDisposed);
-            await CloseTabAsync(form, 0);
+            await CloseTabAsync(form, 0, confirm: true);
             await Task.Delay(500);
             Desktop.Shot("11-全部閉じた");
             Assert.False(form.IsDisposed);
             Assert.True(form.Visible);
             Assert.True(form.Get<Label>("_emptyNote").Visible);
             Assert.Empty(app.Windows.Sessions);
-            await Howdy.Until(() => RemoteSide.Find(first.UserName) is not { Active: true } && RemoteSide.Find(second.UserName) is not { Active: true }, "接続先で切断された状態", 20);
+            await Howdy.Until(() => RemoteSide.Find(first.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
 
             // 11: 残ったウィンドウから、また接続できる
             await tree.DoubleClickAsync(first);
@@ -215,7 +265,7 @@ public class DesktopConnectionTests
     }
 
     /// <summary>上のつまみの ▾ でバーを出し、タブの中ボタンのクリックで閉じる。</summary>
-    private static async Task CloseTabAsync(SessionForm form, int index)
+    private static async Task CloseTabAsync(SessionForm form, int index, bool confirm)
     {
         var overlay = form.Get<SessionOverlay>("_overlay");
         var handle = overlay.Get<ChipBar>("_handleChips");
@@ -232,7 +282,11 @@ public class DesktopConnectionTests
         var bar = overlay.Get<ChipBar>("_barChips");
         await Task.Delay(200);
         await Desktop.ClickAsync(bar, Center(bar.Chips.Single(c => c.Id == "tab" && c.Index == index).Bounds), button: MouseButtons.Middle);
-        Assert.Contains("切断してタブを閉じますか", await Howdy.Answer(ok: true));
+        if (confirm)
+        {
+            Assert.Contains("切断してタブを閉じますか", await Howdy.Answer(ok: true));
+        }
+
         await Task.Delay(500);
     }
 }

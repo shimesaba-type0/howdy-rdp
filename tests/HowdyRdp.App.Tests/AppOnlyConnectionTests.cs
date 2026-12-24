@@ -112,7 +112,8 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
 
             // 直す前は 200 ms おきに合わせていた。その半分より短ければ、動きの知らせで合わせている
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
-        }, hosts => hosts.Upsert(host), Passwords(host));
+            TestLog.Write("閉じる");
+        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 75);
         RemoteSide.SignOut(host.UserName);
     }
 

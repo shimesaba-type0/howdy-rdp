@@ -91,6 +91,21 @@ internal sealed class Howdy
         if (!thread.Join(TimeSpan.FromSeconds(timeoutSeconds)))
         {
             Desktop.Shot($"時間切れ-{name}");
+            try
+            {
+                // DIAG
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet-stack", $"report -p {Environment.ProcessId}") { RedirectStandardOutput = true })!;
+                var stacks = p.StandardOutput.ReadToEnd();
+                foreach (var block in stacks.Split("Thread (").Where(b => b.Contains("HowdyRdp", StringComparison.Ordinal) || b.Contains("Forms", StringComparison.Ordinal)))
+                {
+                    TestLog.Write("STACK " + block);
+                }
+            }
+            catch (Exception ex)
+            {
+                TestLog.Write("STACK だめ " + ex.Message);
+            }
+
             throw new TimeoutException($"{timeoutSeconds} 秒で終わりませんでした。出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}");
         }
 
@@ -265,7 +280,7 @@ internal sealed class Howdy
             foreach (var dialog in Desktop.Dialogs().Where(answered.Add))
             {
                 var pressed = Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)", "Connect", "接続");
-                TestLog.Write($"[確認の画面] {Desktop.TextOf(dialog).Replace('\n', '/')} → {(pressed ? "はい" : "押すボタンがない")}");
+                TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → {(pressed ? "はい" : "押すボタンがない")}");
             }
 
             if (session is { IsActive: false, LastDisconnectReason: not 0 })

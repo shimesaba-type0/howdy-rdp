@@ -15,6 +15,8 @@ internal static class RemoteSide
         public bool Active => State == 0;
 
         public bool Disconnected => State == 4;
+
+        public override string ToString() => $"{Id}:{(User.Length > 0 ? User : "-")}:{State}:{Display.Width}x{Display.Height}";
     }
 
     /// <summary>そのユーザーのセッション。なければ null。</summary>

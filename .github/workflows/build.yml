@@ -186,6 +186,9 @@ jobs:
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
 
+      - name: DIAG
+        run: dotnet tool install -g dotnet-stack
+
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
