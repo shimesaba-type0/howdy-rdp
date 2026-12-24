@@ -31,7 +31,7 @@ public class Windows11TargetTests
     // ここで見つけたいのは「止まったまま戻らない」ことなので、その分だけ待つ。速さは、x64 の Windows で動かす
     // ClosingTests (5 秒まで) と AppOnlyConnectionTests (100 ms まで) で見る。
     private static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan LongestFrameLag = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan LongestFrameLag = TimeSpan.FromMilliseconds(150); // 200 ms おきの見回りだけで合わせていたら、超える
 
     private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
 
@@ -96,12 +96,17 @@ public class Windows11TargetTests
             var start = Desktop.RawBoundsOf(window).Location;
             using var stop = new CancellationTokenSource();
             var measuring = Task.Run(() => AppOnlyConnectionTests.Measure(window, frame, stop.Token));
-            for (var i = 1; i <= 60; i++)
-            {
-                Desktop.Move(window, new Point(start.X + (i * 4), start.Y + (i * 2)));
-                await Task.Delay(15);
-            }
 
+            // 使う人が引くときと同じように、howdy-rdp の画面のスレッドではないところから動かす。
+            // 枠を動かすのは画面のスレッドなので、そこから窓を動かすと、テストが枠のじゃまをする (それで 1 回だけ 318 ms 遅れたことがある)
+            await Task.Run(async () =>
+            {
+                for (var i = 1; i <= 60; i++)
+                {
+                    Desktop.Move(window, new Point(start.X + (i * 4), start.Y + (i * 2)));
+                    await Task.Delay(15);
+                }
+            });
             await Task.Delay(500);
             stop.Cancel();
             var (samples, moves, longest) = await measuring;
