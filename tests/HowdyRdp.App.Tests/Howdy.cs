@@ -24,8 +24,10 @@ internal sealed class Howdy
     private static bool _initialized;
     private static string? _stuck;
 
-    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings)
+    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings, BuiltInVault vault, TestKeys keys)
     {
+        Vault = vault;
+        Keys = keys;
         Main = main;
         Hosts = hosts;
         Settings = settings;
@@ -39,6 +41,11 @@ internal sealed class Howdy
     public SettingsRepository Settings { get; }
 
     public SessionWindows Windows { get; }
+
+    public BuiltInVault Vault { get; }
+
+    /// <summary>Windows Hello の代わり (接続のパスワード用)。</summary>
+    public TestKeys Keys { get; }
 
     /// <summary>
     /// howdy-rdp を起動して test を画面のスレッドで動かし、終わったら閉じる。
@@ -171,27 +178,29 @@ internal sealed class Howdy
     }
 
     /// <summary>パスワードを入れた内蔵の保存先を作る。</summary>
-    private static async Task<BuiltInVault> CreateVaultAsync(TempDir dir, IReadOnlyDictionary<Guid, string>? passwords)
+    private static async Task<(BuiltInVault Vault, TestKeys Keys)> CreateVaultAsync(TempDir dir, IReadOnlyDictionary<Guid, string>? passwords)
     {
-        var vault = new BuiltInVault(dir.Paths, new FakeKeyProvider());
+        var keys = new TestKeys();
+        var vault = new BuiltInVault(dir.Paths, keys);
         foreach (var (id, password) in passwords ?? new Dictionary<Guid, string>())
         {
             await vault.SetPasswordAsync(id, password);
         }
 
-        return vault;
+        return (vault, keys);
     }
 
     /// <summary>製品の Main と同じ組み立てで、ホスト一覧を作る (まだ出さない)。</summary>
-    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, BuiltInVault vault)
+    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, (BuiltInVault Vault, TestKeys Keys) stored)
     {
+        var (vault, keys) = stored;
         var settings = new SettingsRepository(dir.Paths);
         var hosts = new HostRepository(dir.Paths);
         seed?.Invoke(hosts);
         var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource()]);
         var log = new ConnectionLog(dir.Paths, settings.Current.Log, Ui.BuildVersion);
         var main = new MainForm(hosts, settings, vault, sources, log, new FakeKeyProvider());
-        return new Howdy(main, hosts, settings);
+        return new Howdy(main, hosts, settings, vault, keys);
     }
 
     private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
@@ -286,7 +295,13 @@ internal sealed class Howdy
         var dialog = Desktop.Dialogs()[0];
         var text = Desktop.TextOf(dialog);
         check?.Invoke(text);
-        Desktop.Press(dialog, ok ? 1 : 2);
+
+        // OK だけの画面では、OK の番号がキャンセルと同じ 2 になるので、ボタンの文字で押す
+        if (!Desktop.PressButton(dialog, ok ? ["OK"] : ["Cancel", "キャンセル"]))
+        {
+            Desktop.Press(dialog, ok ? 1 : 2);
+        }
+
         await Until(() => !Desktop.Exists(dialog), "確認の画面が閉じた状態");
         return text;
     }
@@ -308,6 +323,27 @@ internal sealed class Howdy
         var rect = list.GetItemRectangle(index);
         await Desktop.ClickAsync(list, new Point(rect.Left + 40, rect.Top + (rect.Height / 2)));
         await Until(() => list.SelectedHost?.Id == host.Id, $"一覧で {host.Title} が選ばれた状態");
+    }
+
+    /// <summary>ホスト一覧で、そのホストの行を右クリックする。</summary>
+    public async Task RightClickInListAsync(HostEntry host)
+    {
+        var list = Main.All<HostListBox>().Single();
+        var index = Enumerable.Range(0, list.Items.Count).Single(i => list.Items[i] is HostItemRow row && row.Host.Id == host.Id);
+        var rect = list.GetItemRectangle(index);
+        await Desktop.ClickAsync(list, new Point(rect.Left + 40, rect.Top + (rect.Height / 2)), button: MouseButtons.Right);
+    }
+
+    // ---- コマンド入力欄 ----
+
+    /// <summary>出ているコマンド入力欄。出ていなければ null。</summary>
+    public CommandBarForm? CommandBar => Main.Get<CommandBarForm?>("_commandBar") is { IsDisposed: false, Visible: true } bar ? bar : null;
+
+    /// <summary>コマンド入力欄が出て、キーを受け取れるようになるのを待つ。</summary>
+    public async Task<CommandBarForm> CommandBarAsync()
+    {
+        await Until(() => CommandBar is { } bar && Desktop.IsFront(bar), "コマンド入力欄が前に出た状態");
+        return CommandBar!;
     }
 
     // ---- セッションのウィンドウ ----
