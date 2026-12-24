@@ -44,6 +44,7 @@ public sealed class BackupSettings
     public string? CommandKey { get; set; }
 
     /// <summary>ホスト一覧の、すりガラスにするところ。項目のない古いバックアップなら null (今のまま)。</summary>
+    [JsonConverter(typeof(GlassModeConverter))]
     public GlassMode? MainGlass { get; set; }
 
     /// <summary>

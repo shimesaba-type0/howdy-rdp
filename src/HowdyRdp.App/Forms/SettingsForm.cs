@@ -18,9 +18,8 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _skip = new() { Text = "一度確認したら", AutoSize = true };
     private readonly ComboBox _minutes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
 
-    private readonly RadioButton _glassBands = new() { Text = "上と下の帯だけ", AutoSize = true };
-    private readonly RadioButton _glassFull = new() { Text = "全面 (一覧と詳細も)", AutoSize = true };
-    private readonly RadioButton _glassOff = new() { Text = "使わない", AutoSize = true };
+    private readonly RadioButton _glassBands = new() { Text = "上と下の帯", AutoSize = true };
+    private readonly RadioButton _glassOff = new() { Text = "使わない (いつもの見た目)", AutoSize = true };
 
     private readonly CheckBox _logEnabled = new() { Text = "接続ログを自動で取る", AutoSize = true };
     private readonly TextBox _logDirectory = new() { Width = 330 };
@@ -68,7 +67,7 @@ internal sealed class SettingsForm : Form
 
     public int HelloSkipMinutes => _skip.Checked && _minutes.SelectedItem is int m ? m : 0;
 
-    public GlassMode MainGlass => _glassFull.Checked ? GlassMode.Full : _glassOff.Checked ? GlassMode.Off : GlassMode.Bands;
+    public GlassMode MainGlass => _glassOff.Checked ? GlassMode.Off : GlassMode.Bands;
 
     /// <summary>コマンド入力欄のショートカット。使わないなら空。</summary>
     public string CommandKey => _commandKeyOn.Checked ? _commandKey.Value.ToString() : "";
@@ -198,15 +197,14 @@ internal sealed class SettingsForm : Form
     private TabPage LookPage(AppSettings current)
     {
         _glassBands.Checked = current.MainGlass == GlassMode.Bands;
-        _glassFull.Checked = current.MainGlass == GlassMode.Full;
         _glassOff.Checked = current.MainGlass == GlassMode.Off;
         var glass = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
-        glass.Controls.AddRange([_glassBands, _glassFull, _glassOff]);
+        glass.Controls.AddRange([_glassBands, _glassOff]);
 
         return Ui.Page("見た目",
             Ui.Caption("ホスト一覧のすりガラス"),
             glass,
-            Ui.Note("うしろの壁紙や窓が、ぼけて透けて見えます。「全面」では、一覧と詳細も透けます。はっきりした色は透けませんが、淡い色は少し透けます。", 440),
+            Ui.Note("上と下の帯に、うしろの壁紙や窓が、ぼけて透けて見えます。一覧と詳細は透けません。", 440),
             Ui.Note("ほかの窓を使っている間は、透けずに 1 色になります。Windows の「透明効果」がオフのときや、バッテリーの節約中も同じです。", 440));
     }
 

@@ -77,6 +77,7 @@ public class SettingsTests
     public void Glass_IsBandsAtFirst_AndTheChoiceIsRememberedAfterRestart()
     {
         using var dir = new TempDir();
+        const string off = "使わない (いつもの見た目)";
         static GlassBands Glass(Howdy app) => app.Main.Get<GlassBands>("_glass");
         static RadioButton Choice(Form form, string text) => form.All<RadioButton>().Single(r => r.Text == text);
         Howdy.Run(dir, async app =>
@@ -84,32 +85,35 @@ public class SettingsTests
             Assert.Equal(GlassMode.Bands, Glass(app).Mode);
             Assert.True(Glass(app).Active);
             var form = await app.OpenSettingsAsync("見た目");
-            Assert.True(Choice(form, "上と下の帯だけ").Checked);
+            Assert.True(Choice(form, "上と下の帯").Checked);
             Desktop.Shot("設定-見た目");
 
             // キャンセルなら変わらない
-            await Choice(form, "使わない").ToggleAsync();
+            await Choice(form, off).ToggleAsync();
             await form.PressAndCloseAsync("キャンセル");
             Assert.Equal(GlassMode.Bands, Glass(app).Mode);
 
             // 保存すると、その場で変わる
             form = await app.OpenSettingsAsync("見た目");
-            await Choice(form, "使わない").ToggleAsync();
+            await Choice(form, off).ToggleAsync();
             await form.PressAndCloseAsync("保存");
             Assert.Equal(GlassMode.Off, Glass(app).Mode);
             Assert.False(Glass(app).Active);
             form = await app.OpenSettingsAsync("見た目");
-            await Choice(form, "全面 (一覧と詳細も)").ToggleAsync();
+            await Choice(form, "上と下の帯").ToggleAsync();
             await form.PressAndCloseAsync("保存");
-            Assert.Equal(GlassMode.Full, Glass(app).Mode);
+            Assert.Equal(GlassMode.Bands, Glass(app).Mode);
             Assert.True(Glass(app).Active);
+            form = await app.OpenSettingsAsync("見た目");
+            await Choice(form, off).ToggleAsync();
+            await form.PressAndCloseAsync("保存");
         }, Seed);
 
         // 次に起動したときも同じ
         Howdy.Run(dir, app =>
         {
-            Assert.Equal(GlassMode.Full, Glass(app).Mode);
-            Assert.True(Glass(app).Active);
+            Assert.Equal(GlassMode.Off, Glass(app).Mode);
+            Assert.False(Glass(app).Active);
             return Task.CompletedTask;
         });
     }

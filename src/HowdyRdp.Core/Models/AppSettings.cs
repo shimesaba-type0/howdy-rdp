@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HowdyRdp.Core.Models;
@@ -29,6 +30,7 @@ public sealed class AppSettings
     public ListLayout MainList { get; set; } = new();
 
     /// <summary>ホスト一覧の、すりガラスにするところ。</summary>
+    [JsonConverter(typeof(GlassModeConverter))]
     public GlassMode MainGlass { get; set; }
 
     /// <summary>接続中のウィンドウの左のツリーを開いているかと、その幅。ウィンドウごとではなく全体で 1 つ。</summary>
@@ -87,14 +89,32 @@ public sealed class AppSettings
 /// <summary>ホスト一覧の、すりガラスにするところ。</summary>
 public enum GlassMode
 {
-    /// <summary>上下の帯だけ (既定)。</summary>
+    /// <summary>上下の帯 (既定)。</summary>
     Bands,
-
-    /// <summary>一覧と詳細も。</summary>
-    Full,
 
     /// <summary>使わない。</summary>
     Off,
+}
+
+/// <summary>
+/// 知らない見た目は、読めないことにせず、既定の <see cref="GlassMode.Bands"/> にする
+/// (試しに作った版は、今はない「全面」(Full) を書いていることがある)。
+/// </summary>
+public sealed class GlassModeConverter : JsonConverter<GlassMode>
+{
+    public override GlassMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String && reader.GetString() == nameof(GlassMode.Off))
+        {
+            return GlassMode.Off;
+        }
+
+        reader.Skip();
+        return GlassMode.Bands;
+    }
+
+    public override void Write(Utf8JsonWriter writer, GlassMode value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
 }
 
 /// <summary>ウィンドウの位置と大きさ。</summary>

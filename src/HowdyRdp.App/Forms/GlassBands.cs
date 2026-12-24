@@ -14,10 +14,9 @@ internal interface IGlassStrip
 }
 
 /// <summary>
-/// ホスト一覧の上下の帯だけか全面を、すりガラス (Windows 11 のアクリル) にする。
+/// ホスト一覧の上下の帯を、すりガラス (Windows 11 のアクリル) にする。
 /// <list type="bullet">
-/// <item>窓のうしろに敷く素材を DWM に頼み (22H2 = 22621 から)、窓の枠を上下の帯の分だけ中へ広げる (全面なら窓いっぱいに)。</item>
-/// <item>全面のときの一覧と詳細は、いつもの絵を <see cref="GlassSkin"/> が直して載せる。</item>
+/// <item>窓のうしろに敷く素材を DWM に頼み (22H2 = 22621 から)、窓の枠を上下の帯の分だけ中へ広げる。</item>
 /// <item>ほかの窓が前に出ているとき、「透明効果」が切のとき、バッテリー節約のときは、Windows が単色に戻す。</item>
 /// <item>頼めないとき (古い Windows、ハイ コントラスト) は、いつもの帯のまま。</item>
 /// </list>
@@ -35,19 +34,15 @@ internal sealed class GlassBands : IDisposable
     private readonly ToolStrip _top;
     private readonly ToolStrip _bottom;
     private readonly Control _opaque;
-    private readonly Control[] _content;
-    private readonly Dictionary<Control, GlassSkin> _skins = [];
     private GlassMode _mode = GlassMode.Bands;
 
     /// <param name="opaque">帯の上に載っているふつうの部品 (検索の欄)。ガラスの上でも不透明のままにする。</param>
-    /// <param name="content">帯の間にある部品 (一覧・境目・詳細)。全面のときだけガラスに載せる。</param>
-    public GlassBands(Form form, ToolStrip top, ToolStrip bottom, Control opaque, params Control[] content)
+    public GlassBands(Form form, ToolStrip top, ToolStrip bottom, Control opaque)
     {
         _form = form;
         _top = top;
         _bottom = bottom;
         _opaque = opaque;
-        _content = content;
         _form.HandleCreated += OnChanged;
         _opaque.HandleCreated += OnChanged;
         _top.SizeChanged += OnChanged;
@@ -71,11 +66,7 @@ internal sealed class GlassBands : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
-        Unskin();
-    }
+    public void Dispose() => SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
 
     private void OnChanged(object? sender, EventArgs e) => Apply();
 
@@ -95,9 +86,7 @@ internal sealed class GlassBands : IDisposable
         }
 
         var wanted = _mode != GlassMode.Off && !SystemInformation.HighContrast && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
-        Active = wanted && (_mode == GlassMode.Full
-            ? TrySet(BackdropAcrylic, new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 })
-            : TrySet(BackdropAcrylic, new Margins { Top = _top.Height, Bottom = _bottom.Height }));
+        Active = wanted && TrySet(BackdropAcrylic, new Margins { Top = _top.Height, Bottom = _bottom.Height });
         if (!Active && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))
         {
             TrySet(BackdropAuto, default);
@@ -106,58 +95,6 @@ internal sealed class GlassBands : IDisposable
         ((IGlassStrip)_top).Glass = Active;
         ((IGlassStrip)_bottom).Glass = Active;
         KeepOpaque(Active);
-        if (Active && _mode == GlassMode.Full)
-        {
-            foreach (var control in _content)
-            {
-                Skin(control);
-            }
-        }
-        else
-        {
-            Unskin();
-        }
-    }
-
-    /// <summary>部品と、その中の部品をガラスに載せる。あとから増える部品 (アプリのボタン) も。</summary>
-    private void Skin(Control control)
-    {
-        if (!_skins.TryAdd(control, null!))
-        {
-            return;
-        }
-
-        _skins[control] = new GlassSkin(control);
-        control.ControlAdded += OnControlAdded;
-        control.ControlRemoved += OnControlRemoved;
-        foreach (Control child in control.Controls)
-        {
-            Skin(child);
-        }
-    }
-
-    private void OnControlAdded(object? sender, ControlEventArgs e) => Skin(e.Control!);
-
-    private void OnControlRemoved(object? sender, ControlEventArgs e)
-    {
-        if (_skins.Remove(e.Control!, out var skin))
-        {
-            e.Control!.ControlAdded -= OnControlAdded;
-            e.Control.ControlRemoved -= OnControlRemoved;
-            skin.Dispose();
-        }
-    }
-
-    private void Unskin()
-    {
-        foreach (var (control, skin) in _skins)
-        {
-            control.ControlAdded -= OnControlAdded;
-            control.ControlRemoved -= OnControlRemoved;
-            skin.Dispose();
-        }
-
-        _skins.Clear();
     }
 
     private bool TrySet(int backdrop, Margins margins)

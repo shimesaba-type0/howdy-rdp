@@ -8,9 +8,9 @@ using Microsoft.Win32;
 namespace HowdyRdp.App.Tests;
 
 /// <summary>
-/// ホスト一覧のすりガラス (全面 / 帯だけ / 使わない)。選び方は SettingsTests。CI では 100% と 150% で動かす。
+/// ホスト一覧のすりガラス (上下の帯 / 使わない)。選び方は SettingsTests。CI では 100% と 150% で動かす。
 /// CI には画面の部品 (GPU) がなく、すりガラスのところは単色の灰色になる。ぼけ方と透け方の好みは、本物の PC でしか見られない。
-/// ここで見るのは、文字・色・ボタンがいつもの絵どおりにガラスへ載っているかと、ガラスの範囲が帯の大きさに合っているか。
+/// ここで見るのは、帯の文字と検索の欄が読めるか、一覧と詳細がいつもの絵のままかと、ガラスの範囲が帯の大きさに合っているか。
 /// </summary>
 public class GlassTests
 {
@@ -28,16 +28,10 @@ public class GlassTests
         {
             Run(dir, async app =>
             {
-                app.Main.Get<GlassBands>("_glass").Mode = GlassMode.Full;
                 var problems = await CheckAsync(app, "はじめの大きさ");
 
-                // せまくして、ガラスのまま選ぶ行を変える (一覧は、選んだ行だけを直接描き直す)
                 app.Main.Size = app.Main.LogicalToDeviceUnits(new Size(820, 440));
                 await Task.Delay(500);
-                app.Main.All<HostListBox>().Single().Focus();
-                await Keyboard.PressAsync(Keys.Down);
-                await Keyboard.PressAsync(Keys.Down);
-                problems.AddRange(await CheckDirectRowsAsync(app));
                 problems.AddRange(await CheckAsync(app, "せまくしたあと"));
 
                 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") // 手元の PC の拡大率は変えない
@@ -84,7 +78,7 @@ public class GlassTests
 
     private sealed record Look(string Name, Pixels Image);
 
-    /// <summary>3 つの見た目を順に出して撮り、すりガラスを使わない絵と比べる。</summary>
+    /// <summary>すりガラスの絵を撮り、使わない絵と比べる。</summary>
     private static async Task<List<string>> CheckAsync(Howdy app, string when)
     {
         var main = app.Main;
@@ -94,17 +88,15 @@ public class GlassTests
         var search = main.Get<ToolStripTextBox>("_search").TextBox;
         var glassOf = main.Get<GlassBands>("_glass");
         var problems = new List<string>();
-        Assert.Equal(GlassMode.Full, glassOf.Mode);
+        Assert.Equal(GlassMode.Bands, glassOf.Mode);
         Assert.True(glassOf.Active);
 
         await search.RetypeAsync("01"); // どのホストの名前にも入っている
         main.All<HostListBox>().Single().Focus();
-        var full = await ShootAsync(app, "全面", when);
-        glassOf.Mode = GlassMode.Bands;
         var bands = await ShootAsync(app, "帯だけ", when);
         glassOf.Mode = GlassMode.Off;
         var plain = await ShootAsync(app, "使わない", when);
-        glassOf.Mode = GlassMode.Full;
+        glassOf.Mode = GlassMode.Bands;
 
         // 帯の何もないところは、上の端から下の端まで、タイトル バーと同じ素材の色 (ガラスの範囲が帯より狭いと、黒か白が残る)
         var glass = bands.Image[2, top.Height / 2];
@@ -125,12 +117,9 @@ public class GlassTests
             ("タイトル バー", main.ClientSize.Width * 6 / 10, -main.LogicalToDeviceUnits(4)),
         })
         {
-            foreach (var look in new[] { bands, full })
+            if (Pixels.Distance(bands.Image[x, y], glass) > 2)
             {
-                if (Pixels.Distance(look.Image[x, y], glass) > 2)
-                {
-                    problems.Add($"{look.Name}: {where} ({x}, {y}) が {Pixels.Text(look.Image[x, y])}。ガラスは {Pixels.Text(glass)}");
-                }
+                problems.Add($"{where} ({x}, {y}) が {Pixels.Text(bands.Image[x, y])}。ガラスは {Pixels.Text(glass)}");
             }
         }
 
@@ -139,26 +128,9 @@ public class GlassTests
             problems.Add($"ガラスの色が明るすぎて、違いを測れません ({Pixels.Text(glass)})");
         }
 
-        // 一覧と詳細。帯だけなら、いつもと同じ。全面なら、白い地だけが薄くなる
-        var bars = new List<Rectangle>(); // スクロール バーは Windows が描くので、不透明のまま
-        foreach (var c in main.All<Control>().Where(c => c.Visible && c is not Form))
-        {
-            var (across, down) = (c.Width - c.ClientSize.Width, c.Height - c.ClientSize.Height);
-            var origin = main.PointToClient(c.PointToScreen(Point.Empty));
-            if (across > main.LogicalToDeviceUnits(10))
-            {
-                bars.Add(new Rectangle(origin.X + c.ClientSize.Width, origin.Y, across, c.Height));
-            }
-
-            if (down > main.LogicalToDeviceUnits(10))
-            {
-                bars.Add(new Rectangle(origin.X, origin.Y + c.ClientSize.Height, c.Width, down));
-            }
-        }
-
+        // 一覧と詳細は、いつもと同じ
         var content = Rectangle.FromLTRB(1, top.Bottom + 1, main.ClientSize.Width - 1, bottom.Top - 1);
-        problems.AddRange(Compare("帯だけ: 一覧と詳細", bands.Image, plain.Image, content, (_, _, c) => c));
-        problems.AddRange(Compare("全面: 一覧と詳細", full.Image, plain.Image, content, (x, y, c) => bars.Any(b => b.Contains(x, y)) ? c : OnGlass(c, glass)));
+        problems.AddRange(Compare("帯だけ: 一覧と詳細", bands.Image, plain.Image, content));
 
         // 帯の文字。書体の描き方が違うので、文字の量と左右の端で比べる
         var count = 0;
@@ -172,28 +144,13 @@ public class GlassTests
             count++;
             var area = new Rectangle(strip.Left + item.Bounds.Left, strip.Top + item.Bounds.Top, item.Bounds.Width, item.Bounds.Height);
             problems.AddRange(CompareInk($"帯だけ: {item.Text}", bands.Image, plain.Image, area, main));
-            problems.AddRange(CompareInk($"全面: {item.Text}", full.Image, plain.Image, area, main));
         }
 
         Assert.True(count >= 5, $"帯の文字が {count} 個しか見つかりません");
         var box = new Rectangle(main.PointToClient(search.PointToScreen(Point.Empty)), search.ClientSize);
         problems.AddRange(CompareInk("帯だけ: 検索の欄の文字", bands.Image, plain.Image, box, main));
-        problems.AddRange(CompareInk("全面: 検索の欄の文字", full.Image, plain.Image, box, main));
-        TestLog.Write($"[すりガラス] {when}: {main.DeviceDpi * 100 / 96}%、窓 {main.Size}、帯 {top.Height} と {bottom.Height}、文字 {count} 個、スクロール バー {bars.Count} 本、ガラスの色 {Pixels.Text(glass)}、おかしいところ {problems.Count}");
+        TestLog.Write($"[すりガラス] {when}: {main.DeviceDpi * 100 / 96}%、窓 {main.Size}、帯 {top.Height} と {bottom.Height}、文字 {count} 個、ガラスの色 {Pixels.Text(glass)}、おかしいところ {problems.Count}");
         return problems.Select(p => $"{when}: {p}").ToList();
-    }
-
-    /// <summary>キーで選ぶ行を変えたとき (一覧が、変わった行だけを直接描く) の絵が、全部を描き直した絵と同じか。</summary>
-    private static async Task<List<string>> CheckDirectRowsAsync(Howdy app)
-    {
-        var list = app.Main.All<HostListBox>().Single();
-        Assert.True(list.SelectedIndex > 0);
-        var rows = await ShootAsync(app, "全面", "行を選んだまま");
-        list.Invalidate();
-        list.Update();
-        var all = await ShootAsync(app, "全面", "行を選んで描き直し");
-        var area = new Rectangle(app.Main.PointToClient(list.PointToScreen(Point.Empty)), list.ClientSize);
-        return Compare("全面: 選ぶ行を変えたとき", rows.Image, all.Image, area, (_, _, c) => c).ToList();
     }
 
     private static async Task<Look> ShootAsync(Howdy app, string look, string when)
@@ -206,15 +163,7 @@ public class GlassTests
         return new Look(look, Pixels.Of(app.Main));
     }
 
-    /// <summary>いつもの絵の 1 点が、ガラスの上でどう見えるはずか。</summary>
-    private static Color OnGlass(Color usual, Color glass)
-    {
-        var over = Color.FromArgb(GlassBuffer.ToGlass(usual.ToArgb() & 0xFFFFFF, GlassSkin.Veil));
-        int Mix(int front, int back) => Math.Min(255, front + (int)Math.Round(back * (255 - over.A) / 255.0));
-        return Color.FromArgb(Mix(over.R, glass.R), Mix(over.G, glass.G), Mix(over.B, glass.B));
-    }
-
-    private static IEnumerable<string> Compare(string name, Pixels actual, Pixels usual, Rectangle area, Func<int, int, Color, Color> expect)
+    private static IEnumerable<string> Compare(string name, Pixels actual, Pixels usual, Rectangle area)
     {
         var wrong = 0;
         var worst = 0;
@@ -223,7 +172,7 @@ public class GlassTests
         {
             for (var x = area.Left; x < area.Right; x++)
             {
-                var distance = Pixels.Distance(actual[x, y], expect(x, y, usual[x, y]));
+                var distance = Pixels.Distance(actual[x, y], usual[x, y]);
                 worst = Math.Max(worst, distance);
                 if (distance > 4)
                 {

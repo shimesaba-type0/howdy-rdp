@@ -112,7 +112,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _statusStrip.Items.Add(_status);
         Controls.Add(_statusStrip);
 
-        _glass = new GlassBands(this, _tools, _statusStrip, _search.TextBox, _listPanel, _splitter, _detail) { Mode = _settings.Current.MainGlass };
+        _glass = new GlassBands(this, _tools, _statusStrip, _search.TextBox) { Mode = _settings.Current.MainGlass };
 
         RefreshList();
         UpdateStatus();
