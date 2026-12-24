@@ -174,6 +174,13 @@ internal sealed class Howdy
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                 Application.SetDefaultFont(new Font("Yu Gothic UI", 9f));
+                if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))
+                {
+                    using var probe = new Form();
+                    _ = probe.Handle;
+                    Assert.Equal(scale * 96 / 100, probe.DeviceDpi);
+                }
+
                 TestLog.Write($"[環境] フォント {Control.DefaultFont.Name}、画面 {SystemInformation.VirtualScreen.Size}");
                 _initialized = true;
             }

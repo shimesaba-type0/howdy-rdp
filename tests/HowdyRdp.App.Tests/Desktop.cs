@@ -255,6 +255,25 @@ internal static class Desktop
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
     }
 
+    /// <summary>PC をロックしたときに Windows から届く知らせを、このプロセスに送る (本当にロックすると、テストも動かせなくなるため)。</summary>
+    public static void TellPcLocked()
+    {
+        // .NET の SystemEvents が、知らせを受けるために持っている見えない窓
+        var sent = 0;
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == (uint)Environment.ProcessId && ClassOf(hwnd).StartsWith(".NET-BroadcastEventWindow", StringComparison.Ordinal))
+            {
+                PostMessage(hwnd, 0x02B1, 7, IntPtr.Zero); // WM_WTSSESSION_CHANGE、WTS_SESSION_LOCK
+                sent++;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(sent > 0, "知らせを受ける窓が見つかりません。");
+    }
+
     public static string Describe(IntPtr hwnd) => $"{ClassOf(hwnd)}「{Title(hwnd)}」";
 
     public static string Title(IntPtr hwnd)

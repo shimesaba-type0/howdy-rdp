@@ -180,6 +180,10 @@ jobs:
             filter: FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests
           - part: session-window
             filter: FullyQualifiedName~SessionWindowTests
+          # 画面の拡大率 150% (ノート PC でよくある)。接続しない画面のテストをもう一度。
+          - part: scale-150
+            scale: 150
+            filter: FullyQualifiedName~WindowTests.|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume
@@ -216,6 +220,11 @@ jobs:
       - name: Set up a loopback RDP target
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
+
+      - name: Set the display scale
+        if: matrix.scale
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/set-scale.ps1 -Percent ${{ matrix.scale }}
 
       # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
       # (サインアウトではないので、このジョブは動き続ける)。

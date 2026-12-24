@@ -52,6 +52,17 @@ public class SettingsTests
             await StartAsync(app, _b);
             Assert.Equal(asked + 1, app.Keys.AskedCount);
 
+            // PC をロックすると、省略は解ける
+            app.Windows.CloseAll();
+            await StartAsync(app, _a);
+            Assert.Equal(asked + 1, app.Keys.AskedCount);
+            app.Windows.CloseAll();
+            Desktop.TellPcLocked();
+            await Task.Delay(500);
+            await StartAsync(app, _a);
+            Assert.Equal(asked + 2, app.Keys.AskedCount);
+            app.Windows.CloseAll();
+
             // キャンセルした設定は残らない
             form = await app.OpenSettingsAsync("全般");
             every = form.All<RadioButton>().Single(r => r.Text == "接続のたびに確認する");
@@ -118,6 +129,19 @@ public class SettingsTests
             Assert.Contains(detail.Items.Cast<ListViewItem>(), i => i.SubItems[1].Text.Contains("sakura", StringComparison.Ordinal));
             await viewer.PressAsync("この行の生ログをコピー");
             Assert.Contains($"\"hostId\":\"{_b.Id:D}\"", Clipboard.GetText().Replace(" ", "", StringComparison.Ordinal));
+
+            // 出ている行だけを、テキストで保存して開く
+            var text = Path.Combine(dir.Path, "shown.txt");
+            var notepads = System.Diagnostics.Process.GetProcessesByName("notepad").Select(p => p.Id).ToHashSet();
+            await viewer.PressAsync("表示中の行をテキストで保存して開く…");
+            await FormDriver.PickFileAsync("表示中の行を保存", text);
+            await Howdy.Until(() => File.Exists(text) && System.Diagnostics.Process.GetProcessesByName("notepad").Any(p => !notepads.Contains(p.Id)), "保存して、メモ帳で開いた状態", 20);
+            Assert.Equal(list.VirtualListSize, File.ReadAllLines(text).Count(l => l.Contains(_b.Id.ToString("D"), StringComparison.Ordinal)));
+            foreach (var notepad in System.Diagnostics.Process.GetProcessesByName("notepad").Where(p => !notepads.Contains(p.Id)))
+            {
+                notepad.Kill();
+            }
+
             await viewer.PressAsync("条件を消す");
             Assert.Equal(all, list.VirtualListSize);
             await viewer.PressAndCloseAsync("閉じる");
@@ -265,6 +289,38 @@ public class SettingsTests
             await Howdy.Until(() => app.Main.Get<ToolStripStatusLabel>("_lockChip").Text == "起動時のロック: なし", "ロックが外れた状態", 20);
             Assert.Contains("server-a", File.ReadAllText(dir.Paths.HostsFile));
         }, Seed);
+    }
+
+    [UiFact]
+    public void ForgottenMasterPassword_StartsWithAnEmptyList_AndKeepsTheLockedFile()
+    {
+        using var locked = new TempDir();
+        using (var seed = new HostRepository(locked.Paths, HostListLock.CreateWithPassword(new string('m', 40))))
+        {
+            Seed(seed);
+        }
+
+        var before = File.ReadAllBytes(locked.Paths.HostsFile);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            using var unlock = Unlock(app, locked, out var opened);
+            await Howdy.Until(() => unlock.Visible, "ロックの画面が出た状態");
+            var forgot = unlock.All<LinkLabel>().Single();
+            Assert.Equal("マスターパスワードを忘れたとき", forgot.Text);
+            await Desktop.ClickAsync(forgot, new Point(20, forgot.Height / 2));
+            Assert.Contains("空の一覧で起動しますか?", await Howdy.Answer(ok: false));
+            Assert.False(opened.Task.IsCompleted);
+            await Desktop.ClickAsync(forgot, new Point(20, forgot.Height / 2));
+            await Howdy.Answer(ok: true);
+            await Howdy.Until(() => opened.Task.IsCompleted, "空の一覧で開いた状態");
+            using var hosts = unlock.Repository!;
+            Assert.Empty(hosts.All);
+            Assert.True(unlock.StartedEmpty);
+
+            // ロックしたファイルは、別の名前でそのまま残る
+            Assert.Equal(before, File.ReadAllBytes(unlock.SetAsidePath!));
+        });
     }
 
     /// <summary>起動したときのロックの画面を、製品と同じように出す (閉じると opened に結果が入る)。</summary>
