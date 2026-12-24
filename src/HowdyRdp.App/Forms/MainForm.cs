@@ -38,6 +38,8 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleRight };
     private readonly SessionWindows _windows;
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 30_000 };
+    private readonly GlassToolStrip _tools = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
+    private readonly GlassBands _glass;
     private bool _ungroupedCollapsed;
     private bool _busy;
 
@@ -89,7 +91,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             }
         };
 
-        Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
+        Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧 (すりガラスの試作)";
         Ui.SetAppIcon(this);
         Size = new Size(1100, 600);
         MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
@@ -99,13 +101,19 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         BuildList();
 
-        var statusStrip = new StatusStrip { SizingGrip = true };
+        var statusStrip = new GlassStatusStrip { SizingGrip = true };
         statusStrip.Items.Add(_lockChip);
         statusStrip.Items.Add(_helloChip);
         statusStrip.Items.Add(_vaultChip);
         statusStrip.Items.Add(_connectedChip);
         statusStrip.Items.Add(_status);
         Controls.Add(statusStrip);
+
+        // [試作] 上下の帯だけをすりガラスにする。ツールバーのボタンで、いつもの見た目とその場で切り替えられる (設定には残さない)
+        _glass = new GlassBands(this, _tools, statusStrip, _search.TextBox);
+        var glassButton = new ToolStripButton("すりガラス") { CheckOnClick = true, Checked = true };
+        glassButton.CheckedChanged += (_, _) => _glass.Enabled = glassButton.Checked;
+        _tools.Items.Add(glassButton);
 
         RefreshList();
         UpdateStatus();
@@ -144,6 +152,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         _clock.Dispose();
+        _glass.Dispose();
         SavePlacement();
         _windows.CloseAll();
 
@@ -219,7 +228,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         };
         _list.ContextMenuStrip = menu;
 
-        var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
+        var tools = _tools;
         tools.Items.Add(new ToolStripButton("＋ 追加", null, async (_, _) => await AddHostAsync()));
         tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
         tools.Items.Add(new ToolStripButton("セッションのウィンドウ", null, (_, _) => OpenEmptySession())
