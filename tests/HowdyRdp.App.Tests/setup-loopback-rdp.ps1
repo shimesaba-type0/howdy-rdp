@@ -59,6 +59,9 @@ public static class Display {
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string device, int mode, ref DevMode m);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettings(ref DevMode m, int flags);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(int action, int value, IntPtr data, int flags);
+    // 窓を引いている途中も、中身を描く (Windows 11 の既定と同じ。サーバーの既定は、線だけ)
+    public static bool DragFullWindows() { return SystemParametersInfo(0x0025, 1, IntPtr.Zero, 3); }
     public static string Set(int w, int h) {
         var m = new DevMode(); m.Size = (short)Marshal.SizeOf(typeof(DevMode));
         if (!EnumDisplaySettings(null, -1, ref m)) return "画面の設定を読めませんでした";
@@ -69,6 +72,7 @@ public static class Display {
 }
 '@
 "画面: $([Display]::Set(1920, 1080)) (0 なら成功)"
+"窓の中身を描きながら動かす: $([Display]::DragFullWindows())"
 
 $app = "$env:SystemRoot\System32\charmap.exe"
 if (-not (Test-Path $app)) { $app = "$env:SystemRoot\System32\notepad.exe" }

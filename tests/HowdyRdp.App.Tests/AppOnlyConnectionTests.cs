@@ -75,6 +75,9 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     public void ColorFrame_FollowsTheWindow_WhileItIsDragged()
     {
         var host = Target.Host(1, color: "#C0392B");
+
+        // 引いている途中の窓も描く設定 (LAN)。線だけを動かす設定だと、窓が動くのは最後の 1 回だけになり、測れない
+        host.Rdp = new RdpOptions { ConnectionType = RdpConnectionType.Lan };
         RemoteSide.SignOut(host.UserName);
         using var dir = new TempDir();
         Howdy.Run(dir, async app =>
@@ -101,7 +104,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             var (samples, moves, longest) = await measuring;
             var end = Desktop.BoundsOf(window);
             output.WriteLine($"窓: {start} → {end}。測った回数 {samples}、窓が動いた回数 {moves}、枠が遅れていた時間の最長 {longest.TotalMilliseconds:0} ms");
-            Console.WriteLine($"[枠の遅れ] {start} → {end} / 測定 {samples} 回 / 窓の移動 {moves} 回 / 最長 {longest.TotalMilliseconds:0} ms");
+            TestLog.Write($"[枠の遅れ] {start} → {end} / 測定 {samples} 回 / 窓の移動 {moves} 回 / 最長 {longest.TotalMilliseconds:0} ms");
 
             Assert.True(end.X - start.X > 200, $"窓が動いていません ({start} → {end})。");
             Assert.True(moves >= 10, $"窓が動いた回数が少なすぎて、測れていません ({moves} 回)。");
@@ -150,6 +153,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         await PickFromTreeMenuAsync(app, host, host.Apps[0].Title);
         var session = await app.ConnectedAsync(host, appOnly: true);
         await Howdy.Until(() => RemoteAppWindows.Find().Count == 1, "アプリの窓が 1 つ出た状態", 60);
+        TestLog.Write($"アプリの窓: {Desktop.Describe(RemoteAppWindows.Find()[0])} {Desktop.BoundsOf(RemoteAppWindows.Find()[0])}");
         await Task.Delay(1000);
         return session;
     }

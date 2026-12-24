@@ -54,6 +54,7 @@ internal sealed class Howdy
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var errors = new ConcurrentQueue<Exception>();
+        TestLog.Write($"{name}: 始め");
         var thread = new Thread(() =>
         {
             Initialize();
@@ -69,16 +70,20 @@ internal sealed class Howdy
                 }
                 catch (Exception ex)
                 {
+                    TestLog.Write($"{name}: 失敗 {ex.Message}");
                     Desktop.Shot($"失敗-{name}");
                     errors.Enqueue(ex);
                 }
                 finally
                 {
+                    TestLog.Write($"{name}: 片付け");
                     await CloseEverythingAsync();
+                    TestLog.Write($"{name}: 終わり");
                     context.ExitThread();
                 }
             }, null);
             Application.Run(context);
+            TestLog.Write($"{name}: 画面のスレッドが終わった");
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
@@ -106,7 +111,7 @@ internal sealed class Howdy
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                 Application.SetDefaultFont(new Font("Yu Gothic UI", 9f));
-                Console.WriteLine($"[環境] フォント {Control.DefaultFont.Name}、画面 {SystemInformation.VirtualScreen.Size}");
+                TestLog.Write($"[環境] フォント {Control.DefaultFont.Name}、画面 {SystemInformation.VirtualScreen.Size}");
                 _initialized = true;
             }
         }
@@ -151,6 +156,7 @@ internal sealed class Howdy
             await Task.Delay(100);
             foreach (var form in Application.OpenForms.Cast<Form>().Reverse().ToList())
             {
+                TestLog.Write($"閉じる: {form.GetType().Name}「{form.Text}」");
                 try
                 {
                     if (form is SessionForm session)
@@ -259,19 +265,41 @@ internal sealed class Howdy
             foreach (var dialog in Desktop.Dialogs().Where(answered.Add))
             {
                 var pressed = Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)", "Connect", "接続");
-                Console.WriteLine($"[確認の画面] {Desktop.TextOf(dialog).Replace('\n', '/')} → {(pressed ? "はい" : "押すボタンがない")}");
+                TestLog.Write($"[確認の画面] {Desktop.TextOf(dialog).Replace('\n', '/')} → {(pressed ? "はい" : "押すボタンがない")}");
             }
 
             if (session is { IsActive: false, LastDisconnectReason: not 0 })
             {
                 var overlay = session.Get<Label>("_overlay").Text;
+                TestLog.Write($"接続先のセッション: {string.Join("、", RemoteSide.All())}");
                 throw new InvalidOperationException($"{host.Title} につながりませんでした (理由 {session.LastDisconnectReason}、拡張 {session.LastExtendedReason}): {overlay}");
             }
 
             return session is { IsConnected: true };
         }, $"{host.Title} にログオンした状態", 90);
+        TestLog.Write($"{host.Title} にログオンした。接続先のセッション: {string.Join("、", RemoteSide.All())}");
         await Task.Delay(500);
         return session!;
+    }
+}
+
+/// <summary>テストの途中経過 (HOWDY_RDP_TEST_LOG のファイル)。止まったときに、どこまで進んだかが分かる。</summary>
+internal static class TestLog
+{
+    private static readonly Lock WriteLock = new();
+    private static readonly string? FileName = Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_LOG");
+
+    public static void Write(string text)
+    {
+        if (string.IsNullOrEmpty(FileName))
+        {
+            return;
+        }
+
+        lock (WriteLock)
+        {
+            File.AppendAllText(FileName, $"{DateTime.Now:HH:mm:ss.fff} {text.Replace("\r", "", StringComparison.Ordinal).Replace('\n', '/')}{Environment.NewLine}");
+        }
     }
 }
 
