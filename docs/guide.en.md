@@ -8,7 +8,7 @@ howdy-rdp stores your RDP passwords protected by Windows Hello, and takes them o
 
 **The app's screens are in Japanese only.** This guide writes each button and field in Japanese, as it appears on screen, followed by an English translation, for example 「接続」 (Connect). Match the Japanese text with what you see.
 
-This guide follows the screens of the 1.1.0 development builds. The pictures are drawings of the Japanese screens: fonts and widths differ a little from the real app, and the hosts and user names in them are examples. The detailed pages are in Japanese: [startup lock](startup-lock.md), [backup](backup.md), [connection log](connection-log.md), [session window](session-window.md).
+This guide follows the screens of version 1.1.0. The pictures are drawings of the Japanese screens: fonts and widths differ a little from the real app, and the hosts and user names in them are examples. The detailed pages are in Japanese: [startup lock](startup-lock.md), [backup](backup.md), [connection log](connection-log.md), [session window](session-window.md).
 
 ## Contents
 
@@ -34,17 +34,20 @@ This guide follows the screens of the 1.1.0 development builds. The pictures are
 
 - **Windows Hello on every connection:** a stored password comes out only after Hello (face, fingerprint or PIN). You can also skip Hello for N minutes.
 - **Password storage:** passwords are encrypted with this PC's Hello key. They are never put in Windows Credential Manager.
-- **Host list:** the list on the left, the selected host's details on the right. Add, edit, delete and search hosts; tags (such as production or AD), groups (up to 2 levels), colors and notes.
+- **Host list:** the list on the left, the selected host's details on the right. Add, edit, delete and search hosts; tags (such as production or AD), groups (up to 2 levels), colors and notes. The top and bottom bands are frosted glass, which you can turn off.
+- **Favorites and the right-click menu:** put a star on the hosts you use often. Right-click a host to disconnect, or to sign out of an app-only connection.
+- **Group connection settings:** set the screen size, sound and so on for a group, and the groups and hosts inside it inherit them.
 - **Tabs:** sessions open as tabs in a window separate from the host list. You can move a tab to its own window and back.
+- **Connection tree:** groups and hosts are listed on the left of the session window, and you can connect from there. You can also open the window first, without connecting.
 - **Startup lock:** encrypts the whole host list. You open it at startup with Hello or a master password.
 - **Backup:** three kinds (everything, hosts only, settings only), optionally encrypted with a passphrase or Hello.
 - **Connection log:** records when and where you connected and disconnected. The log viewer lets you search it.
 - **App-only connections:** opens just an app on the remote PC as a normal window on your desktop (needs one setting on the remote PC, once).
-- **Command box:** press a shortcut and type, for example, `connect jump01` to connect, disconnect and more.
+- **Command box:** press a shortcut and type, for example, `connect jump01` to connect, disconnect and more. It can list the open sessions too.
 
 ## What it cannot do yet
 
-- Taking passwords from KeePassXC (planned after v1, as an option). Other password managers are not planned.
+- Taking passwords from KeePassXC (planned, as an option). Other password managers are not planned.
 - Split view and screen sharing
 - Network routes (VPN, SSH tunnels) are out of scope. Set them up outside the tool, for example with WireGuard.
 
@@ -112,9 +115,9 @@ Toolbar buttons:
   - **Tags:** colored tags come first. Tags that do not fit become 「+N」; hover over it to see them all.
   - **Port:** a port other than 3389 appears after the target as a yellow 「:port」.
   - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
+  - **Favorites:** a favorite host has a star after its name. The order does not change.
 - **Changing widths:** drag the borders in the header above the list (「名前」 Name, 「タグ」 Tags, 「接続先」 Target, 「メモ」 Notes) to change column widths. Double-click a border to reset that column. The border between the list and the details can be dragged too. Both widths are remembered for next time.
 - Double-click or Enter connects. The Delete key deletes (after you confirm).
-  - **Favorites:** a favorite host has a star after its name. The order does not change.
 - Right-click: connect, disconnect, favorites and more (see [Right-clicking a host](#right-clicking-a-host)). In the list, 「編集…」 (Edit), 「グループへ移す」 (Move to group) and 「削除…」 (Delete) follow below.
 
 ### Right-clicking a host
@@ -186,6 +189,7 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 | 「グループとホストの色」 (Group and host color) | The group, and the host's color (「色…」). Without a host color, the first colored tag's color is used, and then the group color |
 | 「パスワードの保管先」 (Password storage) | Only 「内蔵」 (built-in) for now |
 | 「パスワード」 (Password) | Enter it and press 「保存」 (Save): Hello confirms, then it is encrypted. Leave it empty to be asked when you connect |
+| 「アプリだけ接続」 (App-only) | 「アプリの一覧…」 (App list) registers the apps to open. See [App-only connections](#app-only-connections) |
 | 「接続の設定」 (Connection settings) | 「親の設定を使う」 (use the parent's settings) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on. Next to 「親の設定を使う」 you see where the settings come from now (a group, or the defaults) |
 | 「メモ」 (Notes) | Purpose, owner, cautions. Multiple lines |
 | 「ホスト ID」 (Host ID) | A fixed ID, the same as `hostId` in the connection log. 「コピー」 (Copy) copies it |
@@ -365,6 +369,7 @@ Change it in 「設定」 (Settings) → 「コマンド」 (Command). `Ctrl + A
 - **Space and F1 to F24 (except F12):** Ctrl or Alt alone is enough.
 - **The Windows key:** combine it with a letter and at least one of Ctrl, Alt and Shift. Keys that Windows uses, such as `Win + Shift + S` (screen capture), cannot be chosen.
 - If another app holds the key, you are told when you save.
+- **To turn it off:** clear 「ショートカットでコマンド入力欄を出す」 (Open the command box with a shortcut).
 
 While you are using the remote screen, the connection setting for Windows key combinations (「Windows のキーの組み合わせ」) decides where the shortcut goes.
 
@@ -412,7 +417,7 @@ At startup it opens with this screen:
 | --- | --- |
 | 「すべて」 (Everything, default) | Host list, passwords (if chosen) and settings. Enough to restore everything |
 | 「ホスト一覧だけ」 (Hosts only) | Groups, hosts, tag colors, passwords (if chosen) |
-| 「設定だけ」 (Settings only) | Hello skip, connection defaults, look, log, lock screen preference. No secrets |
+| 「設定だけ」 (Settings only) | Hello skip, connection defaults, look, log, lock screen preference, command box shortcut. No secrets |
 
 **File encryption**
 
@@ -477,7 +482,7 @@ Everything is in `%APPDATA%\howdy-rdp\`.
 
 | File | Contents |
 | --- | --- |
-| `hosts.json` | Host list, groups, tags, colors, notes (no passwords). Fully encrypted when the startup lock is on |
+| `hosts.json` | Host list, groups, tags, colors, notes, connection settings, app lists, favorites (no passwords). Fully encrypted when the startup lock is on |
 | `settings.json` | Settings. Plain text. No targets |
 | `vault.json` | Stored passwords, encrypted per host |
 | `hosts-locked-<date-time>.json` | The locked host list, kept when you start with an empty list because you could not open the lock |
