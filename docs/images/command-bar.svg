@@ -6,61 +6,52 @@
 <text class="t" x="48" y="50.55" font-size="13" fill="#202124" font-weight="bold">ホストを絞る</text>
 <rect x="48" y="62" width="640" height="160" rx="8" fill="#FFFFFF" stroke="#9AA7B8" stroke-width="1" filter="url(#sh)"/>
 <path d="M66,80 l6,6 l-6,6" fill="none" stroke="#2563A8" stroke-width="2"/>
-<text class="t" x="88" y="92.3" font-size="18" fill="#202124">connect br</text>
-<line x1="172.52" y1="76" x2="172.52" y2="96" stroke="#111111" stroke-width="1"/>
-<text class="t" x="174.52" y="92.3" font-size="18" fill="#A9AFB7">anch-fs</text>
+<text class="t" x="88" y="92.3" xml:space="preserve"><tspan font-size="18" fill="#202124" font-weight="normal">connect br</tspan><tspan font-size="18" fill="#111111" font-weight="normal">|</tspan><tspan font-size="18" fill="#A9AFB7" font-weight="normal">anch-fs</tspan></text>
 <line x1="49" y1="110" x2="687" y2="110" stroke="#E3E6EA" stroke-width="1"/>
 <rect x="54" y="116" width="628" height="34" rx="5" fill="#E6EEF9"/>
 <rect x="54" y="124" width="3" height="18" fill="#2563A8"/>
 <rect x="68" y="128" width="10" height="10" rx="2" fill="#E48E8B"/>
-<text class="t" x="86" y="137.9" font-size="14" fill="#202124" font-weight="bold">br</text>
-<text class="t" x="98.936" y="137.9" font-size="14" fill="#202124">anch-fs</text>
+<text class="t" x="86" y="137.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="bold">br</tspan><tspan font-size="14" fill="#202124" font-weight="normal">anch-fs</tspan></text>
 <text class="t" x="670" y="137.2" font-size="12" fill="#5B626C" text-anchor="end">支店</text>
 <rect x="68" y="164" width="10" height="10" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
-<text class="t" x="86" y="173.9" font-size="14" fill="#202124" font-weight="bold">br</text>
-<text class="t" x="98.936" y="173.9" font-size="14" fill="#202124">anch-pc</text>
+<text class="t" x="86" y="173.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="bold">br</tspan><tspan font-size="14" fill="#202124" font-weight="normal">anch-pc</tspan></text>
 <text class="t" x="670" y="173.2" font-size="12" fill="#5B626C" text-anchor="end">支店</text>
 <path d="M49,194 H687 V214 a7,7 0 0 1 -7,7 H56 a7,7 0 0 1 -7,-7 Z" fill="#F5F6F8"/>
 <text class="t" x="65" y="212.2" font-size="12" fill="#5B626C">Enter で Windows Hello を通して接続</text>
 <text class="t" x="48" y="258.55" font-size="13" fill="#202124" font-weight="bold">まとめて選ぶ</text>
 <rect x="48" y="270" width="640" height="160" rx="8" fill="#FFFFFF" stroke="#9AA7B8" stroke-width="1" filter="url(#sh)"/>
 <path d="M66,288 l6,6 l-6,6" fill="none" stroke="#2563A8" stroke-width="2"/>
-<text class="t" x="88" y="300.3" font-size="18" fill="#202124">connect branch-*</text>
-<line x1="225.8" y1="284" x2="225.8" y2="304" stroke="#111111" stroke-width="1"/>
+<text class="t" x="88" y="300.3" xml:space="preserve"><tspan font-size="18" fill="#202124" font-weight="normal">connect branch-*</tspan><tspan font-size="18" fill="#111111" font-weight="normal">|</tspan></text>
 <line x1="49" y1="318" x2="687" y2="318" stroke="#E3E6EA" stroke-width="1"/>
 <rect x="54" y="324" width="628" height="34" rx="5" fill="#E6EEF9"/>
 <rect x="54" y="332" width="3" height="18" fill="#2563A8"/>
 <rect x="68" y="334" width="14" height="14" rx="3" fill="#005FB8"/>
 <path d="M71,341.0 l3,3 l5,-6" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
 <rect x="92" y="336" width="10" height="10" rx="2" fill="#E48E8B"/>
-<text class="t" x="110" y="345.9" font-size="14" fill="#202124">branch-fs</text>
+<text class="t" x="110" y="345.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="normal">branch-fs</tspan></text>
 <text class="t" x="670" y="345.2" font-size="12" fill="#5B626C" text-anchor="end">支店</text>
 <rect x="68" y="370" width="14" height="14" rx="3" fill="#005FB8"/>
 <path d="M71,377.0 l3,3 l5,-6" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
 <rect x="92" y="372" width="10" height="10" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
-<text class="t" x="110" y="381.9" font-size="14" fill="#202124">branch-pc</text>
+<text class="t" x="110" y="381.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="normal">branch-pc</tspan></text>
 <text class="t" x="670" y="381.2" font-size="12" fill="#5B626C" text-anchor="end">支店</text>
 <path d="M49,402 H687 V422 a7,7 0 0 1 -7,7 H56 a7,7 0 0 1 -7,-7 Z" fill="#F5F6F8"/>
 <text class="t" x="65" y="420.2" font-size="12" fill="#5B626C">Enter で 2 台に順番に接続 (Windows Hello は 2 回)　↑↓ と Del で外す</text>
 <text class="t" x="48" y="466.55" font-size="13" fill="#202124" font-weight="bold">セッション一覧</text>
 <rect x="48" y="478" width="640" height="196" rx="8" fill="#FFFFFF" stroke="#9AA7B8" stroke-width="1" filter="url(#sh)"/>
 <path d="M66,496 l6,6 l-6,6" fill="none" stroke="#2563A8" stroke-width="2"/>
-<text class="t" x="88" y="508.3" font-size="18" fill="#202124">list session</text>
-<line x1="179.54" y1="492" x2="179.54" y2="512" stroke="#111111" stroke-width="1"/>
+<text class="t" x="88" y="508.3" xml:space="preserve"><tspan font-size="18" fill="#202124" font-weight="normal">list session</tspan><tspan font-size="18" fill="#111111" font-weight="normal">|</tspan></text>
 <line x1="49" y1="526" x2="687" y2="526" stroke="#E3E6EA" stroke-width="1"/>
 <rect x="54" y="532" width="628" height="34" rx="5" fill="#E6EEF9"/>
 <rect x="54" y="540" width="3" height="18" fill="#2563A8"/>
 <rect x="68" y="544" width="10" height="10" rx="2" fill="#E48E8B"/>
-<text class="t" x="86" y="553.9" font-size="14" fill="#202124">web01</text>
-<text class="t" x="133.2" y="553.2" font-size="12" fill="#5B626C">admin</text>
+<text class="t" x="86" y="553.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="normal">web01</tspan><tspan font-size="12" fill="#5B626C" font-weight="normal">  admin</tspan></text>
 <text class="t" x="670" y="553.2" font-size="12" fill="#5B626C" text-anchor="end">09:12 から・メイン</text>
 <rect x="68" y="580" width="10" height="10" rx="2" fill="#E4DB8B"/>
-<text class="t" x="86" y="589.9" font-size="14" fill="#202124">test-win11</text>
-<text class="t" x="159.1" y="589.2" font-size="12" fill="#5B626C">test</text>
+<text class="t" x="86" y="589.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="normal">test-win11</tspan><tspan font-size="12" fill="#5B626C" font-weight="normal">  test</tspan></text>
 <text class="t" x="670" y="589.2" font-size="12" fill="#5B626C" text-anchor="end">09:40 から・メイン</text>
 <rect x="68" y="616" width="10" height="10" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
-<text class="t" x="86" y="625.9" font-size="14" fill="#202124">home-pc</text>
-<text class="t" x="144.68" y="625.2" font-size="12" fill="#5B626C">me</text>
+<text class="t" x="86" y="625.9" xml:space="preserve"><tspan font-size="14" fill="#202124" font-weight="normal">home-pc</tspan><tspan font-size="12" fill="#5B626C" font-weight="normal">  me</tspan></text>
 <text class="t" x="670" y="625.2" font-size="12" fill="#5B626C" text-anchor="end">10:02 から・別のウィンドウ</text>
 <path d="M49,646 H687 V666 a7,7 0 0 1 -7,7 H56 a7,7 0 0 1 -7,-7 Z" fill="#F5F6F8"/>
 <text class="t" x="65" y="664.2" font-size="12" fill="#5B626C">Enter で切り替え　右クリックで切断など　Esc 閉じる</text>

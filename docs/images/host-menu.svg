@@ -9,7 +9,7 @@
 <rect x="238.5" y="32.5" width="23" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
 <text class="t" x="250" y="47.55" font-size="13" fill="#333" text-anchor="middle">«</text>
 <rect x="34.5" y="32.5" width="108.96" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
-<text class="t" x="88.98" y="47.2" font-size="12" fill="#333" text-anchor="middle">セッション一覧 5</text>
+<text class="t" x="88.98" y="47.2" font-size="12" fill="#333" text-anchor="middle">セッション一覧 3</text>
 <rect x="36.5" y="65.5" width="225" height="21" rx="5" fill="#FBEBC0" stroke="#D5C8A3" stroke-width="1"/>
 <path d="M250.0,70.0 L251.6,73.8 L255.7,74.1 L252.6,76.8 L253.5,80.9 L250.0,78.7 L246.5,80.9 L247.4,76.8 L244.3,74.1 L248.4,73.8 Z" fill="#E0A100" stroke="#B98500" stroke-width="1"/>
 <text class="t" x="45" y="79.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
