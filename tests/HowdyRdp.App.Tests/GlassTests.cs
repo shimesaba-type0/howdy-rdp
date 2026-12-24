@@ -104,7 +104,10 @@ public class GlassTests
 
         // 帯の何もないところは、上の端から下の端まで、タイトル バーと同じ素材の色 (ガラスの範囲が帯より狭いと、黒か白が残る)
         var glass = bands.Image[2, top.Height / 2];
-        var spring = main.Get<ToolStripStatusLabel>("_status").Bounds.Left + 4;
+        var status = main.Get<ToolStripStatusLabel>("_status");
+        TestLog.Write($"[すりガラス] {when}: 中 {main.ClientSize}、上 {top.Bounds}、下 {bottom.Bounds}、下の帯: {string.Join("、", bottom.Items.Cast<ToolStripItem>().Select(i => $"{i.Text} {i.Placement} {i.Bounds}"))}");
+        Assert.Equal(ToolStripItemPlacement.Main, status.Placement); // 知らせの文字を出すところ
+        var spring = status.Bounds.Left + 4;
         foreach (var (where, x, y) in new[]
         {
             ("上の帯の上の端", 2, top.Top),
@@ -129,8 +132,22 @@ public class GlassTests
         }
 
         // 一覧と詳細。枠だけなら、いつもと同じ。全面なら、白い地だけが薄くなる
-        var bars = main.All<Control>().Where(c => c.Visible && c.Width - c.ClientSize.Width > main.LogicalToDeviceUnits(10) && c.Height > 0 && c is not Form)
-            .Select(c => new Rectangle(main.PointToClient(c.PointToScreen(new Point(c.ClientSize.Width, 0))), new Size(c.Width - c.ClientSize.Width, c.ClientSize.Height))).ToList();
+        var bars = new List<Rectangle>(); // スクロール バーは Windows が描くので、不透明のまま
+        foreach (var c in main.All<Control>().Where(c => c.Visible && c is not Form))
+        {
+            var (across, down) = (c.Width - c.ClientSize.Width, c.Height - c.ClientSize.Height);
+            var origin = main.PointToClient(c.PointToScreen(Point.Empty));
+            if (across > main.LogicalToDeviceUnits(10))
+            {
+                bars.Add(new Rectangle(origin.X + c.ClientSize.Width, origin.Y, across, c.Height));
+            }
+
+            if (down > main.LogicalToDeviceUnits(10))
+            {
+                bars.Add(new Rectangle(origin.X, origin.Y + c.ClientSize.Height, c.Width, down));
+            }
+        }
+
         var content = Rectangle.FromLTRB(1, top.Bottom + 1, main.ClientSize.Width - 1, bottom.Top - 1);
         problems.AddRange(Compare("枠だけ: 一覧と詳細", bands.Image, plain.Image, content, (_, _, c) => c));
         problems.AddRange(Compare("全面: 一覧と詳細", full.Image, plain.Image, content, (x, y, c) => bars.Any(b => b.Contains(x, y)) ? c : OnGlass(c, glass)));
@@ -224,8 +241,8 @@ public class GlassTests
     {
         area = Rectangle.Inflate(area, -scale.LogicalToDeviceUnits(3), -scale.LogicalToDeviceUnits(3));
         var (a, u) = (actual.Ink(area), usual.Ink(area));
-        var allowed = scale.LogicalToDeviceUnits(6);
-        if (a.Count < 5 || Math.Abs(a.Left - u.Left) > allowed || Math.Abs(a.Right - u.Right) > allowed)
+        var allowed = scale.LogicalToDeviceUnits(6) + (area.Width / 20); // ガラスの上の文字は、いつもより 1 割ほど幅が広くなることがある
+        if (a.Count < 5 || a.Count < u.Count / 2 || Math.Abs(a.Left - u.Left) > allowed || Math.Abs(a.Right - u.Right) > allowed)
         {
             yield return $"{name}: 文字が違います (ガラス {a}、いつも {u})";
         }
@@ -248,7 +265,9 @@ public class GlassTests
             bitmap.UnlockBits(bits);
         }
 
-        public Color this[int x, int y] => Color.FromArgb(_data[((y + _above) * _width) + x]);
+        public Color this[int x, int y] => x >= 0 && x < _width && y >= -_above && ((y + _above) * _width) + x < _data.Length
+            ? Color.FromArgb(_data[((y + _above) * _width) + x])
+            : throw new ArgumentOutOfRangeException(nameof(x), $"({x}, {y}) は、写した範囲 (幅 {_width}、点 {_data.Length}) の外です");
 
         public static Pixels Of(Form form)
         {

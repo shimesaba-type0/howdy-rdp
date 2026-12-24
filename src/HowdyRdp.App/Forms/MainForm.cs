@@ -96,7 +96,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             }
         };
 
-        Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧 (すりガラスの試作)";
+        Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Ui.SetAppIcon(this);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
