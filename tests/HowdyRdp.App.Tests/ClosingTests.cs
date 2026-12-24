@@ -20,23 +20,23 @@ public sealed class RdpTheoryAttribute : TheoryAttribute
 }
 
 /// <summary>
-/// 接続を閉じても、howdy-rdp が固まらないこと。つないで閉じるのを、閉じ方と待つ長さを変えて繰り返す。
+/// 接続を閉じても、howdy-rdp が固まらないこと。閉じ方ごとに、つないで閉じる。
 /// </summary>
 /// <remarks>
 /// たまにしか起きない不具合を直したときは、確かめる回数を、直す前に失敗した割合 p から先に決める。
 /// 0 回の失敗で「直った」と 95 % 言える回数は n = ln(0.05) ÷ ln(1 − p)。1 % なら 299 回、4 % なら 74 回、毎回なら数回。
 /// 直し方を変えない限り、それ以上は繰り返さない。固まるのを直したとき (2026-12) は、デスクトップが 447 回に 6 回 (1.3 %) だったので、
-/// 要るのは 222 回。ふだんのテストは元に戻っていないかを見るだけなので、閉じ方ごとに 4 回にしている
-/// (閉じてすぐ破棄していないことも見るので、直す前の形に戻すと 1 回目で失敗する)。
+/// 要るのは 222 回。ふだんは、どのテストも変更 1 つにつき 1 回でよい
+/// (閉じてすぐ破棄していないことも見るので、直す前の形に戻すと、その 1 回で失敗する)。
 /// 数えるときだけ、環境変数 HOWDY_RDP_TEST_CLOSES で増やす。
 /// </remarks>
 public class ClosingTests(ITestOutputHelper output)
 {
     /// <summary>1 つのテストで、つないで閉じる回数。</summary>
-    private static readonly int Times = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_CLOSES"), out var n) ? n : 4;
+    private static readonly int Times = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_CLOSES"), out var n) ? n : 1;
 
     /// <summary>閉じるまで待つ長さ (ログオンしてからのミリ秒)。回ごとに順に使う。</summary>
-    private static readonly int[] Waits = [0, 300, 1000, 2500];
+    private static readonly int[] Waits = [1000, 0, 300, 2500];
 
     /// <summary>デスクトップの接続。Ask は確認の画面に答えて、Now は確認なしで閉じる。</summary>
     [RdpTheory]
@@ -94,9 +94,9 @@ public class ClosingTests(ITestOutputHelper output)
                     }
                 }
 
-                var wait = Waits[i % Waits.Length];
+                var wait = way == "LoggingIn" ? 100 * (i % 4) : Waits[i % Waits.Length];
                 await Task.Delay(wait);
-                if (way == "Connecting" && wait == Waits[^1])
+                if (way == "Connecting" && i == 0)
                 {
                     // 証明書の警告が出ているときに閉じるのも、必ず 1 回は試す
                     await Howdy.Until(() => Desktop.Dialogs().Count > 0, "証明書の警告が出た状態", 20);
@@ -131,7 +131,7 @@ public class ClosingTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// howdy-rdp を終了すると、固まらずにプロセスが終わる。QuitDesktop と QuitApps は接続したまま、QuitAfterClosing はタブを閉じてすぐ、
+    /// howdy-rdp を終了すると、固まらずにプロセスが終わる。QuitDesktop と QuitApps は接続したまま、QuitAfterClosing はタブを閉じて片付けを待っている間、
     /// WindowsShutdown は接続したまま Windows の終了の知らせを受けたとき (確認の画面を出して Windows の終了を止めないことも見る)。
     /// </summary>
     [RdpTheory]

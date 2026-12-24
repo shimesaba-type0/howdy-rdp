@@ -158,7 +158,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        // Windows の終了やサインアウトでは聞かない (聞くと、Windows の終了がここで止まる)
+        // 聞くのは、使う人が閉じたときだけ。Windows の終了やサインアウト、タスク マネージャーからの終了では聞かない (聞くと、そこで止まる)
         var active = _windows.Sessions.Count(s => s.IsConnected);
         if (e.CloseReason == CloseReason.UserClosing && active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
         {

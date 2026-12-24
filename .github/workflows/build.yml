@@ -162,10 +162,8 @@ jobs:
             filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
           - part: idle
             filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: close-desktop
-            filter: FullyQualifiedName~ClosingTests.ClosingADesktop
-          - part: close-others
-            filter: FullyQualifiedName~ClosingTests&FullyQualifiedName!~ClosingTests.ClosingADesktop
+          - part: close
+            filter: FullyQualifiedName~ClosingTests
           - part: app-only
             filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
     steps:
