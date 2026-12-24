@@ -42,8 +42,21 @@ public class Windows11TargetTests
             watch.Start();
             var session = await ConnectAsync(app, host, null, appOnly: false);
             await Howdy.Until(() => RemoteSide.Find(host.UserName)?.Display == session.ClientSize, () => $"接続先の画面が {session.ClientSize} の状態 (今は {RemoteSide.Find(host.UserName)?.Display})", 30);
+            var closing = System.Diagnostics.Stopwatch.StartNew();
             app.Windows.Close(session, ask: false);
-            await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
+            TestLog.Write($"[Windows 11] 閉じるのに {closing.ElapsedMilliseconds} ms");
+            await Howdy.Until(() =>
+            {
+                var asking = System.Diagnostics.Stopwatch.StartNew();
+                var gone = RemoteSide.Find(host.UserName) is { Disconnected: true };
+                if (asking.ElapsedMilliseconds > 500)
+                {
+                    TestLog.Write($"[Windows 11] 接続先の様子を聞くのに {asking.ElapsedMilliseconds} ms");
+                }
+
+                return gone;
+            }, "接続先で切断された状態", 20);
+            TestLog.Write("[Windows 11] 接続先で切断された");
         }, hosts => hosts.Upsert(host), Passwords(host));
         watch.Dispose();
         Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");

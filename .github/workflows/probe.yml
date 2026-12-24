@@ -1,0 +1,74 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-v6m3un]
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  ui-tests:
+    name: probe11
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    env:
+      PART: windows-11
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+          architecture: x64 # ARM 版の Windows でも、製品と同じ x64 で動かす
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild.exe が見つかりません" }
+          & $msbuild tests/HowdyRdp.App.Tests/HowdyRdp.App.Tests.csproj -restore -t:Build -nologo -v:minimal -p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Set up a loopback RDP target
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
+
+      # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
+      # (サインアウトではないので、このジョブは動き続ける)。
+      - name: Disconnect the console (Windows 11)
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/disconnect-console.ps1
+
+      - name: Test (windows and real RDP)
+        env:
+          HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
+          HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
+        shell: pwsh
+        run: |
+          foreach ($i in 1..12) {
+            dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "FullyQualifiedName~Windows11TargetTests.Desktop_Opens" | Select-String 'Passed!|Failed!|秒止ま'
+          }
+          exit 0
+
+      - name: What happened
+        if: always()
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8 -ErrorAction SilentlyContinue
+          foreach ($log in 'LocalSessionManager', 'RemoteConnectionManager') {
+            Get-WinEvent -LogName "Microsoft-Windows-TerminalServices-$log/Operational" -MaxEvents 60 -ErrorAction SilentlyContinue |
+              Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $log $($_.Id) $(($_.Message -split "`r?`n" | Where-Object { $_ }) -join ' / ')" }
+          }
+
+      # テスト中の画面の写真 (失敗したときに見る)。
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-test-shots-probe11
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: ignore
+          retention-days: 7
+

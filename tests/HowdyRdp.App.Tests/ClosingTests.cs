@@ -233,9 +233,18 @@ internal sealed class FreezeWatch : IDisposable
 
     private void Watch()
     {
+        var stalled = 0L;
         while (!_stop.IsCancellationRequested)
         {
             var stall = Environment.TickCount64 - Interlocked.Read(ref _last);
+
+            // いつ止まったかが分かるように、1 秒を超えて止まって、また動いたら書いておく
+            if (stall < stalled && stalled > 1000)
+            {
+                TestLog.Write($"[画面] ここまで {stalled / 1000.0:0.0} 秒止まっていた");
+            }
+
+            stalled = stall;
             if (stall > Interlocked.Read(ref _longest))
             {
                 Interlocked.Exchange(ref _longest, stall);

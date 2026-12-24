@@ -310,7 +310,7 @@ public class SessionWindowTests
         {
             _rdp = session.Get<object>("_rdp");
             _event = _rdp.GetType().GetEvent("OnRemoteDesktopSizeChange") ?? throw new MissingMemberException("OnRemoteDesktopSizeChange");
-            _handler = Delegate.CreateDelegate(_event.EventHandlerType!, this, nameof(Changed));
+            _handler = Delegate.CreateDelegate(_event.EventHandlerType!, this, GetType().GetMethod(nameof(Changed), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!);
             _event.AddEventHandler(_rdp, _handler);
         }
 
