@@ -22,6 +22,7 @@ internal sealed class Howdy
 {
     private static readonly Lock InitLock = new();
     private static bool _initialized;
+    private static string? _stuck;
 
     private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings)
     {
@@ -53,6 +54,12 @@ internal sealed class Howdy
         int timeoutSeconds = 240,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
+        if (_stuck is { } stuck)
+        {
+            // 止まった画面が残っていると、あとのテストの結果は信用できない
+            throw new InvalidOperationException($"前のテスト ({stuck}) が止まったままなので、動かしませんでした。");
+        }
+
         var errors = new ConcurrentQueue<Exception>();
         TestLog.Write($"{name}: 始め");
         var thread = new Thread(() =>
@@ -77,7 +84,15 @@ internal sealed class Howdy
                 finally
                 {
                     TestLog.Write($"{name}: 片付け");
-                    await CloseEverythingAsync();
+                    try
+                    {
+                        await CloseEverythingAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Enqueue(ex);
+                    }
+
                     TestLog.Write($"{name}: 終わり");
                     context.ExitThread();
                 }
@@ -91,6 +106,7 @@ internal sealed class Howdy
         if (!thread.Join(TimeSpan.FromSeconds(timeoutSeconds)))
         {
             Desktop.Shot($"時間切れ-{name}");
+            _stuck = name;
             var first = errors.TryPeek(out var cause) ? $"先に起きた失敗: {cause.Message}。" : "";
             throw new TimeoutException($"{timeoutSeconds} 秒で終わりませんでした。{first}出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}");
         }
@@ -197,14 +213,17 @@ internal sealed class Howdy
     // ---- 待つ ----
 
     /// <summary>条件がそろうまで待つ。そろわなければ、何を待っていたかを付けて失敗にする。</summary>
-    public static async Task Until(Func<bool> condition, string what, int seconds = 10)
+    public static Task Until(Func<bool> condition, string what, int seconds = 10) => Until(condition, () => what, seconds);
+
+    /// <param name="what">待っていたもの。失敗したときに読むので、そのときの値を入れられる。</param>
+    public static async Task Until(Func<bool> condition, Func<string> what, int seconds = 10)
     {
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
         while (!condition())
         {
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"{seconds} 秒待っても、{what} になりませんでした。出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}");
+                throw new TimeoutException($"{seconds} 秒待っても、{what()} になりませんでした。出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}");
             }
 
             await Task.Delay(50);
@@ -274,10 +293,14 @@ internal sealed class Howdy
             session = SessionOf(host, appOnly);
 
             // 接続先の確認の画面 (証明書を自分で作ったものなので出る)。使う人と同じように「はい」を押す
-            foreach (var dialog in Desktop.Dialogs().Where(answered.Add))
+            // 出た直後でボタンがまだないこともあるので、押せるまで見に行く
+            foreach (var dialog in Desktop.Dialogs().Where(d => !answered.Contains(d)))
             {
-                var pressed = Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)", "Connect", "接続");
-                TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → {(pressed ? "はい" : "押すボタンがない")}");
+                if (Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)"))
+                {
+                    answered.Add(dialog);
+                    TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → はい");
+                }
             }
 
             if (session is { IsActive: false, LastDisconnectReason: not 0 })

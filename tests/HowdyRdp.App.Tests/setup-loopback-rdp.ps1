@@ -32,16 +32,6 @@ foreach ($i in 1..30) {
 }
 if (-not $listening) { throw 'リモート デスクトップ (3389) が受け付けを始めませんでした。' }
 
-# 接続先の証明書は自分で作ったものなので、ふつうは確認の画面が出る。
-# 「今後確認しない」を選んだのと同じように、この証明書を覚えさせておく。
-$thumb = (Get-CimInstance -Namespace root\cimv2\TerminalServices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-Tcp'").SSLCertificateSHA1Hash
-"証明書: $thumb"
-foreach ($address in '127.0.0.2', '127.0.0.3') {
-    $key = "HKCU:\Software\Microsoft\Terminal Server Client\Servers\$address"
-    New-Item $key -Force | Out-Null
-    New-ItemProperty $key -Name CertHash -PropertyType Binary -Value ([Convert]::FromHexString($thumb)) -Force | Out-Null
-}
-
 # 1920 × 1080 にする (既定の 1024 × 768 では、セッションのウィンドウが入らない)。
 Add-Type -TypeDefinition @'
 using System;

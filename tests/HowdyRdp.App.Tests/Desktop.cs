@@ -96,6 +96,8 @@ internal static class Desktop
         await Task.Delay(150);
     }
 
+    public static bool IsFront(Form form) => GetForegroundWindow() == form.Handle;
+
     /// <summary>画面に見えているとおりに、部品のところを写す。</summary>
     public static Bitmap Capture(Control control) => Capture(control.RectangleToScreen(control.ClientRectangle));
 

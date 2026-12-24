@@ -33,7 +33,7 @@ public class WindowTests
         hosts.Upsert(_inOther);
     }
 
-    [Fact]
+    [UiFact]
     public void ToolbarButton_OpensAnEmptySessionWindow_AndOnlyOne()
     {
         using var dir = new TempDir();
@@ -53,11 +53,12 @@ public class WindowTests
 
             // もう一度押しても、2 枚目は開かず、同じウィンドウが前に出る
             await app.ClickToolAsync("セッションのウィンドウ");
+            await Howdy.Until(() => Desktop.IsFront(form), "セッションのウィンドウが前に出た状態");
             Assert.Same(form, Assert.Single(Howdy.SessionForms));
         }, Seed);
     }
 
-    [Fact]
+    [UiFact]
     public void TreeWidth_DraggedWithTheMouse_IsRememberedAfterRestart()
     {
         using var dir = new TempDir();
@@ -96,7 +97,7 @@ public class WindowTests
         });
     }
 
-    [Fact]
+    [UiFact]
     public void ClickingAGroupBand_HidesItsRows_AndClickingAgainShowsThem()
     {
         using var dir = new TempDir();
@@ -123,7 +124,7 @@ public class WindowTests
         }, Seed);
     }
 
-    [Fact]
+    [UiFact]
     public void GroupSettings_ShowTheirSource_InGroupsHostEditAndDetail()
     {
         using var dir = new TempDir();
@@ -172,8 +173,10 @@ public class WindowTests
             // 14: 詳細に、どこの設定かと大きさ。値が変わると、画面に描かれる行も変わる
             await app.SelectInListAsync(_inOther);
             Assert.Equal("全体の既定値 (1920 × 1080)", DetailText(app));
+            var before = DetailRow(app);
             await app.SelectInListAsync(_inChild);
             Desktop.Shot("14-詳細");
+            Assert.NotEqual(before, DetailRow(app));
             Assert.Equal("グループ「九州」の設定 (1600 × 900)", DetailText(app));
             AssertDetailFits(app);
 
@@ -208,7 +211,21 @@ public class WindowTests
         Assert.True(ItemOf(list, group).Selected);
     }
 
-    private static string DetailText(Howdy app) => app.Main.All<HostDetailPanel>().Single().Detail!.RdpText;
+    /// <summary>詳細の、描く部品が持っている文字。</summary>
+    private static string DetailText(Howdy app) => app.Main.All<HostDetailPanel>().Single().Part("DetailBody").Get<HostDetail>("_detail").RdpText;
+
+    /// <summary>詳細の「接続の設定」の行 (上から 2 行目) の、画面に出ている絵。</summary>
+    private static string DetailRow(Howdy app)
+    {
+        var body = app.Main.All<HostDetailPanel>().Single().Part("DetailBody");
+        body.Update();
+        int S(int v) => body.LogicalToDeviceUnits(v);
+        var row = new Rectangle(S(18), body.Get<int>("_infoTop") + S(25), body.Width - S(36), S(18));
+        using var shot = Desktop.Capture(body.RectangleToScreen(row));
+        using var png = new MemoryStream();
+        shot.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png.ToArray()));
+    }
 
     /// <summary>詳細の「接続の設定」の行に、文字が切れずに入る幅があるか。</summary>
     private static void AssertDetailFits(Howdy app)

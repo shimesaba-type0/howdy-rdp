@@ -14,9 +14,24 @@ public sealed class RdpFactAttribute : FactAttribute
 {
     public RdpFactAttribute()
     {
-        if (!Target.Ready)
+        // GitHub Actions では飛ばさない (用意ができていなければ、飛ばさずに失敗にする)
+        if (!Target.Ready && !UiFactAttribute.OnActions)
         {
             Skip = "接続先が用意されていません (GitHub Actions でだけ動かします)。";
+        }
+    }
+}
+
+/// <summary>本物のマウスを動かして画面を使うテスト。手元の PC では、使っている人のマウスを奪うので飛ばす。</summary>
+public sealed class UiFactAttribute : FactAttribute
+{
+    public static bool OnActions { get; } = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+
+    public UiFactAttribute()
+    {
+        if (!OnActions)
+        {
+            Skip = "本物のマウスを動かすので、GitHub Actions でだけ動かします。";
         }
     }
 }
@@ -35,6 +50,11 @@ internal static class Target
 
     public static HostEntry Host(int number, HostGroup? group = null, string? color = null)
     {
+        if (!Ready)
+        {
+            throw new InvalidOperationException("接続先が用意されていません (setup-loopback-rdp.ps1 の結果が届いていません)。");
+        }
+
         var app = new RemoteAppEntry { Name = "テスト用のアプリ", Path = App };
         return new HostEntry
         {
@@ -221,7 +241,7 @@ public class DesktopConnectionTests
             await new TreeDriver(form).DoubleClickAsync(inherits);
             var session = await app.ConnectedAsync(inherits);
             Desktop.Shot("15-グループの大きさ");
-            await Howdy.Until(() => RemoteSide.Find(inherits.UserName)?.Display == new Size(1280, 720), $"接続先の画面が 1280 × 720 の状態 (今は {RemoteSide.Find(inherits.UserName)?.Display})");
+            await Howdy.Until(() => RemoteSide.Find(inherits.UserName)?.Display == new Size(1280, 720), () => $"接続先の画面が 1280 × 720 の状態 (今は {RemoteSide.Find(inherits.UserName)?.Display})");
             Assert.Equal(new Size(1280, 720), session.ClientSize);
             form.CloseAll();
             await Task.Delay(500);
@@ -231,7 +251,7 @@ public class DesktopConnectionTests
             var detail = app.Main.All<HostDetailPanel>().Single();
             await Desktop.ClickAsync(detail.Part("ConnectButton"));
             session = await app.ConnectedAsync(second);
-            await Howdy.Until(() => RemoteSide.Find(second.UserName)?.Display == new Size(1366, 768), $"接続先の画面が 1366 × 768 の状態 (今は {RemoteSide.Find(second.UserName)?.Display})");
+            await Howdy.Until(() => RemoteSide.Find(second.UserName)?.Display == new Size(1366, 768), () => $"接続先の画面が 1366 × 768 の状態 (今は {RemoteSide.Find(second.UserName)?.Display})");
             Assert.Equal(new Size(1366, 768), session.ClientSize);
         }, hosts =>
         {

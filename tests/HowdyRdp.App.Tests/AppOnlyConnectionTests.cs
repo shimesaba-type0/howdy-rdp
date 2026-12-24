@@ -87,6 +87,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             await Task.Delay(1000);
             var frame = frames[window].Handle;
             Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
+            AssertColored(Desktop.BoundsOf(window));
 
             // 窓の位置と枠の位置を、別のスレッドで細かく測りながら、タイトル バーをマウスで引く
             var start = Desktop.BoundsOf(window);
@@ -96,10 +97,10 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             await Task.Delay(300);
             var grip = new Point(start.Left + (start.Width / 2), start.Top + 12);
             await Desktop.DragAsync(grip, new Point(grip.X + 300, grip.Y + 180), steps: 90, stepMs: 12);
-            Desktop.Shot("03-動かしたあとの枠");
             await Task.Delay(500);
             stop.Cancel();
             var (samples, moves, longest) = await measuring;
+            Desktop.Shot("03-動かしたあとの枠");
             var end = Desktop.BoundsOf(window);
             output.WriteLine($"窓: {start} → {end}。測った回数 {samples}、窓が動いた回数 {moves}、枠が遅れていた時間の最長 {longest.TotalMilliseconds:0} ms");
             TestLog.Write($"[枠の遅れ] {start} → {end} / 測定 {samples} 回 / 窓の移動 {moves} 回 / 最長 {longest.TotalMilliseconds:0} ms");
@@ -107,6 +108,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             Assert.True(end.X - start.X > 200, $"窓が動いていません ({start} → {end})。");
             Assert.True(moves >= 10, $"窓が動いた回数が少なすぎて、測れていません ({moves} 回)。");
             Assert.Equal(end, Desktop.RawBoundsOf(frame));
+            AssertColored(end);
 
             // 直す前は 200 ms おきに合わせていた。その半分より短ければ、動きの知らせで合わせている
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
@@ -189,6 +191,19 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         await Howdy.Until(() => menu.Visible, "「アプリを開く」のメニューが出た状態");
         await Desktop.ClickAsync(menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text!.StartsWith("サインアウト", StringComparison.Ordinal)));
         return await Howdy.Answer(ok);
+    }
+
+    /// <summary>窓の四辺に、ホストの色の線が画面に出ているか。</summary>
+    private static void AssertColored(Rectangle window)
+    {
+        var color = ColorTranslator.FromHtml("#C0392B");
+        using var shot = Desktop.Capture(window);
+        var (w, h) = (shot.Width, shot.Height);
+        Assert.True(Desktop.Count(shot, new Rectangle(0, 0, w, 1), color) > w * 0.9, "上の枠の色が出ていません。");
+        Assert.True(Desktop.Count(shot, new Rectangle(0, h - 1, w, 1), color) > w * 0.9, "下の枠の色が出ていません。");
+        Assert.True(Desktop.Count(shot, new Rectangle(0, 0, 1, h), color) > h * 0.9, "左の枠の色が出ていません。");
+        Assert.True(Desktop.Count(shot, new Rectangle(w - 1, 0, 1, h), color) > h * 0.9, "右の枠の色が出ていません。");
+        Assert.Equal(0, Desktop.Count(shot, new Rectangle(w / 4, h / 4, w / 2, h / 2), color));
     }
 
     /// <summary>今出ている右クリックのメニュー。</summary>
