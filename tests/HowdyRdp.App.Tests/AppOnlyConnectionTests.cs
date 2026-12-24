@@ -124,6 +124,42 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     }
 
     [RdpFact]
+    public void ColorFrame_StaysUnderOtherWindows_AndShowsOnATopmostWindow()
+    {
+        var host = Target.Host(1, color: "#C0392B");
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        using var other = new OtherApp();
+        Howdy.Run(dir, async app =>
+        {
+            var session = await OpenAppAsync(app, host);
+            var window = RemoteAppWindows.Find()[0];
+            Desktop.Front(window);
+            await AssertColoredAsync(window);
+
+            // ほかのアプリの窓を前に出してアプリの窓に重ねると、枠はその窓の上には出ない
+            var cover = await other.FrontAsync();
+            var bounds = Desktop.BoundsOf(window);
+            Desktop.Move(cover, new Point(bounds.Left - 40, bounds.Top - 40));
+            await Task.Delay(1000);
+            Desktop.Shot("03-ほかの窓を重ねた枠");
+            var overlap = Rectangle.Intersect(bounds, Rectangle.Inflate(Desktop.BoundsOf(cover), -12, -12));
+            Assert.True(overlap.Width > 50 && overlap.Height > 50, $"窓が重なっていません ({bounds} と {Desktop.BoundsOf(cover)})。");
+            using (var shot = Desktop.Capture(overlap))
+            {
+                Assert.Equal(0, Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#C0392B")));
+            }
+
+            // 「常に手前」のアプリの窓でも、枠が見える
+            Desktop.SetTopmost(window, true);
+            await AssertColoredAsync(window);
+            Desktop.SetTopmost(window, false);
+            await DisconnectAsync(session);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+        RemoteSide.SignOut(host.UserName);
+    }
+
+    [RdpFact]
     public void SignOut_TellsHowToKeepTheApps_AndCancelKeepsThem()
     {
         var host = Target.Host(1);
@@ -217,7 +253,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     }
 
     /// <summary>今出ている右クリックのメニュー。</summary>
-    private static ContextMenuStrip? OpenMenu(string withItem) => Desktop.Windows()
+    internal static ContextMenuStrip? OpenMenu(string withItem) => Desktop.Windows()
         .Select(Control.FromHandle)
         .OfType<ContextMenuStrip>()
         .FirstOrDefault(m => m.Items.Cast<ToolStripItem>().Any(i => i.Text == withItem));

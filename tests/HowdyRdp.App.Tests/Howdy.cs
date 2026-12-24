@@ -319,6 +319,15 @@ internal sealed class Howdy
         await Until(() => list.SelectedHost?.Id == host.Id, $"一覧で {host.Title} が選ばれた状態");
     }
 
+    /// <summary>ホスト一覧で、そのホストの行を右クリックする。</summary>
+    public async Task RightClickInListAsync(HostEntry host)
+    {
+        var list = Main.All<HostListBox>().Single();
+        var index = Enumerable.Range(0, list.Items.Count).Single(i => list.Items[i] is HostItemRow row && row.Host.Id == host.Id);
+        var rect = list.GetItemRectangle(index);
+        await Desktop.ClickAsync(list, new Point(rect.Left + 40, rect.Top + (rect.Height / 2)), button: MouseButtons.Right);
+    }
+
     // ---- コマンド入力欄 ----
 
     /// <summary>出ているコマンド入力欄。出ていなければ null。</summary>

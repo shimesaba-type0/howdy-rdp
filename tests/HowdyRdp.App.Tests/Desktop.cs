@@ -69,6 +69,17 @@ internal static class Desktop
         return ClickAsync(strip, new Point(item.Bounds.Left + (item.Bounds.Width / 2), item.Bounds.Top + (item.Bounds.Height / 2)));
     }
 
+    /// <summary>画面のその点を押す (リモートの画面のように、中が別のところで動いている部品に使う)。</summary>
+    public static async Task ClickScreenAsync(Point screen)
+    {
+        SetCursor(screen);
+        await Task.Delay(100);
+        Send(MouseLeftDown);
+        Send(MouseLeftUp);
+        _lastClick = DateTime.UtcNow;
+        await Task.Delay(300);
+    }
+
     /// <summary>画面の点から点へ、左ボタンを押したまま動かす。</summary>
     public static async Task DragAsync(Point from, Point to, int steps = 30, int stepMs = 15)
     {
@@ -262,6 +273,12 @@ internal static class Desktop
         SetForegroundWindow(hwnd);
     }
 
+    /// <summary>窓を動かす (大きさと前後はそのまま)。</summary>
+    public static void Move(IntPtr hwnd, Point to) => SetWindowPos(hwnd, IntPtr.Zero, to.X, to.Y, 0, 0, 0x0001 | 0x0004 | 0x0010);
+
+    /// <summary>「常に手前に表示」にする・やめる。</summary>
+    public static void SetTopmost(IntPtr hwnd, bool topmost) => SetWindowPos(hwnd, topmost ? -1 : -2, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+
     private static void SetCursor(Point p) => SetCursorPos(p.X, p.Y);
 
     private static void Send(uint flags) => mouse_event(flags, 0, 0, 0, IntPtr.Zero);
@@ -285,6 +302,9 @@ internal static class Desktop
         public int Right;
         public int Bottom;
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using HowdyRdp.App.Forms;
 using HowdyRdp.Core.Commands;
@@ -215,32 +214,6 @@ public class CommandBarTests
     {
         await Desktop.ClickAsync(form.All<Button>().Single(b => b.DialogResult == DialogResult.OK));
         await Howdy.Until(() => form.IsDisposed || !form.Visible, "設定の画面が閉じた状態");
-    }
-
-    /// <summary>howdy-rdp ではない、ほかのアプリの窓 (文字コード表)。</summary>
-    private sealed class OtherApp : IDisposable
-    {
-        private readonly Process _process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = false })!;
-
-        public async Task<IntPtr> FrontAsync()
-        {
-            await Howdy.Until(() =>
-            {
-                _process.Refresh();
-                return _process.MainWindowHandle != IntPtr.Zero;
-            }, "ほかのアプリの窓が出た状態");
-            var window = _process.MainWindowHandle;
-            Desktop.Front(window);
-            await Howdy.Until(() => Desktop.Foreground == window, "ほかのアプリが前に出た状態");
-            await Task.Delay(300);
-            return window;
-        }
-
-        public void Dispose()
-        {
-            _process.Kill();
-            _process.Dispose();
-        }
     }
 
     /// <summary>ほかのアプリが Ctrl + Alt + キー を先に使っている状態 (別のスレッドで登録する)。</summary>
