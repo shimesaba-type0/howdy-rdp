@@ -273,7 +273,17 @@ public sealed class HostRepository : IDisposable
         }
 
         host.Favorite = favorite;
-        Save();
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            // 保存できなかったら戻す (次に起動したとき消える星を見せない)
+            host.Favorite = !favorite;
+            throw;
+        }
+
         return true;
     }
 
