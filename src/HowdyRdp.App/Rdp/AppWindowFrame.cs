@@ -20,7 +20,10 @@ internal sealed class AppWindowFrame : Form
     private const int GwlpHwndParent = -8;
     private const uint LwaAlpha = 0x2;
     private const int DwmwaExtendedFrameBounds = 9;
+    private const uint GwHwndPrev = 3;
     private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoOwnerZOrder = 0x0200;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpShowWindow = 0x0040;
@@ -120,11 +123,33 @@ internal sealed class AppWindowFrame : Form
                 SetWindowPos(Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SwpNoZOrder | SwpNoActivate | SwpShowWindow);
                 _shown = true;
             }
+
+            KeepAboveTarget();
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or ObjectDisposedException or Win32Exception or InvalidOperationException)
         {
             // 枠が出ないだけ (アプリの窓はそのまま使える)
         }
+    }
+
+    /// <summary>
+    /// 枠がアプリの窓の後ろに回っていたら、すぐ前に戻す。
+    /// 「持たれた」窓はふつう持ち主より前に出るが、リモートのアプリの窓は RDP コントロールが重なりを決めていて、
+    /// 出たばかりのときなどに枠の前へ出てしまうことがある (枠は動いているのに見えない)。
+    /// </summary>
+    private void KeepAboveTarget()
+    {
+        var above = GetWindow(Target, GwHwndPrev);
+        for (var hwnd = above; hwnd != IntPtr.Zero; hwnd = GetWindow(hwnd, GwHwndPrev))
+        {
+            if (hwnd == Handle)
+            {
+                return;
+            }
+        }
+
+        // アプリの窓のすぐ上の窓の下 (なければいちばん上) に入れる。ほかのアプリの窓より前には出さない
+        SetWindowPos(Handle, above, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder);
     }
 
     protected override void WndProc(ref Message m)
@@ -208,6 +233,9 @@ internal sealed class AppWindowFrame : Form
 
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);

@@ -85,44 +85,12 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             var frames = app.Windows.Get<Dictionary<IntPtr, AppWindowFrame>>("_appFrames");
             await Howdy.Until(() => frames.ContainsKey(window), "色の枠が付いた状態");
 
+            // howdy-rdp の窓に隠れていると色を見られないので、アプリの窓を前に出してから
+            Desktop.Front(window);
             await Task.Delay(1000);
             var frame = frames[window].Handle;
-            void Dump(string when)
-            {
-                using var shot = Desktop.Capture(Desktop.BoundsOf(window));
-                TestLog.Write($"DIAG {when}: 上の色 {Desktop.Count(shot, new Rectangle(0, 0, shot.Width, 1), ColorTranslator.FromHtml("#C0392B"))}/{shot.Width} 枠 {frame} {Desktop.RawBoundsOf(frame)} 窓 {window} {Desktop.BoundsOf(window)} 前から {string.Join(" > ", Desktop.Windows().Select(x => $"{x}:{Desktop.ClassOf(x)[..8]}"))}");
-            }
-
-            Dump("最初");
-            var way = Environment.GetEnvironmentVariable("HOWDY_CASE");
-            if (way == "api")
-            {
-                Desktop.Front(window);
-            }
-            else if (way == "click")
-            {
-                var r0 = Desktop.BoundsOf(window);
-                await Desktop.DragAsync(new Point(r0.Left + 200, r0.Top + 12), new Point(r0.Left + 200, r0.Top + 12), 1);
-            }
-
-            for (var i = 0; i < 12; i++)
-            {
-                await Task.Delay(i < 6 ? 100 : 700);
-                Dump($"前に出したあと {i}");
-            }
-
-            var r1 = Desktop.BoundsOf(window);
-            await Desktop.DragAsync(new Point(r1.Left + 200, r1.Top + 12), new Point(r1.Left + 400, r1.Top + 100), 60);
-            for (var i = 0; i < 6; i++)
-            {
-                await Task.Delay(500);
-                Dump($"引いたあと {i}");
-            }
-
-            await Desktop.FrontAsync(app.Main);
-            await Task.Delay(1000);
-            Dump("一覧を前に");
-            Assert.Fail("DIAG");
+            Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
+            await AssertColoredAsync(window);
 
             // 窓の位置と枠の位置を、別のスレッドで細かく測りながら、タイトル バーをマウスで引く
             var start = Desktop.BoundsOf(window);
