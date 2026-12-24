@@ -204,12 +204,7 @@ public class CommandBarTests
 
     private static async Task<(SettingsForm Form, HotKeyBox Box)> OpenCommandPageAsync(Howdy app)
     {
-        await app.ClickToolAsync("設定");
-        var form = await Howdy.FormOf<SettingsForm>();
-        var tabs = form.All<TabControl>().Single();
-        var tab = tabs.GetTabRect(tabs.TabPages.Cast<TabPage>().ToList().FindIndex(p => p.Text == "コマンド"));
-        await Desktop.ClickAsync(tabs, new Point(tab.Left + (tab.Width / 2), tab.Top + (tab.Height / 2)));
-        await Howdy.Until(() => tabs.SelectedTab?.Text == "コマンド", "「コマンド」のタブが出た状態");
+        var form = await app.OpenSettingsAsync("コマンド");
         return (form, form.All<HotKeyBox>().Single());
     }
 

@@ -47,6 +47,9 @@ internal sealed class Howdy
     /// <summary>Windows Hello の代わり (接続のパスワード用)。</summary>
     public TestKeys Keys { get; }
 
+    /// <summary>Windows Hello の代わり (起動時のロック用。製品でも、パスワードとは別の鍵)。</summary>
+    public IVaultKeyProvider LockKeys => Main.Get<IVaultKeyProvider>("_hostLockKeys");
+
     /// <summary>
     /// howdy-rdp を起動して test を画面のスレッドで動かし、終わったら閉じる。
     /// </summary>
@@ -199,7 +202,7 @@ internal sealed class Howdy
         seed?.Invoke(hosts);
         var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource()]);
         var log = new ConnectionLog(dir.Paths, settings.Current.Log, Ui.BuildVersion);
-        var main = new MainForm(hosts, settings, vault, sources, log, new FakeKeyProvider());
+        var main = new MainForm(hosts, settings, vault, sources, log, new TestKeys());
         return new Howdy(main, hosts, settings, vault, keys);
     }
 

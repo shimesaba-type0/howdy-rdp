@@ -189,7 +189,7 @@ public class WindowTests
             var groups = await Howdy.FormOf<GroupsForm>();
             var list = groups.All<ListView>().Single();
             Assert.Equal("全体の既定値", RdpColumn(list, "九州"));
-            await SelectGroupAsync(list, "九州");
+            await list.SelectAsync("九州");
             await Desktop.ClickAsync(ButtonOf(groups, "接続の設定…"));
 
             var edit = await Howdy.FormOf<GroupRdpForm>();
@@ -250,16 +250,7 @@ public class WindowTests
 
     private static Button ButtonOf(Form form, string text) => form.All<Button>().Single(b => b.Text == text);
 
-    private static ListViewItem ItemOf(ListView list, string group) => list.Items.Cast<ListViewItem>().Single(i => i.Text.EndsWith(group, StringComparison.Ordinal));
-
-    private static string RdpColumn(ListView list, string group) => ItemOf(list, group).SubItems[2].Text;
-
-    private static async Task SelectGroupAsync(ListView list, string group)
-    {
-        var rect = ItemOf(list, group).Bounds;
-        await Desktop.ClickAsync(list, new Point(rect.Left + 60, rect.Top + (rect.Height / 2)));
-        Assert.True(ItemOf(list, group).Selected);
-    }
+    private static string RdpColumn(ListView list, string group) => list.ItemOf(group).SubItems[2].Text;
 
     /// <summary>詳細の、描く部品が持っている文字。</summary>
     private static string DetailText(Howdy app) => app.Main.All<HostDetailPanel>().Single().Part("DetailBody").Get<HostDetail>("_detail").RdpText;
