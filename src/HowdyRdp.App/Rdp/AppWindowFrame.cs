@@ -67,6 +67,17 @@ internal sealed class AppWindowFrame : Form
         }
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && IsHandleCreated && Environment.GetEnvironmentVariable("HOWDY_DIAG") == "owner")
+        {
+            ShowWindow(Handle, SwHide);
+            SetOwner(Handle, IntPtr.Zero);
+        }
+
+        base.Dispose(disposing);
+    }
+
     /// <summary>リモートのアプリの窓に合わせて、枠を動かす・隠す。</summary>
     public void Follow()
     {

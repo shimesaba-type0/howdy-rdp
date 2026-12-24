@@ -154,16 +154,42 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
+          - part: plain
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "plain"
+            diag: ""
+          - part: color
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "color"
+            diag: ""
+          - part: colorfront
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "color-front"
+            diag: ""
+          - part: front
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "front"
+            diag: ""
+          - part: colorowner
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "color"
+            diag: "owner"
+          - part: colorpump
+            filter: FullyQualifiedName~AppOnlyConnectionTests.Diag
+            case: "color"
+            diag: "pump"
+          - part: frameowner
+            filter: FullyQualifiedName~AppOnlyConnectionTests.ColorFrame
+            case: ""
+            diag: "owner"
+          - part: framepump
+            filter: FullyQualifiedName~AppOnlyConnectionTests.ColorFrame
+            case: ""
+            diag: "pump"
           - part: frame
-            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
-          - part: resume
-            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
-          - part: idle
-            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: app-only
-            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+            filter: FullyQualifiedName~AppOnlyConnectionTests.ColorFrame
+            case: ""
+            diag: ""
     steps:
       - uses: actions/checkout@v5
         with:
@@ -192,6 +218,8 @@ jobs:
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
+          HOWDY_CASE: ${{ matrix.case }}
+          HOWDY_DIAG: ${{ matrix.diag }}
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
         run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed"
 

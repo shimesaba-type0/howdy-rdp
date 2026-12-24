@@ -814,6 +814,15 @@ internal sealed class RdpSessionControl : UserControl
                 if (rdp.Connected != 0)
                 {
                     rdp.Disconnect();
+                    if (Environment.GetEnvironmentVariable("HOWDY_DIAG") == "pump")
+                    {
+                        var until = Environment.TickCount64 + 5000;
+                        while (rdp.Connected != 0 && Environment.TickCount64 < until)
+                        {
+                            Application.DoEvents();
+                            Thread.Sleep(10);
+                        }
+                    }
                 }
             }
             catch (Exception ex) when (IsComFailure(ex))
