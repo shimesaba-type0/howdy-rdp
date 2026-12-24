@@ -153,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        way: [window, window-direct, tab, command, connecting, app-only, app-only-direct]
+        way: [WindowAsk, WindowNow, TabAsk, TabNow, Connecting, AppsAsk, AppsNow]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -191,7 +191,7 @@ jobs:
           $round = 0; $frozen = 0
           while ((Get-Date) -lt $until) {
             $round++
-            $o = dotnet test $dll --filter "FullyQualifiedName~ClosingTests&DisplayName~%22$env:WAY%22" 2>&1 | Out-String
+            $o = dotnet test $dll --filter "FullyQualifiedName~ClosingTests&DisplayName~$env:WAY" 2>&1 | Out-String
             if ($o -match 'Passed!') { "round $round ok" } else { "round $round NG"; ($o -split "`n" | Select-Object -First 25) }
             Get-Process testhost* -ErrorAction SilentlyContinue | Stop-Process -Force
           }

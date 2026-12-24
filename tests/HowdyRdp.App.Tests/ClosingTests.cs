@@ -31,16 +31,16 @@ public class ClosingTests(ITestOutputHelper output)
     private static readonly int[] Waits = [0, 300, 1000, 2500];
 
     [RdpTheory]
-    [InlineData("window")]
-    [InlineData("window-direct")]
-    [InlineData("tab")]
-    [InlineData("command")]
-    [InlineData("connecting")]
-    [InlineData("app-only")]
-    [InlineData("app-only-direct")]
+    [InlineData("WindowAsk")]
+    [InlineData("WindowNow")]
+    [InlineData("TabAsk")]
+    [InlineData("TabNow")]
+    [InlineData("Connecting")]
+    [InlineData("AppsAsk")]
+    [InlineData("AppsNow")]
     public void ClosingAConnection_NeverFreezes(string way)
     {
-        var appOnly = way.StartsWith("app-only", StringComparison.Ordinal);
+        var appOnly = way.StartsWith("Apps", StringComparison.Ordinal);
         var host = Target.Host(1);
         RemoteSide.SignOut(host.UserName);
         using var dir = new TempDir();
@@ -61,7 +61,7 @@ public class ClosingTests(ITestOutputHelper output)
                     await new TreeDriver(form).DoubleClickAsync(host);
                     await Howdy.Until(() => app.SessionOf(host) is { IsActive: true }, "接続を始めた状態");
                     session = app.SessionOf(host)!;
-                    if (way != "connecting")
+                    if (way != "Connecting")
                     {
                         session = await app.ConnectedAsync(host);
                     }
@@ -85,25 +85,25 @@ public class ClosingTests(ITestOutputHelper output)
     {
         switch (way)
         {
-            case "window":
+            case "WindowAsk":
                 form.BeginInvoke(form.Close);
                 await Howdy.Answer(ok: true);
                 break;
-            case "window-direct":
-            case "app-only-direct":
+            case "WindowNow":
+            case "AppsNow":
                 form.CloseAll();
                 break;
-            case "tab":
+            case "TabAsk":
                 form.BeginInvoke(() => form.CloseSession(session));
                 await Howdy.Answer(ok: true);
                 break;
-            case "command":
+            case "TabNow":
                 app.Windows.Close(session, ask: false);
                 break;
-            case "connecting":
+            case "Connecting":
                 form.Close();
                 break;
-            case "app-only":
+            case "AppsAsk":
                 await Desktop.ClickAsync(session.All<Button>().Single(b => b.Text == "切断"));
                 await Howdy.Answer(ok: true);
                 break;
