@@ -37,6 +37,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly ToolStripStatusLabel _vaultChip = Chip();
     private readonly ToolStripStatusLabel _connectedChip = Chip();
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleRight };
+    private readonly StatusStrip _statusStrip = new() { SizingGrip = true };
     private readonly SessionWindows _windows;
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 30_000 };
     private bool _ungroupedCollapsed;
@@ -102,13 +103,12 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         BuildList();
 
-        var statusStrip = new StatusStrip { SizingGrip = true };
-        statusStrip.Items.Add(_lockChip);
-        statusStrip.Items.Add(_helloChip);
-        statusStrip.Items.Add(_vaultChip);
-        statusStrip.Items.Add(_connectedChip);
-        statusStrip.Items.Add(_status);
-        Controls.Add(statusStrip);
+        _statusStrip.Items.Add(_lockChip);
+        _statusStrip.Items.Add(_helloChip);
+        _statusStrip.Items.Add(_vaultChip);
+        _statusStrip.Items.Add(_connectedChip);
+        _statusStrip.Items.Add(_status);
+        Controls.Add(_statusStrip);
 
         RefreshList();
         UpdateStatus();
@@ -159,6 +159,9 @@ internal sealed class MainForm : Form, IConnectPrompts
         _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
         _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
         _splitter.MinExtra = LogicalToDeviceUnits(320);
+
+        // 右下の、大きさを変えるつまみの分を空ける。つまみは拡大率で大きくなるが、空きは 14 px のままなので、知らせの文字 (_status) が重なって消えてしまう
+        _statusStrip.Padding = new Padding(1, 0, LogicalToDeviceUnits(14), 0);
     }
 
     protected override void OnHandleCreated(EventArgs e)
