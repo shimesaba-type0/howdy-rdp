@@ -81,7 +81,7 @@ internal static class Desktop
     }
 
     /// <summary>その部品の窓を前に出す。</summary>
-    private static async Task FrontAsync(Control control)
+    public static async Task FrontAsync(Control control)
     {
         var top = GetAncestor(control.Handle, GaRoot);
         if (GetForegroundWindow() == top || control is ToolStripDropDown || control.FindForm() is { ShowInTaskbar: false, FormBorderStyle: FormBorderStyle.None })

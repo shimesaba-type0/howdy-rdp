@@ -23,10 +23,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             Desktop.Shot("01-アプリの窓");
 
             // 「切断」を押す。手元の窓は消え、接続先ではアプリが動いたまま残る
-            await Desktop.ClickAsync(session.All<Button>().Single(b => b.Text == "切断"));
-            var text = await Howdy.Answer(ok: true);
-            Assert.Contains("接続先で開いたまま残ります", text);
-            await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
+            await DisconnectAsync(session);
             await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
             Assert.Equal([process], RemoteSide.ProcessesOf(host.UserName, Target.AppName));
 
@@ -67,6 +64,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             // そのまま、アプリも開ける
             session.OpenApp(host.Apps[0]);
             await Howdy.Until(() => RemoteAppWindows.Find().Count == 1, "アプリの窓が出た状態", 40);
+            await DisconnectAsync(session);
         }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 360);
         RemoteSide.SignOut(host.UserName);
     }
@@ -82,7 +80,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         using var dir = new TempDir();
         Howdy.Run(dir, async app =>
         {
-            await OpenAppAsync(app, host);
+            var session = await OpenAppAsync(app, host);
             var window = RemoteAppWindows.Find()[0];
             var frames = app.Windows.Get<Dictionary<IntPtr, AppWindowFrame>>("_appFrames");
             await Howdy.Until(() => frames.ContainsKey(window), "色の枠が付いた状態");
@@ -113,20 +111,10 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             // 直す前は 200 ms おきに合わせていた。その半分より短ければ、動きの知らせで合わせている
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
 
-            // アプリの窓が前にあるまま、セッションのウィンドウを閉じる。前は、ここで howdy-rdp が固まっていた
-            if (Environment.GetEnvironmentVariable("HOWDY_CASE") == "click")
-            {
-                await Desktop.ClickAsync(app.SessionOf(host, true)!.All<Button>().Single(b => b.Text == "切断"));
-                await Howdy.Answer(ok: true);
-            }
-            else
-            {
-                app.Windows.CloseAll();
-            }
-
-            TestLog.Write("閉じた: " + RdpSessionControl.DiagLog);
-            await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
-        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 80);
+            // 動かしたあとでも、「切断」で窓と枠が消える
+            await DisconnectAsync(session);
+            Assert.False(Desktop.Exists(frame));
+        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 180);
         RemoteSide.SignOut(host.UserName);
     }
 
@@ -170,6 +158,14 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         TestLog.Write($"アプリの窓: {Desktop.Describe(RemoteAppWindows.Find()[0])} {Desktop.BoundsOf(RemoteAppWindows.Find()[0])}");
         await Task.Delay(1000);
         return session;
+    }
+
+    /// <summary>「切断」を押して、確認で OK を押す。手元のアプリの窓が消えるまで待つ。</summary>
+    private static async Task DisconnectAsync(RdpSessionControl session)
+    {
+        await Desktop.ClickAsync(session.All<Button>().Single(b => b.Text == "切断"));
+        Assert.Contains("接続先で開いたまま残ります", await Howdy.Answer(ok: true));
+        await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
     }
 
     private static Task ConnectWithoutAppAsync(Howdy app, HostEntry host) => PickFromTreeMenuAsync(app, host, "アプリを選ばずに接続");

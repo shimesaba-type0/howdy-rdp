@@ -327,14 +327,6 @@ internal sealed class RdpSessionControl : UserControl
         }
 
 #if !NO_RDP_COM
-        // アプリだけ接続で、アプリの窓が前にあるまま片づけると、RDP コントロールが戻ってこずに固まる
-        // (アプリの窓は別のスレッドにあり、消えるときに前に出す窓へ知らせて返事を待つため)。
-        // 先に自分のウィンドウを前に出しておく
-        if (Diag.Contains("activate") && IsAppOnly && _rdp is not null && FindForm() is { IsDisposed: false, Visible: true } form)
-        {
-            form.Activate();
-        }
-
         DisposeRdp();
 #endif
     }
@@ -804,9 +796,6 @@ internal sealed class RdpSessionControl : UserControl
     /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
     /// すでに解放されていても例外は外に出さない。
     /// </summary>
-    private static readonly string Diag = Environment.GetEnvironmentVariable("HOWDY_DIAG") ?? "";
-    internal static string DiagLog = "";
-
     private void DisposeRdp()
     {
         StopWarningFocus();
@@ -825,13 +814,6 @@ internal sealed class RdpSessionControl : UserControl
                 if (rdp.Connected != 0)
                 {
                     rdp.Disconnect();
-                    var t0 = Environment.TickCount64;
-                    while (rdp.Connected != 0 && Environment.TickCount64 - t0 < 3000 && (Diag.Contains("pump") || Diag.Contains("join")))
-                    {
-                        if (Diag.Contains("pump")) { Application.DoEvents(); Thread.Sleep(10); } else { Thread.CurrentThread.Join(20); }
-                    }
-
-                    DiagLog = $"待った {Environment.TickCount64 - t0} ms、Connected {rdp.Connected}、アプリの窓 {RemoteAppWindows.Find().Count}";
                 }
             }
             catch (Exception ex) when (IsComFailure(ex))
