@@ -155,7 +155,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
 
     /// <summary>ツリーの右クリックの「アプリだけ接続」から、アプリを 1 つ開く。</summary>
-    private static async Task<RdpSessionControl> OpenAppAsync(Howdy app, HostEntry host)
+    internal static async Task<RdpSessionControl> OpenAppAsync(Howdy app, HostEntry host)
     {
         await PickFromTreeMenuAsync(app, host, host.Apps[0].Title);
         var session = await app.ConnectedAsync(host, appOnly: true);
@@ -173,7 +173,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
     }
 
-    private static Task ConnectWithoutAppAsync(Howdy app, HostEntry host) => PickFromTreeMenuAsync(app, host, "アプリを選ばずに接続");
+    internal static Task ConnectWithoutAppAsync(Howdy app, HostEntry host) => PickFromTreeMenuAsync(app, host, "アプリを選ばずに接続");
 
     private static async Task PickFromTreeMenuAsync(Howdy app, HostEntry host, string item)
     {
