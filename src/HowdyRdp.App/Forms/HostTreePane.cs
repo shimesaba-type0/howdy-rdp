@@ -23,6 +23,9 @@ internal sealed class SessionTreeSource
     /// <summary>お気に入りに入れる・外す。</summary>
     public required Action<HostEntry, bool> SetFavorite { get; init; }
 
+    /// <summary>開いているセッションの一覧を出す (コマンドの list session と同じ)。</summary>
+    public required Action ShowSessions { get; init; }
+
     /// <summary>開いているかと幅 (全体で 1 つ)。</summary>
     public required Func<SessionTreeLayout> Layout { get; init; }
 
@@ -151,6 +154,7 @@ internal sealed class HostTreePane : Panel
         _canvas.SetRows(_windows.Tree?.Build(_windows.TreeCollapsed) ?? []);
         _canvas.Relayout();
         _canvas.Invalidate();
+        _header.Invalidate();
         _folded.Invalidate();
     }
 
@@ -194,6 +198,7 @@ internal sealed class HostTreePane : Panel
             (app, appOnly) => Connect(host, app, appOnly),
             favorite => _windows.Tree?.SetFavorite(host, favorite),
             action => BeginInvoke(action));
+        HostMenu.AddSessionsItem(menu.Items, _windows, () => _windows.Tree?.ShowSessions());
         menu.Show(screen);
     }
 
@@ -240,11 +245,11 @@ internal sealed class HostTreePane : Panel
         protected override Point ScrollToControl(Control activeControl) => DisplayRectangle.Location;
     }
 
-    /// <summary>見出し: 右に « (たたむ) だけを置く。文字やアイコンは置かない。</summary>
+    /// <summary>見出し: 左に「セッション一覧」(開いている数つき)、右に « (たたむ) を置く。</summary>
     private sealed class HeaderBar : Control
     {
         private readonly HostTreePane _pane;
-        private bool _hot;
+        private Rectangle _hot;
 
         public HeaderBar(HostTreePane pane)
         {
@@ -256,6 +261,24 @@ internal sealed class HostTreePane : Panel
 
         private Rectangle ButtonRect => new(Width - _pane.S(30), _pane.S(4), _pane.S(23), Height - _pane.S(9));
 
+        private string SessionsText => $"セッション一覧 {_pane._windows.Sessions.Count()}";
+
+        private Rectangle SessionsRect
+        {
+            get
+            {
+                var left = _pane.S(6);
+                var text = TextRenderer.MeasureText(SessionsText, Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+                return new(left, _pane.S(4), Math.Min(text + _pane.S(8), ButtonRect.Left - _pane.S(6) - left), Height - _pane.S(9));
+            }
+        }
+
+        private void DrawButton(Graphics g, Rectangle r, string text)
+        {
+            HostListBox.FillRound(g, r, _pane.S(4), r == _hot ? Color.FromArgb(0xEE, 0xF3, 0xFA) : Color.White, Color.FromArgb(0xD0, 0xD0, 0xD0), dashed: false);
+            TextRenderer.DrawText(g, text, Font, r, Color.FromArgb(0x33, 0x33, 0x33), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -264,33 +287,42 @@ internal sealed class HostTreePane : Panel
                 g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
             }
 
-            var b = ButtonRect;
-            HostListBox.FillRound(g, b, _pane.S(4), _hot ? Color.FromArgb(0xEE, 0xF3, 0xFA) : Color.White, Color.FromArgb(0xD0, 0xD0, 0xD0), dashed: false);
-            TextRenderer.DrawText(g, "«", Font, b, Color.FromArgb(0x33, 0x33, 0x33), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            DrawButton(g, SessionsRect, SessionsText);
+            DrawButton(g, ButtonRect, "«");
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            var hot = ButtonRect.Contains(e.Location);
+            var fold = ButtonRect.Contains(e.Location);
+            var hot = fold ? ButtonRect : SessionsRect.Contains(e.Location) ? SessionsRect : Rectangle.Empty;
             if (hot != _hot)
             {
                 _hot = hot;
                 Invalidate();
-                _pane._tip.SetToolTip(this, hot ? "たたむ" : null);
+                _pane._tip.SetToolTip(this, fold ? "たたむ" : hot.IsEmpty ? null : "開いているセッションの一覧を出す");
             }
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
-            _hot = false;
+            _hot = Rectangle.Empty;
             Invalidate();
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && ButtonRect.Contains(e.Location))
+            if (e.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            if (ButtonRect.Contains(e.Location))
             {
                 _pane.Toggle();
+            }
+            else if (SessionsRect.Contains(e.Location))
+            {
+                _pane._windows.Tree?.ShowSessions();
             }
         }
     }

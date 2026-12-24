@@ -17,6 +17,7 @@ public class BackupKindTests
         DefaultRdp = new RdpOptions { DesktopWidth = 1600, DesktopHeight = 900, RedirectClipboard = false },
         Log = new LogSettings { Enabled = true, Directory = @"D:\example-logs", FileNameFormat = "&h-%Y-%m.jsonl" },
         PreferHelloAtUnlock = true,
+        CommandKey = "Ctrl+Alt+K",
         MainWindow = new WindowPlacement { X = 10, Y = 20, Width = 800, Height = 600 },
     };
 
@@ -114,7 +115,17 @@ public class BackupKindTests
         Assert.Equal(@"D:\example-logs", target.Log.Directory);
         Assert.Equal("&h-%Y-%m.jsonl", target.Log.FileNameFormat);
         Assert.True(target.PreferHelloAtUnlock);
+        Assert.Equal("Ctrl+Alt+K", target.CommandKey);
         Assert.Equal(1, target.MainWindow!.X); // ウィンドウの位置はこの PC のまま
+    }
+
+    /// <summary>ショートカットの項目がない古いバックアップでは、今のキーのままにする。</summary>
+    [Fact]
+    public void OldBackupWithoutCommandKey_KeepsCurrentKey()
+    {
+        var target = new AppSettings { CommandKey = "Ctrl+Alt+K" };
+        new BackupSettings().ApplyTo(target, _ => true);
+        Assert.Equal("Ctrl+Alt+K", target.CommandKey);
     }
 
     [Fact]

@@ -216,7 +216,7 @@ def settings():
         s = f.s
         # タブ
         x0, y0 = f.x, f.y
-        tabs = ["全般", "接続", "ログ"]
+        tabs = ["全般", "接続", "コマンド", "ログ"]
         tx = x0
         for i, t in enumerate(tabs):
             w = tw(t) + 20

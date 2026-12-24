@@ -2,7 +2,7 @@
 
 import math
 
-from svgkit import (C, DARK, GRAY, Svg, blend, button, checkbox, chip, combo, radio, textbox, tw, window, wrap)
+from svgkit import (C, DARK, GRAY, Svg, blend, button, checkbox, chip, combo, esc, radio, textbox, tw, window, wrap)
 
 M = 18  # 影の余白
 GROUPS = {"本社": C["淡い青"], "支店": C["淡い緑"]}
@@ -63,7 +63,7 @@ def toolstrip(s: Svg, x, y, w):
     s.rect(x, y, w, 31, "#F7F7F7")
     s.line(x, y + 31, x + w, y + 31, "#E0E0E0")
     bx = x + 8
-    for t in ["＋ 追加", "編集 (F2)", "セッションのウィンドウ", "|", "グループ…", "タグの色…", "バックアップ ▾", "ログ", "設定"]:
+    for t in ["＋ 追加", "編集 (F2)", "セッションのウィンドウ", "コマンド", "|", "グループ…", "タグの色…", "バックアップ ▾", "ログ", "設定"]:
         if t == "|":
             s.line(bx + 3, y + 8, bx + 3, y + 23, "#C8C8C8")
             bx += 8
@@ -337,6 +337,7 @@ def star(s: Svg, cx, cy, r=5.5, on=True):
 def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
     """接続中のウィンドウの左のツリー。グループ 2 段とホストを線でつなぐ。グループの帯は右端の gap 手前まで。"""
     tree = SESSION_TREE if tree is None else tree
+    open_tabs = sum(1 for n in _hosts(tree) if n[3])
     if favorites:
         starred = sorted((n for n in _hosts(tree) if n[1] in favorites), key=lambda n: n[1])
         tree = [("group", "お気に入り", None, starred)] + tree
@@ -347,6 +348,10 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
     bx = x + w - 30
     s.rect(bx + 0.5, y + 4.5, 23, 21, "#FFFFFF", "#D0D0D0", rx=4)
     s.text(bx + 12, y + 15, "«", 13, "#333", anchor="middle")
+    label = f"セッション一覧 {open_tabs}"
+    lw = tw(label) + 16
+    s.rect(x + 6.5, y + 4.5, lw - 1, 21, "#FFFFFF", "#D0D0D0", rx=4)
+    s.text(x + 6 + lw / 2, y + 15, label, 12, "#333", anchor="middle")
 
     def vx(d):
         return x + 16.5 + d * 18
@@ -529,17 +534,87 @@ def host_menu():
     h = context_menu(s, mx, ty + 34, [
         ("このタブに切り替え", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
         ("切断", False, True, None, None), ("サインアウト…", False, False, None, None), None,
-        ("お気に入りから外す", False, True, None, True)], 214)
+        ("お気に入りから外す", False, True, None, True), None,
+        ("セッション一覧 (3)…", False, True, None, None)], 214)
     s.text(mx + 236, ty + 18, "接続していないホスト", 13, DARK, bold=True)
     context_menu(s, mx + 236, ty + 34, [
         ("接続", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
         ("切断", False, False, None, None), ("サインアウト…", False, False, None, None), None,
-        ("お気に入りに入れる", False, True, None, False)], 214)
+        ("お気に入りに入れる", False, True, None, False), None,
+        ("セッション一覧 (3)…", False, True, None, None)], 214)
     ny = ty + 34 + h + 24
     for t in ["・選べない項目は灰色で残ります。", "・「サインアウト…」は、アプリだけ接続のときに選べます。", "・お気に入りは、ツリーのいちばん上にもまとまります。"]:
         s.text(mx, ny, t, 12, "#444444")
         ny += 22
     return "host-menu.svg", s.render(W + M * 2, H + M * 2, "ホストの右クリックのメニューと、ツリーのお気に入り")
+
+
+def _spans(s: Svg, x, y, parts):
+    """色や太さの違う文字を、すき間なくつなげて出す。parts: (文字, 大きさ, 色, 太字)。"""
+    size = max(p[1] for p in parts)
+    spans = "".join(
+        f'<tspan font-size="{fs}" fill="{fill}" font-weight="{"bold" if bold else "normal"}">{esc(t)}</tspan>'
+        for t, fs, fill, bold in parts if t)
+    s.add(f'<text class="t" x="{x:g}" y="{y + size * 0.35:g}" xml:space="preserve">{spans}</text>')
+
+
+def _bar(s: Svg, x, y, typed, ghost, rows, foot, hit="", w=640):
+    """コマンド入力欄。rows: (名前, ユーザー, 右の説明, タグ, 選んでいる, チェック)。高さを返す。"""
+    rh = 36
+    h = 48 + len(rows) * rh + 10 + 28 + 2
+    s.rect(x, y, w, h, "#FFFFFF", "#9AA7B8", rx=8, extra=' filter="url(#sh)"')
+    s.path(f"M{x + 18},{y + 18} l6,6 l-6,6", stroke="#2563A8", sw=2)
+    _spans(s, x + 40, y + 24, [(typed, 18, DARK, False), ("|", 18, "#111111", False), (ghost, 18, "#A9AFB7", False)])
+    s.line(x + 1, y + 48, x + w - 1, y + 48, "#E3E6EA")
+    cy = y + 53
+    for name, user, note, tag, sel, check in rows:
+        mid = cy + rh / 2
+        if sel:
+            s.rect(x + 6, cy + 1, w - 12, rh - 2, "#E6EEF9", rx=5)
+            s.rect(x + 6, cy + 9, 3, 18, "#2563A8")
+        cx = x + 20
+        if check is not None:
+            s.rect(cx, mid - 7, 14, 14, "#005FB8" if check else "#FFFFFF", None if check else "#8A8A8A", rx=3)
+            if check:
+                s.path(f"M{cx + 3},{mid} l3,3 l5,-6", stroke="#FFFFFF", sw=1.6)
+            cx += 24
+        col = TAGS.get(tag or "")
+        s.rect(cx, mid - 5, 10, 10, col or "#FFFFFF", None if col else "#BDBDBD", rx=2)
+        cx += 18
+        at = name.find(hit) if hit else -1
+        parts = [(name, False)] if at < 0 else [(name[:at], False), (hit, True), (name[at + len(hit):], False)]
+        _spans(s, cx, mid, [(t, 14, DARK, bold) for t, bold in parts] + ([("  " + user, 12, "#5B626C", False)] if user else []))
+        s.text(x + w - 18, mid, note, 12, "#5B626C", anchor="end")
+        cy += rh
+    s.path(f"M{x + 1},{y + h - 28} H{x + w - 1} V{y + h - 8} a7,7 0 0 1 -7,7 H{x + 8} a7,7 0 0 1 -7,-7 Z", fill="#F5F6F8")
+    s.text(x + 17, y + h - 14, foot, 12, "#5B626C")
+    return h
+
+
+def command_bar():
+    """コマンド入力欄。ホストを絞っているところ、まとめて選んだところ、セッション一覧。"""
+    s = Svg()
+    W = 700
+    x, y = M + 30, M + 20
+    back = len(s.els)
+    for title, args in [
+        ("ホストを絞る", ("connect br", "anch-fs", [
+            ("branch-fs", None, "支店", "本番", True, None), ("branch-pc", None, "支店", None, False, None)],
+            "Enter で Windows Hello を通して接続", "br")),
+        ("まとめて選ぶ", ("connect branch-*", "", [
+            ("branch-fs", None, "支店", "本番", True, True), ("branch-pc", None, "支店", None, False, True)],
+            "Enter で 2 台に順番に接続 (Windows Hello は 2 回)　↑↓ と Del で外す")),
+        ("セッション一覧", ("list session", "", [
+            ("web01", "admin", "09:12 から・メイン", "本番", True, None), ("test-win11", "test", "09:40 から・メイン", "開発", False, None),
+            ("home-pc", "me", "10:02 から・別のウィンドウ", None, False, None)],
+            "Enter で切り替え　右クリックで切断など　Esc 閉じる")),
+    ]:
+        s.text(x, y + 8, title, 13, DARK, bold=True)
+        y += 24 + _bar(s, x, y + 24, *args) + 24
+    page = Svg()
+    page.rect(M, M, W, y - M, "#F4F5F7", "#D5D8DC", rx=8)
+    s.els[back:back] = page.els
+    return "command-bar.svg", s.render(W + M * 2, y + M, "コマンド入力欄 (ホストを絞る・まとめて選ぶ・セッション一覧)")
 
 
 def folded_strip(s: Svg, x, y, w, h):
@@ -655,4 +730,4 @@ def log_viewer():
     return "log-viewer.svg", s.render(W + M * 2, H + M * 2, "接続ログの画面")
 
 
-ALL = [main, detail_connected, session, session_folded, session_empty, host_menu, log_viewer]
+ALL = [main, detail_connected, session, session_folded, session_empty, host_menu, command_bar, log_viewer]

@@ -24,10 +24,16 @@ internal sealed class SettingsForm : Form
     private readonly Label _logPreview = new() { AutoSize = true, UseMnemonic = false, MaximumSize = new Size(440, 0), Margin = new Padding(0, 4, 0, 4) };
     private readonly string _defaultLogsDirectory;
 
+    private readonly CheckBox _commandKeyOn = new() { Text = "ショートカットでコマンド入力欄を出す", AutoSize = true };
+    private readonly HotKeyBox _commandKey = new() { Width = 220 };
+    private readonly Func<HotKey, bool> _canUseKey;
+
     private readonly HostListLockKind _lock;
 
-    public SettingsForm(AppSettings current, int builtInCount, string defaultLogsDirectory, HostListLockKind lockKind = HostListLockKind.None)
+    /// <param name="canUseKey">そのショートカットを登録できるか (ほかのアプリが使っていれば false)。</param>
+    public SettingsForm(AppSettings current, int builtInCount, string defaultLogsDirectory, HostListLockKind lockKind, Func<HotKey, bool> canUseKey)
     {
+        _canUseKey = canUseKey;
         _lock = lockKind;
         _defaultLogsDirectory = defaultLogsDirectory;
         DefaultRdp = current.DefaultRdp.Clone();
@@ -37,6 +43,7 @@ internal sealed class SettingsForm : Form
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
         tabs.TabPages.Add(GeneralPage(current, builtInCount));
         tabs.TabPages.Add(ConnectionPage());
+        tabs.TabPages.Add(CommandPage(current));
         tabs.TabPages.Add(LogPage());
 
         AutoSize = false;
@@ -56,8 +63,18 @@ internal sealed class SettingsForm : Form
 
     public int HelloSkipMinutes => _skip.Checked && _minutes.SelectedItem is int m ? m : 0;
 
+    /// <summary>コマンド入力欄のショートカット。使わないなら空。</summary>
+    public string CommandKey => _commandKeyOn.Checked ? _commandKey.Value.ToString() : "";
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (DialogResult == DialogResult.OK && _commandKeyOn.Checked && !_canUseKey(_commandKey.Value))
+        {
+            Ui.Error(this, $"ショートカット {_commandKey.Value} は、ほかのアプリが使っています。\n「コマンド」のタブで別のキーを選ぶか、チェックを外してください。");
+            ResetRequested = LockRequested = false;
+            e.Cancel = true;
+        }
+
         if (DialogResult == DialogResult.OK)
         {
             Log = ReadLog();
@@ -169,6 +186,26 @@ internal sealed class SettingsForm : Form
             Ui.Caption("接続の既定の設定"),
             rdpRow,
             Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。グループの画面の「接続の設定…」やホストの編集で、グループやホストごとの設定にもできます (決めていなければ、親のグループの設定かこの既定値を使います)。", 440));
+    }
+
+    private TabPage CommandPage(AppSettings current)
+    {
+        _commandKeyOn.Checked = HotKey.TryParse(current.CommandKey, out var key);
+        if (key is not null)
+        {
+            _commandKey.Value = key;
+        }
+
+        _commandKey.Enabled = _commandKeyOn.Checked;
+        _commandKeyOn.CheckedChanged += (_, _) => _commandKey.Enabled = _commandKeyOn.Checked;
+
+        return Ui.Page("コマンド",
+            _commandKeyOn,
+            Ui.Note("接続や切断を、キーボードだけで行う入力欄です。ほかのアプリを使っているときにも出せます。オフにしても、ホスト一覧の「コマンド」のボタンから出せます。", 440),
+            Ui.Caption("ショートカット (欄を押してから、使いたいキーを押す)"),
+            _commandKey,
+            Ui.Note("文字と数字は、Ctrl・Alt・Shift のうち 2 つ以上と組み合わせます (Ctrl か Alt を含める)。Space と F1〜F24 は、Ctrl か Alt だけでも使えます。", 440),
+            Ui.Note("接続の設定の「キーの組み合わせ」を「リモート コンピューター」にしていると、リモートの画面を触っている間はショートカットが接続先に届いて、入力欄が出ないことがあります。", 440));
     }
 
     private TabPage LogPage()

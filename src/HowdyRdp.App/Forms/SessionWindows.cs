@@ -215,9 +215,24 @@ internal sealed class SessionWindows
         }
     }
 
-    /// <summary>そのタブを切断して閉じる (接続中なら、どのタブか見えるように前に出してから確かめる)。</summary>
-    public void Close(RdpSessionControl session)
+    /// <summary>そのタブが、メインではないウィンドウにあるか。</summary>
+    public bool IsDetached(RdpSessionControl session) => FormOf(session) is { } form && !IsPrimary(form);
+
+    /// <summary>別のウィンドウに出せるか (同じウィンドウに 1 つしかなければ、出しても同じ)。</summary>
+    public static bool CanDetach(RdpSessionControl session) => FormOf(session) is { } form && form.Sessions.Count() > 1;
+
+    /// <summary>
+    /// そのタブを切断して閉じる。ask なら、接続中のときはどのタブか見えるように前に出してから確かめる。
+    /// コマンドで名前を打って切断するときは、対象がもう見えているので確かめない。
+    /// </summary>
+    public void Close(RdpSessionControl session, bool ask = true)
     {
+        if (!ask)
+        {
+            FormOf(session)?.CloseSession(session, ask: false);
+            return;
+        }
+
         if (session.IsConnected)
         {
             Activate(session);

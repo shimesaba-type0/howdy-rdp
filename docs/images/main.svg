@@ -22,12 +22,13 @@
 <text class="t" x="34" y="69.7" font-size="12" fill="#202124">＋ 追加</text>
 <text class="t" x="89.36" y="69.7" font-size="12" fill="#202124">編集 (F2)</text>
 <text class="t" x="155.88" y="69.7" font-size="12" fill="#202124">セッションのウィンドウ</text>
-<line x1="299.88" y1="58" x2="299.88" y2="73" stroke="#C8C8C8" stroke-width="1"/>
-<text class="t" x="311.88" y="69.7" font-size="12" fill="#202124">グループ…</text>
-<text class="t" x="382.12" y="69.7" font-size="12" fill="#202124">タグの色…</text>
-<text class="t" x="452.36" y="69.7" font-size="12" fill="#202124">バックアップ ▾</text>
-<text class="t" x="549.96" y="69.7" font-size="12" fill="#202124">ログ</text>
-<text class="t" x="589.96" y="69.7" font-size="12" fill="#202124">設定</text>
+<text class="t" x="303.88" y="69.7" font-size="12" fill="#202124">コマンド</text>
+<line x1="363.88" y1="58" x2="363.88" y2="73" stroke="#C8C8C8" stroke-width="1"/>
+<text class="t" x="375.88" y="69.7" font-size="12" fill="#202124">グループ…</text>
+<text class="t" x="446.12" y="69.7" font-size="12" fill="#202124">タグの色…</text>
+<text class="t" x="516.36" y="69.7" font-size="12" fill="#202124">バックアップ ▾</text>
+<text class="t" x="613.96" y="69.7" font-size="12" fill="#202124">ログ</text>
+<text class="t" x="653.96" y="69.7" font-size="12" fill="#202124">設定</text>
 <rect x="877.5" y="54.5" width="229" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
 <text class="t" x="882" y="69.7" font-size="12" fill="#8E8E8E">名前・接続先・タグ・ID で探す</text>
 <rect x="19" y="82" width="734" height="24" fill="#F7F6F3"/>
