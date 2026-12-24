@@ -44,9 +44,15 @@ jobs:
         shell: pwsh
         run: |
           $id = (Get-Process -Id $PID).SessionId
+          # 切断すると、自動サインインが同じセッションをすぐに画面へ戻すので、止めておく (使い捨ての仮想マシンの中だけ)
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' | Select-Object AutoAdminLogon, ForceAutoLogon, AutoLogonCount | Format-List
+          foreach ($name in 'AutoAdminLogon', 'ForceAutoLogon') {
+            Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' $name '0'
+          }
           tsdiscon $id
-          Start-Sleep 3
+          Start-Sleep 5
           query session | Out-String
+          exit 0
       - name: Windows 11 as the target
         continue-on-error: true
         timeout-minutes: 12
