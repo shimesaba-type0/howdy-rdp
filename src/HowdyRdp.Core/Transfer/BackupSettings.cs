@@ -43,6 +43,9 @@ public sealed class BackupSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CommandKey { get; set; }
 
+    /// <summary>ホスト一覧の、すりガラスにするところ。項目のない古いバックアップなら null (今のまま)。</summary>
+    public GlassMode? MainGlass { get; set; }
+
     /// <summary>
     /// バックアップを取ったときの起動時のロックの種類 (知らせるためだけ。戻さない)。
     /// ロックはマスターパスワードやその PC の Hello の鍵がないとかけられないので、戻したあとに設定からかけ直す。
@@ -56,6 +59,7 @@ public sealed class BackupSettings
         Log = settings.Log.Clone(),
         PreferHelloAtUnlock = settings.PreferHelloAtUnlock,
         CommandHotKey = settings.CommandKeyInUse,
+        MainGlass = settings.MainGlass,
         StartupLock = startupLock,
     };
 
@@ -94,6 +98,7 @@ public sealed class BackupSettings
         target.Log = log;
         target.PreferHelloAtUnlock = PreferHelloAtUnlock;
         target.CommandKeyInUse = CommandHotKey ?? HotKey.ChosenInFirstBuild(CommandKey) ?? target.CommandKeyInUse;
+        target.MainGlass = MainGlass ?? target.MainGlass;
         target.Normalize();
     }
 

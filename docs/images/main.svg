@@ -2,8 +2,9 @@
 <title>howdy-rdp のホスト一覧の画面</title>
 <defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
 <style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="18" y1="0" x2="1118" y2="0"><stop offset="0" stop-color="#DCE9F6"/><stop offset="0.35" stop-color="#E9E4F3"/><stop offset="0.65" stop-color="#F5E6E6"/><stop offset="1" stop-color="#E3F0EA"/></linearGradient>
 <rect x="18" y="18" width="1100" height="690" rx="8" fill="#FFFFFF" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
-<path d="M18,50 V26 a8,8 0 0 1 8,-8 H1110 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H1110 a8,8 0 0 1 8,8 V50 Z" fill="url(#glass)"/>
 <line x1="18" y1="50" x2="1118" y2="50" stroke="#E0E0E0" stroke-width="1"/>
 <rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
 <rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
@@ -17,7 +18,7 @@
 <line x1="1090" y1="39" x2="1100" y2="29" stroke="#404040" stroke-width="1"/>
 <rect x="1044" y="29" width="10" height="10" rx="1.5" fill="none" stroke="#404040" stroke-width="1"/>
 <line x1="998" y1="34" x2="1008" y2="34" stroke="#404040" stroke-width="1"/>
-<rect x="19" y="50" width="1098" height="31" fill="#F7F7F7"/>
+<rect x="19" y="50" width="1098" height="31" fill="url(#glass)"/>
 <line x1="19" y1="81" x2="1117" y2="81" stroke="#E0E0E0" stroke-width="1"/>
 <text class="t" x="34" y="69.7" font-size="12" fill="#202124">＋ 追加</text>
 <text class="t" x="89.36" y="69.7" font-size="12" fill="#202124">編集 (F2)</text>
@@ -177,7 +178,7 @@
 <line x1="780" y1="666.5" x2="847" y2="666.5" stroke="#A8A8A8" stroke-width="1"/>
 <text class="t" x="813.5" y="659.7" font-size="12" fill="#202124" text-anchor="middle">編集 (F2)</text>
 <text class="t" x="1091" y="659.7" font-size="12" fill="#A3271F" text-anchor="end">削除…</text>
-<rect x="19" y="684" width="1098" height="23" fill="#F3F3F3"/>
+<rect x="19" y="684" width="1098" height="23" fill="url(#glass)"/>
 <line x1="19" y1="684" x2="1117" y2="684" stroke="#DADADA" stroke-width="1"/>
 <rect x="25.5" y="687.5" width="254.12" height="16" fill="none" stroke="#C9C9C9" stroke-width="1"/>
 <text class="t" x="32" y="699.7" font-size="12" fill="#202124">起動時のロック: Hello かマスターパスワード</text>

@@ -18,6 +18,7 @@ public class BackupKindTests
         Log = new LogSettings { Enabled = true, Directory = @"D:\example-logs", FileNameFormat = "&h-%Y-%m.jsonl" },
         PreferHelloAtUnlock = true,
         CommandHotKey = "Ctrl+Alt+K",
+        MainGlass = GlassMode.Full,
         MainWindow = new WindowPlacement { X = 10, Y = 20, Width = 800, Height = 600 },
     };
 
@@ -116,7 +117,20 @@ public class BackupKindTests
         Assert.Equal("&h-%Y-%m.jsonl", target.Log.FileNameFormat);
         Assert.True(target.PreferHelloAtUnlock);
         Assert.Equal("Ctrl+Alt+K", target.CommandKeyInUse);
+        Assert.Equal(GlassMode.Full, target.MainGlass);
         Assert.Equal(1, target.MainWindow!.X); // ウィンドウの位置はこの PC のまま
+    }
+
+    /// <summary>すりガラスの項目がない古いバックアップでは、今の見た目のまま。設定ファイルに項目がなければ、帯だけ。</summary>
+    [Fact]
+    public void OldFilesWithoutGlass_KeepTheCurrentLook_OrUseTheBands()
+    {
+        var target = new AppSettings { MainGlass = GlassMode.Off };
+        new BackupSettings().ApplyTo(target, _ => true);
+        Assert.Equal(GlassMode.Off, target.MainGlass);
+
+        Assert.Equal(GlassMode.Bands, new AppSettings().MainGlass);
+        Assert.Equal(GlassMode.Bands, new AppSettings { MainGlass = (GlassMode)99 }.Normalize().MainGlass);
     }
 
     /// <summary>ショートカットの項目がない古いバックアップでは、今のキーのままにする。</summary>

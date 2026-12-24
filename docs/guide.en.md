@@ -412,7 +412,7 @@ At startup it opens with this screen:
 | --- | --- |
 | 「すべて」 (Everything, default) | Host list, passwords (if chosen) and settings. Enough to restore everything |
 | 「ホスト一覧だけ」 (Hosts only) | Groups, hosts, tag colors, passwords (if chosen) |
-| 「設定だけ」 (Settings only) | Hello skip, connection defaults, log, lock screen preference. No secrets |
+| 「設定だけ」 (Settings only) | Hello skip, connection defaults, look, log, lock screen preference. No secrets |
 
 **File encryption**
 
@@ -454,8 +454,19 @@ howdy-rdp records when and where you connected and disconnected. Passwords are n
 | --- | --- |
 | 「全般」 (General) | Startup lock; Hello (every connection / skip N minutes); built-in storage (number of stored passwords, 「鍵を作り直す…」 recreate key) |
 | 「接続」 (Connection) | Default connection settings (screen size, audio, clipboard, connection speed and so on). Groups and hosts can have their own ([Inheriting connection settings](#inheriting-connection-settings)) |
+| 「見た目」 (Look) | [Frosted glass on the host list](#look-frosted-glass): top and bottom bands only, everywhere, or off |
 | 「コマンド」 (Command) | The shortcut that opens the [command box](#the-command-box) |
 | 「ログ」 (Log) | Whether to log, the folder, the file name pattern |
+
+### Look (frosted glass)
+
+The bands at the top and bottom of the host list are frosted glass: the wallpaper and windows behind them show through, blurred. In 「設定」 (Settings) → 「見た目」 (Look), you can switch to 「全面」 (everywhere, including the list and the details) or 「使わない」 (off).
+
+- Tag, group and host colors never show through.
+- While you use another window, the glass turns into one solid color. The same happens when transparency effects are off in Windows, or in battery saver.
+- On Windows 11 versions before 22H2, it always looks like 「使わない」 (off).
+
+### Recreating the key
 
 「鍵を作り直す…」 (Recreate key) is for when the Hello key is gone after reinstalling Windows or resetting Hello or the PIN. All stored passwords are deleted and must be entered again.
 

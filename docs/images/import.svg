@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="505.76" height="533" viewBox="0 0 505.76 533" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="505.76" height="550" viewBox="0 0 505.76 550" role="img">
 <title>バックアップから戻す (インポート)</title>
 <defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
 <style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
-<rect x="18" y="18" width="469.76" height="497" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<rect x="18" y="18" width="469.76" height="514" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
 <path d="M18,50 V26 a8,8 0 0 1 8,-8 H479.76 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
 <line x1="18" y1="50" x2="487.76" y2="50" stroke="#E0E0E0" stroke-width="1"/>
 <rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
@@ -42,13 +42,14 @@
 <rect x="34" y="412.5" width="14" height="14" rx="3" fill="#005FB8"/>
 <path d="M37.2,419.5 L40,422.5 L45,416.0" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
 <text class="t" x="54" y="423.7" font-size="12" fill="#202124">設定を戻す</text>
-<text class="t" x="34" y="446.7" font-size="12" fill="#6D6D6D">Hello の確認の省略、接続の既定の設定、接続ログ、ロックの画面の設定を、ファ</text>
-<text class="t" x="34" y="463.7" font-size="12" fill="#6D6D6D">イルの内容にします。ホスト一覧のウィンドウの位置と大きさは今のままです。</text>
-<rect x="402.26" y="484.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="405.76" y1="506.5" x2="475.76" y2="506.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="440.76" y="499.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="308.26" y="484.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="311.76" y1="506.5" x2="391.76" y2="506.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="351.76" y="499.7" font-size="12" fill="#202124" text-anchor="middle">戻す</text>
-<rect x="18" y="18" width="469.76" height="497" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+<text class="t" x="34" y="446.7" font-size="12" fill="#6D6D6D">Hello の確認の省略、接続の既定の設定、見た目、接続ログ、ロックの画面の設定</text>
+<text class="t" x="34" y="463.7" font-size="12" fill="#6D6D6D">を、ファイルの内容にします。ホスト一覧のウィンドウの位置と大きさは今のま</text>
+<text class="t" x="34" y="480.7" font-size="12" fill="#6D6D6D">まです。</text>
+<rect x="402.26" y="501.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="405.76" y1="523.5" x2="475.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="440.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="308.26" y="501.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="311.76" y1="523.5" x2="391.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="351.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">戻す</text>
+<rect x="18" y="18" width="469.76" height="514" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

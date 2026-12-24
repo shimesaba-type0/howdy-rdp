@@ -161,12 +161,12 @@ def app_icon(s: Svg, x, y, size=16):
         s.circle(cx, cy, r * k, stroke="#1D4ED8", sw=max(0.8, 1.1 * k))
 
 
-def window(s: Svg, x, y, w, h, title, kind="dialog", title_back="#FFFFFF", body=DIALOG, border="#A0A0A0"):
+def window(s: Svg, x, y, w, h, title, kind="dialog", title_back="#FFFFFF", body=DIALOG, border="#A0A0A0", title_fill=None):
     """Windows 11 風の枠。kind: dialog (✕ だけ) / main (— ▢ ✕) / tool (枠のみ)。中の左上を返す。"""
     th = 32
     s.rect(x, y, w, h, body, border, rx=8, extra=' filter="url(#sh)"')
     # タイトル バー (上だけ角丸)
-    s.path(f"M{x},{y + th} V{y + 8} a8,8 0 0 1 8,-8 H{x + w - 8} a8,8 0 0 1 8,8 V{y + th} Z", fill=title_back)
+    s.path(f"M{x},{y + th} V{y + 8} a8,8 0 0 1 8,-8 H{x + w - 8} a8,8 0 0 1 8,8 V{y + th} Z", fill=title_fill or title_back)
     s.line(x, y + th, x + w, y + th, blend(title_back, "#000000", 0.12))
     tx = x + 12
     if kind != "plain":

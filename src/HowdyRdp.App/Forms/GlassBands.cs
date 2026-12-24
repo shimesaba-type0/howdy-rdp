@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
+using HowdyRdp.Core.Models;
 using Microsoft.Win32;
 
 namespace HowdyRdp.App.Forms;
@@ -12,21 +13,8 @@ internal interface IGlassStrip
     bool Glass { get; set; }
 }
 
-/// <summary>どこをすりガラスにするか。</summary>
-internal enum GlassMode
-{
-    /// <summary>いつもの見た目。</summary>
-    Off,
-
-    /// <summary>上下の帯だけ。</summary>
-    Bands,
-
-    /// <summary>一覧と詳細も。</summary>
-    Full,
-}
-
 /// <summary>
-/// [試作] ホスト一覧の上下の帯だけか全面を、すりガラス (Windows 11 のアクリル) にする。
+/// ホスト一覧の上下の帯だけか全面を、すりガラス (Windows 11 のアクリル) にする。
 /// <list type="bullet">
 /// <item>窓のうしろに敷く素材を DWM に頼み (22H2 = 22621 から)、窓の枠を上下の帯の分だけ中へ広げる (全面なら窓いっぱいに)。</item>
 /// <item>全面のときの一覧と詳細は、いつもの絵を <see cref="GlassSkin"/> が直して載せる。</item>
@@ -49,7 +37,7 @@ internal sealed class GlassBands : IDisposable
     private readonly Control _opaque;
     private readonly Control[] _content;
     private readonly Dictionary<Control, GlassSkin> _skins = [];
-    private GlassMode _mode = GlassMode.Full;
+    private GlassMode _mode = GlassMode.Bands;
 
     /// <param name="opaque">帯の上に載っているふつうの部品 (検索の欄)。ガラスの上でも不透明のままにする。</param>
     /// <param name="content">帯の間にある部品 (一覧・境目・詳細)。全面のときだけガラスに載せる。</param>
@@ -75,8 +63,11 @@ internal sealed class GlassBands : IDisposable
         get => _mode;
         set
         {
-            _mode = value;
-            Apply();
+            if (_mode != value)
+            {
+                _mode = value;
+                Apply();
+            }
         }
     }
 

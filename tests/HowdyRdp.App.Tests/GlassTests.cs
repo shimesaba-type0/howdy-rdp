@@ -8,7 +8,7 @@ using Microsoft.Win32;
 namespace HowdyRdp.App.Tests;
 
 /// <summary>
-/// [試作] ホスト一覧の 3 つの見た目 (全面 / 枠だけ / いつもの)。CI では 100% と 150% で動かす。
+/// ホスト一覧のすりガラス (全面 / 帯だけ / 使わない)。選び方は SettingsTests。CI では 100% と 150% で動かす。
 /// CI には画面の部品 (GPU) がなく、すりガラスのところは単色の灰色になる。ぼけ方と透け方の好みは、本物の PC でしか見られない。
 /// ここで見るのは、文字・色・ボタンがいつもの絵どおりにガラスへ載っているかと、ガラスの範囲が帯の大きさに合っているか。
 /// </summary>
@@ -28,6 +28,7 @@ public class GlassTests
         {
             Run(dir, async app =>
             {
+                app.Main.Get<GlassBands>("_glass").Mode = GlassMode.Full;
                 var problems = await CheckAsync(app, "はじめの大きさ");
 
                 // せまくして、ガラスのまま選ぶ行を変える (一覧は、選んだ行だけを直接描き直す)
@@ -82,7 +83,7 @@ public class GlassTests
 
     private sealed record Look(string Name, Pixels Image);
 
-    /// <summary>3 つの見た目を、ボタンを押して順に出して撮り、いつもの絵と比べる。</summary>
+    /// <summary>3 つの見た目を順に出して撮り、すりガラスを使わない絵と比べる。</summary>
     private static async Task<List<string>> CheckAsync(Howdy app, string when)
     {
         var main = app.Main;
@@ -90,16 +91,19 @@ public class GlassTests
         var bottom = strips.OfType<StatusStrip>().Single();
         var top = strips.Single(s => s != bottom);
         var search = main.Get<ToolStripTextBox>("_search").TextBox;
+        var glassOf = main.Get<GlassBands>("_glass");
         var problems = new List<string>();
+        Assert.Equal(GlassMode.Full, glassOf.Mode);
+        Assert.True(glassOf.Active);
 
         await search.RetypeAsync("01"); // どのホストの名前にも入っている
         main.All<HostListBox>().Single().Focus();
-        var full = await ShootAsync(app, top, "全面", when);
-        await SwitchAsync(top, "全面", "枠だけ");
-        var bands = await ShootAsync(app, top, "枠だけ", when);
-        await SwitchAsync(top, "枠だけ", "いつもの");
-        var plain = await ShootAsync(app, top, "いつもの", when);
-        await SwitchAsync(top, "いつもの", "全面");
+        var full = await ShootAsync(app, "全面", when);
+        glassOf.Mode = GlassMode.Bands;
+        var bands = await ShootAsync(app, "帯だけ", when);
+        glassOf.Mode = GlassMode.Off;
+        var plain = await ShootAsync(app, "使わない", when);
+        glassOf.Mode = GlassMode.Full;
 
         // 帯の何もないところは、上の端から下の端まで、タイトル バーと同じ素材の色 (ガラスの範囲が帯より狭いと、黒か白が残る)
         var glass = bands.Image[2, top.Height / 2];
@@ -134,7 +138,7 @@ public class GlassTests
             problems.Add($"ガラスの色が明るすぎて、違いを測れません ({Pixels.Text(glass)})");
         }
 
-        // 一覧と詳細。枠だけなら、いつもと同じ。全面なら、白い地だけが薄くなる
+        // 一覧と詳細。帯だけなら、いつもと同じ。全面なら、白い地だけが薄くなる
         var bars = new List<Rectangle>(); // スクロール バーは Windows が描くので、不透明のまま
         foreach (var c in main.All<Control>().Where(c => c.Visible && c is not Form))
         {
@@ -152,52 +156,34 @@ public class GlassTests
         }
 
         var content = Rectangle.FromLTRB(1, top.Bottom + 1, main.ClientSize.Width - 1, bottom.Top - 1);
-        problems.AddRange(Compare("枠だけ: 一覧と詳細", bands.Image, plain.Image, content, (_, _, c) => c));
+        problems.AddRange(Compare("帯だけ: 一覧と詳細", bands.Image, plain.Image, content, (_, _, c) => c));
         problems.AddRange(Compare("全面: 一覧と詳細", full.Image, plain.Image, content, (x, y, c) => bars.Any(b => b.Contains(x, y)) ? c : OnGlass(c, glass)));
 
         // 帯の文字。書体の描き方が違うので、文字の量と左右の端で比べる
         var count = 0;
         foreach (var (strip, item) in strips.SelectMany(s => s.Items.Cast<ToolStripItem>().Select(i => (s, i))))
         {
-            if (!item.Available || item.Placement != ToolStripItemPlacement.Main || item is ToolStripSeparator || item is ToolStripControlHost || string.IsNullOrEmpty(item.Text) || item.Text.StartsWith("見た目", StringComparison.Ordinal))
+            if (!item.Available || item.Placement != ToolStripItemPlacement.Main || item is ToolStripSeparator || item is ToolStripControlHost || string.IsNullOrEmpty(item.Text))
             {
                 continue;
             }
 
             count++;
             var area = new Rectangle(strip.Left + item.Bounds.Left, strip.Top + item.Bounds.Top, item.Bounds.Width, item.Bounds.Height);
-            problems.AddRange(CompareInk($"枠だけ: {item.Text}", bands.Image, plain.Image, area, main));
+            problems.AddRange(CompareInk($"帯だけ: {item.Text}", bands.Image, plain.Image, area, main));
             problems.AddRange(CompareInk($"全面: {item.Text}", full.Image, plain.Image, area, main));
         }
 
         Assert.True(count >= 5, $"帯の文字が {count} 個しか見つかりません");
         var box = new Rectangle(main.PointToClient(search.PointToScreen(Point.Empty)), search.ClientSize);
-        problems.AddRange(CompareInk("枠だけ: 検索の欄の文字", bands.Image, plain.Image, box, main));
+        problems.AddRange(CompareInk("帯だけ: 検索の欄の文字", bands.Image, plain.Image, box, main));
         problems.AddRange(CompareInk("全面: 検索の欄の文字", full.Image, plain.Image, box, main));
         TestLog.Write($"[すりガラス] {when}: {main.DeviceDpi * 100 / 96}%、窓 {main.Size}、帯 {top.Height} と {bottom.Height}、文字 {count} 個、スクロール バー {bars.Count} 本、ガラスの色 {Pixels.Text(glass)}、おかしいところ {problems.Count}");
         return problems.Select(p => $"{when}: {p}").ToList();
     }
 
-    private static ToolStripItem Button(ToolStrip top, string look) => top.Items.Cast<ToolStripItem>().Single(i => i.Text == $"見た目: {look}");
-
-    private static async Task SwitchAsync(ToolStrip top, string from, string to)
+    private static async Task<Look> ShootAsync(Howdy app, string look, string when)
     {
-        var button = Button(top, from);
-        if (button.Placement == ToolStripItemPlacement.Main)
-        {
-            await Desktop.ClickAsync(button);
-        }
-        else
-        {
-            button.PerformClick(); // 狭いときは「»」の中
-        }
-
-        Assert.Equal($"見た目: {to}", button.Text);
-    }
-
-    private static async Task<Look> ShootAsync(Howdy app, ToolStrip top, string look, string when)
-    {
-        Assert.Equal($"見た目: {look}", Button(top, look).Text);
         await Desktop.FrontAsync(app.Main);
         Cursor.Position = new Point(0, 0); // マウスが載ったときの色が付かないように
         await Task.Delay(1000); // 素材が切り替わるときの、ゆっくり変わる動きが終わるまで

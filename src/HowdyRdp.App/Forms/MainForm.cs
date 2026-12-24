@@ -105,24 +105,14 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         BuildList();
 
-        var statusStrip = _statusStrip;
-        statusStrip.Items.Add(_lockChip);
-        statusStrip.Items.Add(_helloChip);
-        statusStrip.Items.Add(_vaultChip);
-        statusStrip.Items.Add(_connectedChip);
-        statusStrip.Items.Add(_status);
-        Controls.Add(statusStrip);
+        _statusStrip.Items.Add(_lockChip);
+        _statusStrip.Items.Add(_helloChip);
+        _statusStrip.Items.Add(_vaultChip);
+        _statusStrip.Items.Add(_connectedChip);
+        _statusStrip.Items.Add(_status);
+        Controls.Add(_statusStrip);
 
-        // [試作] すりガラス。ツールバーのボタンを押すたびに、全面 → 枠だけ → いつもの、と切り替わる (設定には残さない)
-        _glass = new GlassBands(this, _tools, statusStrip, _search.TextBox, _listPanel, _splitter, _detail);
-        static string LookName(GlassMode mode) => "見た目: " + (mode switch { GlassMode.Full => "全面", GlassMode.Bands => "枠だけ", _ => "いつもの" });
-        var glassButton = new ToolStripButton(LookName(_glass.Mode));
-        glassButton.Click += (_, _) =>
-        {
-            _glass.Mode = _glass.Mode switch { GlassMode.Full => GlassMode.Bands, GlassMode.Bands => GlassMode.Off, _ => GlassMode.Full };
-            glassButton.Text = LookName(_glass.Mode);
-        };
-        _tools.Items.Add(glassButton);
+        _glass = new GlassBands(this, _tools, _statusStrip, _search.TextBox, _listPanel, _splitter, _detail) { Mode = _settings.Current.MainGlass };
 
         RefreshList();
         UpdateStatus();
@@ -174,7 +164,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
         _splitter.MinExtra = LogicalToDeviceUnits(320);
 
-        // 右下の、大きさを変えるつまみの分。つまみだけが拡大率で大きくなり、重なった知らせの文字 (_status) が消えてしまうので、合わせて空ける
+        // 右下の、大きさを変えるつまみの分を空ける。つまみは拡大率で大きくなるが、空きは 14 px のままなので、知らせの文字 (_status) が重なって消えてしまう
         _statusStrip.Padding = new Padding(1, 0, LogicalToDeviceUnits(14), 0);
     }
 
@@ -758,6 +748,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
         settings.Log = form.Log;
+        settings.MainGlass = form.MainGlass;
         try
         {
             _settings.Save(settings);
@@ -769,6 +760,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         // 詳細の「接続の設定」は全体の既定値を使っていることがあるので、出し直す
         ShowSelectedDetail();
+        _glass.Mode = _settings.Current.MainGlass;
         _log.Configure(_settings.Current.Log);
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
@@ -1064,6 +1056,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         RefreshList();
         _windows.RefreshAppearance();
+        _glass.Mode = _settings.Current.MainGlass;
         UpdateStatus();
         RegisterCommandKey();
         Ui.Info(this, message);

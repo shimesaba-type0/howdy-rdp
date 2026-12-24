@@ -153,19 +153,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # [試作] すりガラスの帯を本物の exe で撮る
-      - name: Glass shots
-        shell: powershell
-        timeout-minutes: 5
-        run: ./tests/glass/shots.ps1 -Exe "$env:GITHUB_WORKSPACE\publish\howdy-rdp.exe" -Out "$env:RUNNER_TEMP\glass"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: glass-shots
-          path: ${{ runner.temp }}/glass/
-          if-no-files-found: ignore
-          retention-days: 7
-
       # リリースに置く zip と SHA256SUMS.txt (タグのときだけ)。
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag'
@@ -197,7 +184,7 @@ jobs:
           - part: scale-150
             scale: 150
             filter: FullyQualifiedName~DialogSizeTests|FullyQualifiedName~App.Tests.WindowTests|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
-          # [試作] すりガラスの 3 つの見た目
+          # ホスト一覧のすりガラス。途中で拡大率を変えるので、ほかのテストと分ける
           - part: glass
             filter: FullyQualifiedName~GlassTests
           - part: glass-150

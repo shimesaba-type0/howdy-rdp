@@ -59,8 +59,18 @@ def tag_chips(s: Svg, x, y, tags, maxw, h=18, size=11):
         chip(s, cx, y, f"+{len(order) - shown}", "#FFFFFF", h, fg="#555", bold=True, stroke="#BDBBB5", size=size, dashed=True)
 
 
-def toolstrip(s: Svg, x, y, w):
-    s.rect(x, y, w, 31, "#F7F7F7")
+# すりガラスの帯。うしろの壁紙がぼけて透けた色
+GLASS = [(0, "#DCE9F6"), (0.35, "#E9E4F3"), (0.65, "#F5E6E6"), (1, "#E3F0EA")]
+
+
+def glass(s: Svg, x, w):
+    stops = "".join(f'<stop offset="{at}" stop-color="{color}"/>' for at, color in GLASS)
+    s.add(f'<linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="{x}" y1="0" x2="{x + w}" y2="0">{stops}</linearGradient>')
+    return "url(#glass)"
+
+
+def toolstrip(s: Svg, x, y, w, fill="#F7F7F7"):
+    s.rect(x, y, w, 31, fill)
     s.line(x, y + 31, x + w, y + 31, "#E0E0E0")
     bx = x + 8
     for t in ["＋ 追加", "編集 (F2)", "セッションのウィンドウ", "コマンド", "|", "グループ…", "タグの色…", "バックアップ ▾", "ログ", "設定"]:
@@ -220,8 +230,8 @@ def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
     s.text(lx + bw - 8, fy + 11.5, "削除…", 12, "#A3271F", anchor="end")
 
 
-def status_strip(s: Svg, x, y, w):
-    s.rect(x, y, w, 23, "#F3F3F3")
+def status_strip(s: Svg, x, y, w, fill="#F3F3F3"):
+    s.rect(x, y, w, 23, fill)
     s.line(x, y, x + w, y, "#DADADA")
     cx = x + 6
     for t, color in [("起動時のロック: Hello かマスターパスワード", DARK), ("本人確認: 5 分は省略", DARK), ("内蔵 6 件", DARK), ("接続中 1", "#1B4D2C")]:
@@ -234,16 +244,16 @@ def status_strip(s: Svg, x, y, w):
 def main():
     s = Svg()
     W, H = 1100, 690
-    x0, y0 = window(s, M, M, W, H, "howdy-rdp 1.1.0 - ホスト一覧", kind="main", body="#FFFFFF")
+    x0, y0 = window(s, M, M, W, H, "howdy-rdp 1.1.0 - ホスト一覧", kind="main", body="#FFFFFF", title_fill=glass(s, M, W))
     border = s.els.pop()
-    toolstrip(s, x0 + 1, y0, W - 2)
+    toolstrip(s, x0 + 1, y0, W - 2, "url(#glass)")
     top = y0 + 32
     bottom = M + H - 24
     list_w = W - 360 - 5
     host_list(s, x0 + 1, top, list_w - 1)
     s.rect(x0 + list_w, top, 5, bottom - top, "#E4E2DC")
     detail_panel(s, x0 + list_w + 5, top, 360 - 1, bottom - top)
-    status_strip(s, x0 + 1, bottom, W - 2)
+    status_strip(s, x0 + 1, bottom, W - 2, "url(#glass)")
     s.add(border)
     return "main.svg", s.render(W + M * 2, H + M * 2, "howdy-rdp のホスト一覧の画面")
 

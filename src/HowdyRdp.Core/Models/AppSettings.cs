@@ -28,6 +28,9 @@ public sealed class AppSettings
     /// <summary>ホスト一覧の列の幅と、右の詳細の幅 (境目をドラッグして変えたもの)。0.1.44 から。</summary>
     public ListLayout MainList { get; set; } = new();
 
+    /// <summary>ホスト一覧の、すりガラスにするところ。</summary>
+    public GlassMode MainGlass { get; set; }
+
     /// <summary>接続中のウィンドウの左のツリーを開いているかと、その幅。ウィンドウごとではなく全体で 1 つ。</summary>
     public SessionTreeLayout SessionTree { get; set; } = new();
 
@@ -67,6 +70,11 @@ public sealed class AppSettings
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();
         Log = (Log ?? new LogSettings()).Normalize();
 
+        if (!Enum.IsDefined(MainGlass))
+        {
+            MainGlass = GlassMode.Bands;
+        }
+
         if (!AllowedHelloSkipMinutes.Contains(HelloSkipMinutes))
         {
             HelloSkipMinutes = 0;
@@ -74,6 +82,19 @@ public sealed class AppSettings
 
         return this;
     }
+}
+
+/// <summary>ホスト一覧の、すりガラスにするところ。</summary>
+public enum GlassMode
+{
+    /// <summary>上下の帯だけ (既定)。</summary>
+    Bands,
+
+    /// <summary>一覧と詳細も。</summary>
+    Full,
+
+    /// <summary>使わない。</summary>
+    Off,
 }
 
 /// <summary>ウィンドウの位置と大きさ。</summary>
