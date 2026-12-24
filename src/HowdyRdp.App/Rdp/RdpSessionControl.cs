@@ -171,14 +171,15 @@ internal sealed class RdpSessionControl : UserControl
     /// 接続先でサインアウトする (アプリだけ接続)。開いているアプリはすべて閉じる。
     /// 切断だけだと、アプリは接続先で開いたまま残る (次の接続で戻ってくる)。
     /// </summary>
-    public void SignOut()
+    /// <param name="ask">先に確かめる。もう確かめてあるとき (コマンド入力欄) だけ false。</param>
+    public void SignOut(bool ask = true)
     {
         if (!IsAppOnly || !IsConnected || _closed)
         {
             return;
         }
 
-        if (!HowdyRdp.App.Forms.Ui.Confirm(FindForm(),
+        if (ask && !HowdyRdp.App.Forms.Ui.Confirm(FindForm(),
                 $"{Host.Title} でサインアウトしますか?\n\n" +
                 "接続先の PC で、このユーザーがサインアウトします。この接続で開いたアプリだけでなく、" +
                 "そのユーザーが接続先で開いているアプリはすべて閉じます。保存していない内容は消えることがあります。\n\n" +

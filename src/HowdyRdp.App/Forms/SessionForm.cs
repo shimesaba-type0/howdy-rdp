@@ -387,10 +387,10 @@ internal sealed class SessionForm : Form
     }
 
     /// <summary>このセッションのタブを閉じる (最後のタブならウィンドウも閉じる)。</summary>
-    public void CloseSession(RdpSessionControl session) =>
-        CloseTab(_tabs.TabPages.Cast<TabPage>().FirstOrDefault(p => p.Controls.Contains(session)));
+    public void CloseSession(RdpSessionControl session, bool ask = true) =>
+        CloseTab(_tabs.TabPages.Cast<TabPage>().FirstOrDefault(p => p.Controls.Contains(session)), ask);
 
-    private void CloseTab(TabPage? page)
+    private void CloseTab(TabPage? page, bool ask = true)
     {
         if (page is null)
         {
@@ -399,7 +399,7 @@ internal sealed class SessionForm : Form
 
         var session = page.Controls.OfType<RdpSessionControl>().FirstOrDefault();
         var note = session is { IsAppOnly: true } ? "\n開いているアプリは、接続先で開いたまま残ります (次に接続したときに戻ってきます)。" : "";
-        if (session is { IsConnected: true } && !Ui.Confirm(this, $"「{page.Text}」を切断してタブを閉じますか?{note}"))
+        if (ask && session is { IsConnected: true } && !Ui.Confirm(this, $"「{page.Text}」を切断してタブを閉じますか?{note}"))
         {
             return;
         }
@@ -418,6 +418,9 @@ internal sealed class SessionForm : Form
             UpdateTitle();
             UpdateOverlay();
         }
+
+        // 切断してあったタブを閉じたときは知らせが出ないので、ツリーの「セッション一覧」の数をここで合わせる
+        _windows.RefreshTrees();
     }
 }
 

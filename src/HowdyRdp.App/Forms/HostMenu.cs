@@ -47,6 +47,13 @@ internal static class HostMenu
         items.Add(new ToolStripMenuItem(HostMenuState.FavoriteText(host.Favorite), StarIcon.ForMenu(host.Favorite), (_, _) => setFavorite(!host.Favorite)));
     }
 
+    /// <summary>メニューのいちばん下に足す「セッション一覧…」。コマンドの list session と同じものを出す。</summary>
+    public static void AddSessionsItem(ToolStripItemCollection items, SessionWindows windows, Action showSessions)
+    {
+        items.Add(new ToolStripSeparator());
+        items.Add(new ToolStripMenuItem($"セッション一覧 ({windows.Sessions.Count()})…", null, (_, _) => showSessions()));
+    }
+
     private static ToolStripMenuItem AppsItem(HostEntry host, Action<RemoteAppEntry?, bool> connect)
     {
         var apps = new ToolStripMenuItem("アプリだけ接続");

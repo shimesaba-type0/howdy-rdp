@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 | [タグの色](docs/images/tag-colors.svg) | タグごとに色を決めます。色つきは 1 ホスト 2 個まで |
 | [接続せずに開いたセッションのウィンドウ](docs/images/session-empty.svg) | 左のツリーから接続先をダブルクリックして接続します |
 | [ホストの右クリックのメニュー](docs/images/host-menu.svg) | 切断やお気に入りを選べます。お気に入りはツリーのいちばん上にまとまります |
+| [コマンド入力欄](docs/images/command-bar.svg) | ショートカットで出して、接続や切断をキーボードで行います。セッションの一覧もここに出ます |
 | [ツリーをたたんだ形](docs/images/session-folded.svg) | 細い帯に接続中のホストの色が並び、押すとそのタブに切り替わります |
 | [バックアップ](docs/images/export.svg) | 種類・暗号化・パスワードを入れるかを選びます |
 | [バックアップから戻す](docs/images/import.svg) | 重なったホストをどうするかを選んで戻します |
