@@ -144,9 +144,18 @@ jobs:
 
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
+  # 時間がかかるので 2 台に分ける。どのテストも、必ずどちらかに入る分け方にする。
   ui-tests:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: windows
+            filter: FullyQualifiedName!~AppOnlyConnectionTests
+          - part: app-only
+            filter: FullyQualifiedName~AppOnlyConnectionTests
     steps:
       - uses: actions/checkout@v5
         with:
@@ -172,13 +181,13 @@ jobs:
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
-        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --logger "console;verbosity=detailed"
+        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed"
 
       # テスト中の画面の写真 (失敗したときに見る)。
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ui-test-shots
+          name: ui-test-shots-${{ matrix.part }}
           path: ${{ runner.temp }}/shots/
           if-no-files-found: ignore
           retention-days: 7

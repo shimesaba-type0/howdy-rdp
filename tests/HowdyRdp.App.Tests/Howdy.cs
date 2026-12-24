@@ -101,8 +101,12 @@ internal sealed class Howdy
         {
             if (!_initialized)
             {
-                // 製品の Main と同じ初期化 (拡大率の扱い、見た目、既定のフォント)
-                HowdyRdp.App.ApplicationConfiguration.Initialize();
+                // 製品の Main と同じ初期化 (HowdyRdp.App.csproj の拡大率の扱い、見た目、既定のフォント)
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+                Application.SetDefaultFont(new Font("Yu Gothic UI", 9f));
+                Console.WriteLine($"[環境] フォント {Control.DefaultFont.Name}、画面 {SystemInformation.VirtualScreen.Size}");
                 _initialized = true;
             }
         }
