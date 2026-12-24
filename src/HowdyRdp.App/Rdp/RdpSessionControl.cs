@@ -310,7 +310,7 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>
     /// セッションを閉じる。タブやウィンドウを破棄する前に必ず呼ぶ。
     /// 親を Dispose すると、WinForms は中の ActiveX を子のコントロールより先に解放する。
-    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して片づける。
+    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して、親から外しておく。
     /// </summary>
     public void Shutdown()
     {
@@ -795,7 +795,8 @@ internal sealed class RdpSessionControl : UserControl
 
     /// <summary>
     /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
-    /// すでに解放されていても例外は外に出さない。
+    /// つながっている (つなぎかけの) ものは、切断が終わるまで <see cref="RdpTeardown"/> が預かる
+    /// (終わる前に破棄すると、howdy-rdp が固まることがある)。
     /// </summary>
     private void DisposeRdp()
     {
@@ -807,12 +808,11 @@ internal sealed class RdpSessionControl : UserControl
 
         var rdp = _rdp;
         _rdp = null;
-
-        if (!rdp.IsDisposed)
+        if (Environment.GetEnvironmentVariable("HOWDY_OLD_CLOSE") == "1")
         {
             try
             {
-                if (rdp.Connected != 0)
+                if (!rdp.IsDisposed && rdp.Connected != 0)
                 {
                     rdp.Disconnect();
                 }
@@ -820,15 +820,31 @@ internal sealed class RdpSessionControl : UserControl
             catch (Exception ex) when (IsComFailure(ex))
             {
             }
+
+            RdpTeardown.Release(rdp);
+            return;
         }
 
+        if (!rdp.IsDisposed && IsInUse(rdp))
+        {
+            RdpTeardown.Current.DisconnectThenDispose(rdp);
+        }
+        else
+        {
+            RdpTeardown.Release(rdp);
+        }
+    }
+
+    /// <summary>つながっているか、つなぎかけか。</summary>
+    private static bool IsInUse(AxMsRdpClient9NotSafeForScripting rdp)
+    {
         try
         {
-            Controls.Remove(rdp);
-            rdp.Dispose();
+            return rdp.Connected != 0;
         }
         catch (Exception ex) when (IsComFailure(ex))
         {
+            return false;
         }
     }
 #endif

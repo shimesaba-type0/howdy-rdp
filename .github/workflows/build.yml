@@ -147,13 +147,14 @@ jobs:
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
   # (名前を挙げて分けた 3 つを、app-only で除く。それ以外の新しいテストは windows か app-only に入る)。
   stress:
-    name: stress (${{ matrix.way }})
+    name: stress (${{ matrix.way }} old=${{ matrix.old }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        way: [WindowAsk, WindowNow, TabAsk, TabNow, Connecting, AppsAsk, AppsNow]
+        way: [WindowAsk, WindowNow, TabAsk, TabNow, Connecting, AppsAsk, AppsNow, QuitDesktop, QuitApps, GroupScreenSize]
+        old: ['1', '0']
     steps:
       - uses: actions/checkout@v5
         with:
@@ -183,22 +184,24 @@ jobs:
           HOWDY_RDP_TEST_CDB: C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe
           _NT_SYMBOL_PATH: srv*C:\sym*https://msdl.microsoft.com/download/symbols
           WAY: ${{ matrix.way }}
+          HOWDY_OLD_CLOSE: ${{ matrix.old }}
+          HOWDY_RDP_TEST_CLOSES: '4'
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           "cdb: $(Test-Path $env:HOWDY_RDP_TEST_CDB)"
           $dll = 'tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll'
-          $until = (Get-Date).AddMinutes(16)
-          $round = 0; $frozen = 0
+          $until = (Get-Date).AddMinutes(14)
+          $round = 0; $ng = 0
           while ((Get-Date) -lt $until) {
             $round++
-            $o = dotnet test $dll --filter "FullyQualifiedName~ClosingTests&DisplayName~$env:WAY" 2>&1 | Out-String
-            if ($o -match 'Passed!') { "round $round ok" } else { "round $round NG"; ($o -split "`n" | Select-Object -First 25) }
+            $o = dotnet test $dll --filter "DisplayName~$env:WAY|FullyQualifiedName~$env:WAY" 2>&1 | Out-String
+            if ($o -match 'Passed!') { "round $round ok" } else { $ng++; "round $round NG"; ($o -split "`n" | Select-Object -First 25) }
             Get-Process testhost* -ErrorAction SilentlyContinue | Stop-Process -Force
           }
           $log = Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8
           $closes = @($log | Select-String '回目 \(待ち').Count
           $frozen = @($log | Select-String '\[固まった\]')
-          "RESULT $env:WAY closes $closes frozen $($frozen.Count)"
+          "RESULT $env:WAY old=$env:HOWDY_OLD_CLOSE rounds $round ng $ng closes $closes frozen $($frozen.Count)"
           $frozen
           $log | Select-String '\[閉じる\]'
           $first = Get-ChildItem "$env:TEMP\stack-*.txt", "$env:RUNNER_TEMP\stack-*.txt" -ErrorAction SilentlyContinue | Select-Object -First 2

@@ -45,12 +45,19 @@ internal static class Program
 
         try
         {
-            Application.Run(new MainForm(hosts, settings, vault, sources, log, hostLockKeys));
+            Application.Run(new MainContext(new MainForm(hosts, settings, vault, sources, log, hostLockKeys)));
         }
         finally
         {
             hosts.Dispose();
         }
+    }
+
+    /// <summary>ホスト一覧を閉じても、接続の切断が終わるまでは終わらない (途中で終わると、片付けで固まることがある)。</summary>
+    private sealed class MainContext(MainForm main) : ApplicationContext(main)
+    {
+        protected override void OnMainFormClosed(object? sender, EventArgs e) =>
+            RdpTeardown.Current.WhenDone(ExitThreadCore, giveUp: () => Environment.Exit(0));
     }
 
     /// <summary>ホスト一覧を開く。起動時のロックがあれば、Hello かマスターパスワードで開く。開かずにやめたら null。</summary>

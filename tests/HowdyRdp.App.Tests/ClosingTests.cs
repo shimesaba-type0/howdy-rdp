@@ -50,6 +50,8 @@ public class ClosingTests(ITestOutputHelper output)
             watch.Start();
             for (var i = 0; i < Times; i++)
             {
+                // 毎回、接続先でサインインからやり直す (サインインの直後がいちばん固まりやすい)
+                await Task.Run(() => RemoteSide.SignOut(host.UserName));
                 var form = Howdy.SessionForms.Count > 0 ? Howdy.SessionForms[0] : await app.OpenEmptyAsync();
                 RdpSessionControl session;
                 if (appOnly)
@@ -72,12 +74,53 @@ public class ClosingTests(ITestOutputHelper output)
                 watch.Mark($"{way} {i + 1} 回目 (待ち {wait} ms、ログオン {(session.IsConnected ? "済み" : "前")})");
                 await CloseAsync(app, form, session, way);
                 await Howdy.Until(() => app.SessionOf(host, appOnly) is null, "タブが閉じた状態");
-                await Task.Delay(1500);
+
+                // 頼んだ切断が、裏でちゃんと終わる。確認の画面も残らない
+                await Howdy.Until(() => RdpTeardown.Current.Count == 0, "切断が終わった状態", 15);
+                await Task.Delay(300);
+                Assert.Empty(Desktop.Dialogs());
+                Assert.Empty(RemoteAppWindows.Find());
                 watch.Mark($"{way} {i + 1} 回目 終わり");
             }
-        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 60 + (Times * 25));
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 60 + (Times * 40));
+        watch.Dispose();
         output.WriteLine($"{way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
         TestLog.Write($"[閉じる] {way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
+        RemoteSide.SignOut(host.UserName);
+    }
+
+    /// <summary>接続したまま howdy-rdp を終了しても、固まらずに終わる。</summary>
+    [RdpTheory]
+    [InlineData("QuitDesktop")]
+    [InlineData("QuitApps")]
+    public void QuittingWhileConnected_Ends(string way)
+    {
+        var appOnly = way == "QuitApps";
+        var host = Target.Host(1);
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        using var watch = new FreezeWatch();
+        Howdy.Run(dir, async app =>
+        {
+            watch.Start();
+            if (appOnly)
+            {
+                await AppOnlyConnectionTests.OpenAppAsync(app, host);
+            }
+            else
+            {
+                await new TreeDriver(await app.OpenEmptyAsync()).DoubleClickAsync(host);
+                await app.ConnectedAsync(host);
+            }
+
+            watch.Mark($"{way} 1 回目 (待ち 0 ms、ログオン 済み)");
+            app.Main.BeginInvoke(app.Main.Close);
+            Assert.Contains("すべて切断して終了しますか?", await Howdy.Answer(ok: true));
+            await Howdy.Until(() => app.Main.IsDisposed, "ホスト一覧が閉じた状態");
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 120);
+        watch.Dispose();
+        TestLog.Write($"[閉じる] {way}: 画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
+        Assert.Empty(RemoteAppWindows.Find());
         RemoteSide.SignOut(host.UserName);
     }
 
@@ -104,6 +147,7 @@ public class ClosingTests(ITestOutputHelper output)
                 form.Close();
                 break;
             case "AppsAsk":
+                await Desktop.FrontAsync(form);
                 await Desktop.ClickAsync(session.All<Button>().Single(b => b.Text == "切断"));
                 await Howdy.Answer(ok: true);
                 break;

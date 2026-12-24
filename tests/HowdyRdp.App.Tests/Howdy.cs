@@ -93,8 +93,13 @@ internal sealed class Howdy
                         errors.Enqueue(ex);
                     }
 
-                    TestLog.Write($"{name}: 終わり");
-                    context.ExitThread();
+                    // 製品の終わり方と同じ: 切断が終わるのを待ってから、画面のスレッドを終える
+                    TestLog.Write($"{name}: 終わり (切断を待っている数 {RdpTeardown.Current.Count})");
+                    RdpTeardown.Current.WhenDone(context.ExitThread, giveUp: () =>
+                    {
+                        errors.Enqueue(new TimeoutException("閉じた接続の切断が終わりませんでした。"));
+                        context.ExitThread();
+                    });
                 }
             }, null);
             Application.Run(context);
@@ -153,6 +158,10 @@ internal sealed class Howdy
         await Task.Delay(300);
         var app = new Howdy(main, hosts, settings);
         await test(app);
+        if (main.IsDisposed)
+        {
+            return; // テストの中で終了した
+        }
 
         // 最後まで動いたら、製品と同じ閉じ方で閉じる (確認の画面が出ないよう、セッションは先に閉じる)
         await Desktop.FrontAsync(main);
@@ -162,18 +171,8 @@ internal sealed class Howdy
     }
 
     /// <summary>失敗したときも、出たままの確認の画面や窓を残さない (残すと、次のテストのじゃまになる)。</summary>
-    /// <remarks>
-    /// 先に howdy-rdp の窓を前に出す。リモートのアプリの窓が前にあるまま、確認の画面を通さずに閉じると、
-    /// RDP コントロールの片付けが戻ってこない (使う人は「切断」や確認の OK を押すので、いつも howdy-rdp が前にある)。
-    /// </remarks>
     private static async Task CloseEverythingAsync()
     {
-        if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is { } main)
-        {
-            await Desktop.FrontAsync(main);
-            await Task.Delay(300);
-        }
-
         for (var i = 0; i < 20 && (Desktop.Dialogs().Count > 0 || Application.OpenForms.Count > 0); i++)
         {
             foreach (var dialog in Desktop.Dialogs())
