@@ -199,6 +199,19 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         var color = ColorTranslator.FromHtml("#C0392B");
         using var shot = Desktop.Capture(window);
         var (w, h) = (shot.Width, shot.Height);
+        foreach (var blt in new[] { false, true })
+        {
+            using var b = new Bitmap(w, h);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.CopyFromScreen(window.Location, Point.Empty, window.Size, blt ? CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt : CopyPixelOperation.SourceCopy);
+            }
+
+            TestLog.Write($"DIAG blt={blt} 上から {string.Join(" ", Enumerable.Range(0, 8).Select(y => $"{b.GetPixel(w / 2, y).ToArgb():X8}"))} 左から {string.Join(" ", Enumerable.Range(0, 8).Select(x => $"{b.GetPixel(x, h / 2).ToArgb():X8}"))} 下から {string.Join(" ", Enumerable.Range(1, 8).Select(y => $"{b.GetPixel(w / 2, h - y).ToArgb():X8}"))} 右から {string.Join(" ", Enumerable.Range(1, 8).Select(x => $"{b.GetPixel(w - x, h / 2).ToArgb():X8}"))}");
+            TestLog.Write("DIAG 数 " + string.Join(" ", Enumerable.Range(0, 5).Select(y => $"上{y}:{Desktop.Count(b, new Rectangle(0, y, w, 1), color)}/{w}")));
+        }
+
+        TestLog.Write("DIAG 前から " + string.Join(" > ", Desktop.Windows().Select(x => $"{Desktop.Describe(x)}{Desktop.RawBoundsOf(x)}")));
         Assert.True(Desktop.Count(shot, new Rectangle(0, 0, w, 1), color) > w * 0.9, "上の枠の色が出ていません。");
         Assert.True(Desktop.Count(shot, new Rectangle(0, h - 1, w, 1), color) > w * 0.9, "下の枠の色が出ていません。");
         Assert.True(Desktop.Count(shot, new Rectangle(0, 0, 1, h), color) > h * 0.9, "左の枠の色が出ていません。");

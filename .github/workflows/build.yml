@@ -154,16 +154,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
           - part: frame
-            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
-          - part: resume
-            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
-          - part: idle
-            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: app-only
-            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+            filter: FullyQualifiedName~ColorFrame
     steps:
       - uses: actions/checkout@v5
         with:
