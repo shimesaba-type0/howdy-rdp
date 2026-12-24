@@ -14,33 +14,13 @@ namespace HowdyRdp.App.Tests;
 /// </summary>
 public class GlassTests
 {
+    /// <summary>
+    /// 起動したときの大きさ、せまくしたあと、開いたまま拡大率の違う画面に動かしたあとで見る (画面は 1 つなので、拡大率のほうを変える)。
+    /// 拡大率を変えると、WinForms がプロセスに覚えている値も変わるので、CI ではこのテストだけを新しいプロセスで動かす。
+    /// </summary>
     [UiFact]
-    public void Looks_MatchTheUsualPicture_AtThisScale_AndAfterResizing()
+    public void Looks_MatchTheUsualPicture_AfterResizingAndChangingTheScale()
     {
-        using var dir = new TempDir();
-        Run(dir, async app =>
-        {
-            await CheckAsync(app, "はじめの大きさ");
-
-            // せまくして、ガラスのまま選ぶ行を変える (一覧は、選んだ行だけを直接描き直す)
-            app.Main.Size = app.Main.LogicalToDeviceUnits(new Size(820, 440));
-            await Task.Delay(500);
-            app.Main.All<HostListBox>().Single().Focus();
-            await Keyboard.PressAsync(Keys.Down);
-            await Keyboard.PressAsync(Keys.Down);
-            await CheckAsync(app, "せまくしたあと");
-        });
-    }
-
-    /// <summary>開いたまま、拡大率の違う画面に動かしたとき (画面は 1 つなので、拡大率のほうを変える)。</summary>
-    [UiFact]
-    public void Looks_StillMatch_WhenTheDisplayScaleChanges()
-    {
-        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
-        {
-            return; // 手元の PC の拡大率は変えない
-        }
-
         var start = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale) ? scale : 100;
         var other = start == 100 ? 150 : 100;
         using var dir = new TempDir();
@@ -48,15 +28,33 @@ public class GlassTests
         {
             Run(dir, async app =>
             {
-                await Task.Run(() => DialogSizeTests.SetScale(other));
-                await Howdy.Until(() => app.Main.DeviceDpi == other * 96 / 100, $"{other}% になった状態");
-                await Task.Delay(1000);
-                await CheckAsync(app, $"{start}% から {other}% に変えたあと");
+                var problems = await CheckAsync(app, "はじめの大きさ");
+
+                // せまくして、ガラスのまま選ぶ行を変える (一覧は、選んだ行だけを直接描き直す)
+                app.Main.Size = app.Main.LogicalToDeviceUnits(new Size(820, 440));
+                await Task.Delay(500);
+                app.Main.All<HostListBox>().Single().Focus();
+                await Keyboard.PressAsync(Keys.Down);
+                await Keyboard.PressAsync(Keys.Down);
+                problems.AddRange(await CheckAsync(app, "せまくしたあと"));
+
+                if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") // 手元の PC の拡大率は変えない
+                {
+                    await Task.Run(() => DialogSizeTests.SetScale(other));
+                    await Howdy.Until(() => app.Main.DeviceDpi == other * 96 / 100, $"{other}% になった状態");
+                    await Task.Delay(1000);
+                    problems.AddRange(await CheckAsync(app, $"{start}% から {other}% に変えたあと"));
+                }
+
+                Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
             });
         }
         finally
         {
-            DialogSizeTests.SetScale(start);
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+            {
+                DialogSizeTests.SetScale(start);
+            }
         }
     }
 
@@ -84,7 +82,7 @@ public class GlassTests
     private sealed record Look(string Name, Pixels Image);
 
     /// <summary>3 つの見た目を、ボタンを押して順に出して撮り、いつもの絵と比べる。</summary>
-    private static async Task CheckAsync(Howdy app, string when)
+    private static async Task<List<string>> CheckAsync(Howdy app, string when)
     {
         var main = app.Main;
         var strips = main.Controls.OfType<ToolStrip>().ToList();
@@ -106,8 +104,12 @@ public class GlassTests
         var glass = bands.Image[2, top.Height / 2];
         var status = main.Get<ToolStripStatusLabel>("_status");
         TestLog.Write($"[すりガラス] {when}: 中 {main.ClientSize}、上 {top.Bounds}、下 {bottom.Bounds}、下の帯: {string.Join("、", bottom.Items.Cast<ToolStripItem>().Select(i => $"{i.Text} {i.Placement} {i.Bounds}"))}");
-        Assert.Equal(ToolStripItemPlacement.Main, status.Placement); // 知らせの文字を出すところ
-        var spring = status.Bounds.Left + 4;
+        if (status.Placement != ToolStripItemPlacement.Main)
+        {
+            problems.Add("下の帯の、知らせの文字を出すところがありません");
+        }
+
+        var spring = bottom.Items.Cast<ToolStripItem>().Last(i => i != status).Bounds.Right + main.LogicalToDeviceUnits(6);
         foreach (var (where, x, y) in new[]
         {
             ("上の帯の上の端", 2, top.Top),
@@ -172,7 +174,7 @@ public class GlassTests
         problems.AddRange(CompareInk("枠だけ: 検索の欄の文字", bands.Image, plain.Image, box, main));
         problems.AddRange(CompareInk("全面: 検索の欄の文字", full.Image, plain.Image, box, main));
         TestLog.Write($"[すりガラス] {when}: {main.DeviceDpi * 100 / 96}%、窓 {main.Size}、帯 {top.Height} と {bottom.Height}、文字 {count} 個、スクロール バー {bars.Count} 本、ガラスの色 {Pixels.Text(glass)}、おかしいところ {problems.Count}");
-        Assert.True(problems.Count == 0, $"{when}:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+        return problems.Select(p => $"{when}: {p}").ToList();
     }
 
     private static ToolStripItem Button(ToolStrip top, string look) => top.Items.Cast<ToolStripItem>().Single(i => i.Text == $"見た目: {look}");
