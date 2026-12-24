@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using HowdyRdp.App.Forms;
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Models;
@@ -232,12 +233,35 @@ internal sealed class FreezeWatch : IDisposable
     public void Start()
     {
         _last = Environment.TickCount64;
+        TestLog.Write($"[調査] 画面のスレッド {GetCurrentThreadId():x}");
         _beat.Tick += (_, _) => Interlocked.Exchange(ref _last, Environment.TickCount64);
         _beat.Start();
         new Thread(Watch) { IsBackground = true }.Start();
     }
 
     public void Dispose() => _stop.Cancel();
+
+    private static void Dump()
+    {
+        var cdb = new[] { "x64", "arm64", "x86" }.Select(a => $@"C:\Program Files (x86)\Windows Kits\10\Debuggers\{a}\cdb.exe").Where(File.Exists).ToList();
+        if (cdb.Count == 0) { TestLog.Write("[調査] cdb がない"); return; }
+        // cdb はこのプロセスを止めて見るので、出力をここで受け取ると互いに待ってしまう。ファイルに書かせる
+        var log = Path.Combine(Path.GetTempPath(), "cdb-hang.txt");
+        var script = Path.Combine(Path.GetTempPath(), "cdb-hang.cmds");
+        File.WriteAllLines(script, RuntimeInformation.OSArchitecture == Architecture.Arm64 ? ["~*kc 60", ".echo ===AMD64===", ".effmach amd64", "~*kc 60", "q"] : ["~*kc 60", "q"]);
+        using var run = Process.Start(new ProcessStartInfo(cdb[0], ["-pv", "-p", $"{Environment.ProcessId}", "-logo", log, "-y", @"srv*C:\symbols*https://msdl.microsoft.com/download/symbols", "-c", $"$$<{script}"]) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })!;
+        var ok = run.WaitForExit(TimeSpan.FromMinutes(6));
+        TestLog.Write($"[調査] cdb {(ok ? "終わり" : "終わらない")}");
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr processId);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
 
     private void Watch()
     {
@@ -250,6 +274,19 @@ internal sealed class FreezeWatch : IDisposable
             if (stall < stalled && stalled > 1000)
             {
                 TestLog.Write($"[画面] ここまで {stalled / 1000.0:0.0} 秒止まっていた");
+            }
+
+            if (stall > 25000 && Environment.GetEnvironmentVariable("PROBE_DUMP") == "1")
+            {
+                TestLog.Write($"[調査] 固まった ({stall / 1000} 秒)。出ている窓: {string.Join("、", Desktop.Windows().Select(w => $"{w:x} {Desktop.ClassOf(w)}"))}");
+                TestLog.Write($"[調査] ここまで: {Trail.Last()}");
+                foreach (var w in Desktop.Windows())
+                {
+                    TestLog.Write($"[調査] 窓 {w:x} {Desktop.ClassOf(w)} スレッド {GetWindowThreadProcessId(w, IntPtr.Zero):x} 持ち主 {GetWindow(w, 4):x}");
+                }
+
+                Dump();
+                Environment.Exit(3);
             }
 
             stalled = stall;

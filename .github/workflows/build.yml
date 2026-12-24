@@ -174,36 +174,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~GlassTests&FullyQualifiedName!~SessionWindowTests
-          - part: screens
-            filter: FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~DialogSizeTests
-          - part: session-window
-            filter: FullyQualifiedName~SessionWindowTests
-          # 画面の拡大率 150% (ノート PC でよくある)。接続しない画面のテストをもう一度。
-          - part: scale-150
-            scale: 150
-            filter: FullyQualifiedName~DialogSizeTests|FullyQualifiedName~App.Tests.WindowTests|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
-          # ホスト一覧のすりガラス。途中で拡大率を変えるので、ほかのテストと分ける
-          - part: glass
-            filter: FullyQualifiedName~GlassTests
-          - part: glass-150
-            scale: 150
-            filter: FullyQualifiedName~GlassTests
-          - part: frame
-            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
-          - part: resume
-            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
-          - part: idle
-            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: close
-            filter: FullyQualifiedName~ClosingTests
-          - part: app-only
-            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
-          # windows-latest の中身は Windows Server なので、Windows 11 が接続先のときだけは、Windows 11 のランナー (ARM 版しかない) で試す。
-          - part: windows-11
+          - part: windows-11-0
             os: windows-11-arm
-            filter: FullyQualifiedName~Windows11TargetTests
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-1
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-2
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-3
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-4
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-5
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-6
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-7
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
+          - part: windows-11-8
+            os: windows-11-arm
+            filter: FullyQualifiedName~AppOnly_FrameFollows
     steps:
       - uses: actions/checkout@v5
         with:
@@ -235,22 +232,37 @@ jobs:
       # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
       # (サインアウトではないので、このジョブは動き続ける)。
       - name: Disconnect the console (Windows 11)
-        if: matrix.part == 'windows-11'
+        if: startsWith(matrix.part, 'windows-11')
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/disconnect-console.ps1
 
       - name: Test (windows and real RDP)
         env:
+          PROBE_DUMP: 1
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
-        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
+        shell: pwsh
+        run: |
+          Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers' -Recurse -Filter cdb.exe -ErrorAction SilentlyContinue | ForEach-Object FullName
+          $bad = 0; $all = 0; $until = (Get-Date).AddMinutes(20)
+          while ((Get-Date) -lt $until) {
+            dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=minimal" -- RunConfiguration.TreatNoTestsAsError=true
+            $all++
+            if ($LASTEXITCODE -ne 0) { $bad++ }
+            if (Test-Path "$env:TEMP\cdb-hang.txt") { break }
+          }
+          "失敗した回数: $bad / $all"
+          exit $bad
 
       - name: What happened
         if: always()
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8 -ErrorAction SilentlyContinue
+          Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8 -ErrorAction SilentlyContinue | Select-Object -Last 60
+          '===CDB==='
+          Get-ChildItem "$env:TEMP\cdb-hang.txt", "C:\Users\*\AppData\Local\Temp\cdb-hang.txt" -ErrorAction SilentlyContinue | Select-Object -First 1 | Get-Content
+          '===CDBEND==='
           foreach ($log in 'LocalSessionManager', 'RemoteConnectionManager') {
             Get-WinEvent -LogName "Microsoft-Windows-TerminalServices-$log/Operational" -MaxEvents 60 -ErrorAction SilentlyContinue |
               Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $log $($_.Id) $(($_.Message -split "`r?`n" | Where-Object { $_ }) -join ' / ')" }

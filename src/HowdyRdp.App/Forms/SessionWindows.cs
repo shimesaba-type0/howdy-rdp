@@ -229,7 +229,9 @@ internal sealed class SessionWindows
     {
         if (!ask)
         {
+            Trail.Mark("閉じる");
             FormOf(session)?.CloseSession(session, ask: false);
+            Trail.Mark("閉じる 済");
             return;
         }
 
@@ -331,7 +333,9 @@ internal sealed class SessionWindows
         // 閉じた窓の枠は捨てる (同じ値が別の窓に使われることがあるため)
         foreach (var gone in _appFrames.Keys.Except(windows).ToList())
         {
+            Trail.Mark("枠: 捨てる");
             _appFrames[gone].Dispose();
+            Trail.Mark("枠: 捨てる 済");
             _appFrames.Remove(gone);
         }
 
@@ -358,7 +362,9 @@ internal sealed class SessionWindows
     {
         foreach (var frame in _appFrames.Values)
         {
+            Trail.Mark("枠: 全部捨てる");
             frame.Dispose();
+            Trail.Mark("枠: 全部捨てる 済");
         }
 
         _appFrames.Clear();

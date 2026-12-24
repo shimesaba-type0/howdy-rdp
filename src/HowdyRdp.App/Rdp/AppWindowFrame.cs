@@ -82,9 +82,12 @@ internal sealed class AppWindowFrame : Form
         {
             if (!IsHandleCreated)
             {
+                Trail.Mark("枠: 作る");
                 CreateHandle();
                 SetLayeredWindowAttributes(Handle, 0, 255, LwaAlpha);
+                Trail.Mark("枠: 持ち主");
                 SetOwner(Handle, Target);
+                Trail.Mark("枠: 持ち主 済");
             }
 
             if (!IsWindowVisible(Target) || IsIconic(Target) || BoundsOf(Target) is not { } bounds || bounds.Width < 20 || bounds.Height < 20)
@@ -102,6 +105,7 @@ internal sealed class AppWindowFrame : Form
             {
                 // 大きさが変わったときだけ、枠の形を作り直す
                 _bounds = bounds;
+                Trail.Mark("枠: 大きさ");
                 var t = Math.Max(1, Thickness * DpiOf(Target) / 96);
                 SetWindowPos(Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SwpNoZOrder | SwpNoActivate);
                 var ring = new Region(new Rectangle(0, 0, bounds.Width, bounds.Height));
@@ -109,6 +113,7 @@ internal sealed class AppWindowFrame : Form
                 var old = Region;
                 Region = ring;
                 old?.Dispose();
+                Trail.Mark("枠: 大きさ 済");
             }
             else if (bounds.Location != _bounds.Location)
             {
@@ -119,9 +124,12 @@ internal sealed class AppWindowFrame : Form
 
             if (!_shown)
             {
+                Trail.Mark("枠: 出す");
                 ShowWindow(Handle, SwShowNoActivate);
+                Trail.Mark("枠: 出す 2");
                 SetWindowPos(Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SwpNoZOrder | SwpNoActivate | SwpShowWindow);
                 _shown = true;
+                Trail.Mark("枠: 出す 済");
             }
 
             KeepAboveTarget();
@@ -149,7 +157,9 @@ internal sealed class AppWindowFrame : Form
         }
 
         // アプリの窓のすぐ上の窓の下 (なければいちばん上) に入れる。ほかのアプリの窓より前には出さない
+        Trail.Mark("枠: 前へ");
         SetWindowPos(Handle, above, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder);
+        Trail.Mark("枠: 前へ 済");
     }
 
     protected override void WndProc(ref Message m)

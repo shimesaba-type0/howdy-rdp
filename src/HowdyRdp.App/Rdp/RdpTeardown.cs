@@ -127,13 +127,16 @@ internal sealed class RdpTeardown
         try
         {
             // 閉じるウィンドウと一緒に破棄されないよう、先に移す。大きさは変えない
+            Trail.Mark("預かる: 移す");
             rdp.Dock = DockStyle.None;
             rdp.Parent = _holder;
+            Trail.Mark("預かる: 切断");
             if (rdp.Connected != 0)
             {
                 rdp.Disconnect();
             }
 
+            Trail.Mark("預かる: 切断を頼んだ");
             if (rdp.Connected == 0)
             {
                 OnDisconnected();
@@ -149,8 +152,10 @@ internal sealed class RdpTeardown
     {
         try
         {
+            Trail.Mark("破棄");
             rdp.Parent = null;
             rdp.Dispose();
+            Trail.Mark("破棄 済");
         }
         catch (Exception ex) when (RdpSessionControl.IsComFailure(ex))
         {
