@@ -211,6 +211,11 @@ internal sealed class Howdy
         var app = Create(dir, seed, await CreateVaultAsync(dir, passwords));
         var main = app.Main;
         main.Show();
+        if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))
+        {
+            Assert.Equal(scale * 96 / 100, main.DeviceDpi); // 拡大率を変えて試しているつもりが、変わっていないことのないように
+        }
+
         await Task.Delay(300);
         await test(app);
 

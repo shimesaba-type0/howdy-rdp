@@ -322,7 +322,7 @@ public class HostListTests
 
             // 見出しの境目を引く
             name = list.Columns.NameWidth;
-            await DragEdgeAsync(header, 60);
+            await DragEdgeAsync(header, header.LogicalToDeviceUnits(60));
             Assert.InRange(list.Columns.NameWidth - name, 50, 70);
             name = list.Columns.NameWidth;
 

@@ -19,6 +19,15 @@ internal static class Desktop
     {
         await FrontAsync(control);
 
+        // 入りきらずにスクロールする画面なら、使う人と同じように、見えるところまでスクロールしてから
+        for (var parent = control.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is ScrollableControl { AutoScroll: true } scroll)
+            {
+                scroll.ScrollControlIntoView(control);
+            }
+        }
+
         // 前のクリックとつながって、ダブルクリックと見なされないように
         var wait = _lastClick + BetweenClicks - DateTime.UtcNow;
         if (wait > TimeSpan.Zero)
@@ -253,6 +262,25 @@ internal static class Desktop
     {
         GetWindowRect(hwnd, out var r);
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+    }
+
+    /// <summary>PC をロックしたときに Windows から届く知らせを、このプロセスに送る (本当にロックすると、テストも動かせなくなるため)。</summary>
+    public static void TellPcLocked()
+    {
+        // .NET の SystemEvents が、知らせを受けるために持っている見えない窓
+        var sent = 0;
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == (uint)Environment.ProcessId && ClassOf(hwnd).StartsWith(".NET-BroadcastEventWindow", StringComparison.Ordinal))
+            {
+                PostMessage(hwnd, 0x02B1, 7, IntPtr.Zero); // WM_WTSSESSION_CHANGE、WTS_SESSION_LOCK
+                sent++;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(sent > 0, "知らせを受ける窓が見つかりません。");
     }
 
     public static string Describe(IntPtr hwnd) => $"{ClassOf(hwnd)}「{Title(hwnd)}」";

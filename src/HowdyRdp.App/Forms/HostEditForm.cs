@@ -25,7 +25,7 @@ internal sealed class HostEditForm : Form
     private readonly Button _customButton = new() { Text = "接続の設定…", AutoSize = true };
     private readonly Label _rdpSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
     private readonly ComboBox _group = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
-    private readonly PictureBox _colorSwatch = new() { Size = new Size(20, 20), Margin = new Padding(0, 5, 4, 0) };
+    private readonly PictureBox _colorSwatch = new() { Size = new Size(20, 20), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 5, 4, 0) };
     private readonly Label _colorText = new() { AutoSize = true, Padding = new Padding(0, 6, 8, 0) };
     private readonly Button _colorButton = new() { Text = "色…", AutoSize = true };
     private readonly TextBox _tags = new() { Width = 360, PlaceholderText = "例: 本番, AD, 監視 (「,」か「、」で区切る)" };

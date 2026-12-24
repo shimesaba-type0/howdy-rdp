@@ -110,8 +110,110 @@ internal static class Ui
         form.StartPosition = FormStartPosition.CenterParent;
         form.AutoSize = true;
         form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        form.AutoScaleMode = AutoScaleMode.Dpi;
+        ScaleAndFitOnLoad(form);
     }
+
+    /// <summary>
+    /// 開くときに、画面 (フォーム) を画面の拡大率に合わせて広げ、タスク バーを除いた範囲に収める。コンストラクターの初めに呼ぶ。
+    /// 部品の大きさや表の列の幅は 100% (96 DPI) のときの値で書いてあり、文字だけが拡大率で大きくなるので、
+    /// ここで合わせないと、文字が欄から切れたり、下の「保存」がタスク バーに隠れて押せなくなったりする。
+    /// </summary>
+    public static void ScaleAndFitOnLoad(Form form)
+    {
+        // 出す画面が決まる前に WinForms に広げさせない (メインの画面と拡大率が違うと、2 回広げたり、広げなかったりする)
+        form.AutoScaleMode = AutoScaleMode.None;
+        form.Load += (_, _) =>
+        {
+            ScaleToDisplay(form);
+            FitToScreen(form);
+        };
+        form.DpiChanged += (_, e) =>
+        {
+            // 拡大率の違う画面に動かした。部品は WinForms が合わせるが、表の列は合わせない
+            var columns = ColumnsIn(form).Select(c => (Column: c, c.Width)).ToList();
+            form.BeginInvoke(() =>
+            {
+                columns.ForEach(c => c.Column.Width = c.Width * e.DeviceDpiNew / e.DeviceDpiOld);
+                LimitToScreen(form);
+                form.Location = Inside(Screen.FromControl(form).WorkingArea, form.Size, form.Location);
+            });
+        };
+    }
+
+    private static void ScaleToDisplay(Form form)
+    {
+        form.AutoScaleMode = AutoScaleMode.Dpi;
+        form.AutoScaleDimensions = new SizeF(96, 96);
+        form.PerformAutoScale();
+        foreach (var column in ColumnsIn(form))
+        {
+            column.Width = form.LogicalToDeviceUnits(column.Width);
+        }
+    }
+
+    /// <summary>今出ている画面の、タスク バーを除いた大きさより大きくしない。</summary>
+    private static void LimitToScreen(Form form)
+    {
+        var area = Screen.FromControl(form).WorkingArea;
+        if (form.FormBorderStyle != FormBorderStyle.FixedDialog)
+        {
+            if (form.WindowState == FormWindowState.Normal)
+            {
+                form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+            }
+
+            return;
+        }
+
+        form.MaximumSize = Size.Empty; // 前の画面の上限を外してから、要る高さを聞く
+        if (form.AutoSize && form.PreferredSize.Height > area.Height)
+        {
+            ScrollContent(form);
+        }
+
+        form.MaximumSize = area.Size;
+    }
+
+    private static void FitToScreen(Form form)
+    {
+        LimitToScreen(form);
+        var area = Screen.FromControl(form).WorkingArea;
+
+        // 大きさが変わったので、置き直す (開いたウィンドウの真ん中。なければ画面の真ん中)
+        var around = form.Owner is { WindowState: not FormWindowState.Minimized } owner ? owner.Bounds : area;
+        form.Location = Inside(area, form.Size, new Point(around.Left + ((around.Width - form.Width) / 2), around.Top + ((around.Height - form.Height) / 2)));
+        if (form.AutoSize)
+        {
+            // 開いたあとに行が増えて (入力の誤りの説明など) 高くなっても、下がはみ出したり、切れたりしないように
+            form.SizeChanged += (_, _) =>
+            {
+                var now = Screen.FromControl(form).WorkingArea;
+                if (form.Height >= Math.Min(now.Height, form.MaximumSize.Height))
+                {
+                    ScrollContent(form);
+                }
+
+                form.Location = Inside(now, form.Size, form.Location);
+            };
+        }
+    }
+
+    /// <summary>入りきらないとき。下のボタンは出したまま、上の中身だけをスクロールできるようにする。</summary>
+    private static void ScrollContent(Form form)
+    {
+        foreach (var stack in form.Controls.OfType<TableLayoutPanel>().Where(p => p.Dock == DockStyle.Fill && !p.AutoScroll))
+        {
+            stack.Padding = stack.Padding with { Right = stack.Padding.Right + SystemInformation.GetVerticalScrollBarWidthForDpi(form.DeviceDpi) };
+            stack.AutoScroll = true;
+        }
+    }
+
+    private static Point Inside(Rectangle area, Size size, Point at) => new(
+        Math.Max(area.Left, Math.Min(at.X, area.Right - size.Width)),
+        Math.Max(area.Top, Math.Min(at.Y, area.Bottom - size.Height)));
+
+    private static IEnumerable<ColumnHeader> ColumnsIn(Control root) =>
+        root.Controls.Cast<Control>().SelectMany(c => c is ListView list ? list.Columns.Cast<ColumnHeader>() : ColumnsIn(c));
 
     /// <summary>"#RRGGBB" を Color に。形が正しくなければ null。</summary>
     public static Color? ToColor(string? hex) =>

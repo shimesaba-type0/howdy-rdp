@@ -73,6 +73,13 @@ public class SessionWindowTests
             Assert.StartsWith("[本番] web01", form.Text);
             Assert.Equal(ColorTranslator.FromHtml("#C0392B").ToArgb(), form.Get<Panel>("_line").BackColor.ToArgb());
 
+            // タイトル バーはグループの色で塗られている
+            Desktop.Shot("タイトルバーの色");
+            using (var shot = Desktop.Capture(new Rectangle(form.Left + (form.Width / 2), form.Top + 8, 200, 12)))
+            {
+                Assert.True(Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#8A3FA0")) > shot.Width * shot.Height / 2, "タイトル バーがグループの色ではありません。");
+            }
+
             // つまんで左右に動かせる。右の端まで引いても、はみ出さない
             var window = handle.FindForm()!;
             var before = window.Left;
@@ -126,6 +133,82 @@ public class SessionWindowTests
             }
         }, hosts.ToDictionary(h => h.Id, _ => "not-used"));
     }
+
+    /// <summary>接続の設定が、そのまま RDP コントロールに渡っている (既定と逆の値にして、つなぎかけたところで読む)。</summary>
+    [UiFact]
+    public void ConnectionSettings_AreHandedToTheRdpControl()
+    {
+        using var silent = new SilentServer();
+        HostEntry Make(string name, RdpOptions? rdp) => new() { DisplayName = name, HostName = "127.0.0.3", Port = silent.Port, UserName = @"CORP\takumi", Rdp = rdp };
+        var plain = Make("default", null);
+        var other = Make("other", new RdpOptions
+        {
+            ColorDepth = 16,
+            AudioMode = RdpAudioMode.DoNotPlay,
+            AudioCapture = true,
+            KeyboardMode = RdpKeyboardMode.RemoteComputer,
+            RedirectClipboard = false,
+            RedirectPrinters = false,
+            RedirectDrives = true,
+            RedirectSmartCards = false,
+            BitmapCache = false,
+            AutoReconnect = false,
+        });
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var tree = new TreeDriver(await app.OpenEmptyAsync());
+            foreach (var host in new[] { plain, other })
+            {
+                await tree.DoubleClickAsync(host);
+                await Howdy.Until(() => app.SessionOf(host) is { IsActive: true }, $"{host.Title} への接続を始めた状態");
+                var options = host.Rdp ?? new RdpOptions();
+                var rdp = app.SessionOf(host)!.Get<object>("_rdp");
+                Assert.Equal("127.0.0.3", Read(rdp, "Server"));
+                Assert.Equal("takumi", Read(rdp, "UserName"));
+                Assert.Equal("CORP", Read(rdp, "Domain"));
+                Assert.Equal(options.ColorDepth, Number(rdp, "ColorDepth"));
+                Assert.Equal(silent.Port, Number(rdp, "AdvancedSettings9", "RDPPort"));
+                Assert.Equal(options.RedirectClipboard, Flag(rdp, "AdvancedSettings9", "RedirectClipboard"));
+                Assert.Equal(options.RedirectPrinters, Flag(rdp, "AdvancedSettings9", "RedirectPrinters"));
+                Assert.Equal(options.RedirectDrives, Flag(rdp, "AdvancedSettings9", "RedirectDrives"));
+                Assert.Equal(options.RedirectSmartCards, Flag(rdp, "AdvancedSettings9", "RedirectSmartCards"));
+                Assert.Equal(options.AudioCapture, Flag(rdp, "AdvancedSettings9", "AudioCaptureRedirectionMode"));
+                Assert.Equal(options.BitmapCache, Flag(rdp, "AdvancedSettings9", "BitmapPeristence"));
+                Assert.Equal(options.AutoReconnect, Flag(rdp, "AdvancedSettings9", "EnableAutoReconnect"));
+                Assert.Equal((int)options.AudioMode, Number(rdp, "SecuredSettings2", "AudioRedirectionMode"));
+                Assert.Equal((int)options.KeyboardMode, Number(rdp, "SecuredSettings2", "KeyboardHookMode"));
+
+                // パスワード違いのときに、Windows の資格情報の画面 (Hello を通らない) を出さない。NLA を使い、確かめられない相手は警告する
+                Assert.True(Flag(rdp, "AdvancedSettings9", "EnableCredSspSupport"));
+                Assert.Equal(2, Number(rdp, "AdvancedSettings9", "AuthenticationLevel"));
+            }
+        }, repo =>
+        {
+            repo.Upsert(plain);
+            repo.Upsert(other);
+        }, new Dictionary<Guid, string> { [plain.Id] = "not-used", [other.Id] = "not-used" });
+    }
+
+    private static object? Read(object target, params string[] path)
+    {
+        var type = target.GetType();
+        object? value = target;
+        foreach (var name in path)
+        {
+            var property = type.GetProperty(name)
+                ?? type.GetInterfaces().Select(i => i.GetProperty(name)).FirstOrDefault(p => p is not null)
+                ?? throw new MissingMemberException(type.Name, name);
+            value = property.GetValue(value);
+            type = property.PropertyType;
+        }
+
+        return value;
+    }
+
+    private static int Number(object target, params string[] path) => Convert.ToInt32(Read(target, path), System.Globalization.CultureInfo.InvariantCulture);
+
+    private static bool Flag(object target, params string[] path) => Read(target, path) is bool flag ? flag : Number(target, path) != 0;
 
     [RdpFact]
     public void DetachingAndResizing_KeepTheConnection_AndKeysReachTheTarget()
