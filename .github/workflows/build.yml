@@ -183,7 +183,7 @@ jobs:
           # 画面の拡大率 150% (ノート PC でよくある)。接続しない画面のテストをもう一度。
           - part: scale-150
             scale: 150
-            filter: FullyQualifiedName~WindowTests.|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
+            filter: FullyQualifiedName~App.Tests.WindowTests|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume

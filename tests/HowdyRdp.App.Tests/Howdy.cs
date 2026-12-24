@@ -174,13 +174,6 @@ internal sealed class Howdy
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                 Application.SetDefaultFont(new Font("Yu Gothic UI", 9f));
-                if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))
-                {
-                    using var probe = new Form();
-                    _ = probe.Handle;
-                    Assert.Equal(scale * 96 / 100, probe.DeviceDpi);
-                }
-
                 TestLog.Write($"[環境] フォント {Control.DefaultFont.Name}、画面 {SystemInformation.VirtualScreen.Size}");
                 _initialized = true;
             }
@@ -218,6 +211,11 @@ internal sealed class Howdy
         var app = Create(dir, seed, await CreateVaultAsync(dir, passwords));
         var main = app.Main;
         main.Show();
+        if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))
+        {
+            Assert.Equal(scale * 96 / 100, main.DeviceDpi); // 拡大率を変えて試しているつもりが、変わっていないことのないように
+        }
+
         await Task.Delay(300);
         await test(app);
 
