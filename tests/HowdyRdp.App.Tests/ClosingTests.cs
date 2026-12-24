@@ -113,9 +113,17 @@ public class ClosingTests(ITestOutputHelper output)
 
                 // 頼んだ切断が、裏でちゃんと終わる。確認の画面も残らない
                 await Howdy.Until(() => RdpTeardown.Current.Disconnecting == 0, "切断が終わった状態", 15);
+
+                // アプリの窓は RDP コントロールが自分のスレッドで消す。切断の知らせより後になることもある (294 回測って、いちばん遅くて知らせの 0.3 秒後)。
+                // 消えずに残るなら、知らせの 10 秒後に破棄するまで残るので、それよりずっと短く待つ
+                var leaving = Stopwatch.StartNew();
                 await Task.Delay(300);
-                Assert.Empty(Desktop.Dialogs());
-                Assert.Empty(RemoteAppWindows.Find());
+                await Howdy.Until(() => Desktop.Dialogs().Count == 0 && RemoteAppWindows.Find().Count == 0, "確認の画面もアプリの窓も残っていない状態", 3);
+                if (leaving.ElapsedMilliseconds > 500)
+                {
+                    TestLog.Write($"[閉じる] {way}: 窓が消えるのに、切断の知らせから {leaving.ElapsedMilliseconds} ms かかった");
+                }
+
                 TestLog.Write($"{way} {i + 1} 回目 終わり");
             }
 
