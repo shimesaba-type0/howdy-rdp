@@ -9,27 +9,92 @@ using HowdyRdp.Core.Transfer;
 namespace HowdyRdp.App.Tests;
 
 /// <summary>
-/// どの画面も、画面の大きさと拡大率によらず使えるか。CI では 100% と 150% で動かす。
+/// どの画面も、画面の大きさと拡大率によらず使えるか。CI では 100% と 150% で動かす (起動時のロックを解く画面は SettingsTests で押している)。
 /// (150% のフル HD で、ホストの編集などの「保存」がタスク バーに隠れて押せなかった)
 /// </summary>
 public class DialogSizeTests
 {
     [UiFact]
-    public void EveryDialog_FitsAboveTheTaskbar_WithItsButtonsInReach()
+    public void EveryDialog_FitsAboveTheTaskbar_WithItsButtonsInReach() => Measure("");
+
+    /// <summary>
+    /// 起動したときの (メインの画面の) 拡大率と違う拡大率の画面に出しても、同じ割合の大きさになる。
+    /// ノート PC (150%) に外の画面 (100%) をつないだときなど。画面は 1 つしかないので、起動したあとで拡大率を変えて試す。
+    /// </summary>
+    [UiFact]
+    public void Dialogs_KeepTheirProportions_OnADisplayWithAnotherScale()
     {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+        {
+            return; // 手元の PC の拡大率は変えない
+        }
+
+        var before = Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE");
+        var start = int.TryParse(before, out var scale) ? scale : 100;
+        var other = start == 100 ? 150 : 100;
+        var here = Measure("");
+        Dictionary<string, SizeF> there;
+        SetScale(other);
+        try
+        {
+            Environment.SetEnvironmentVariable("HOWDY_RDP_TEST_SCALE", $"{other}");
+            there = Measure($"{other}%-");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOWDY_RDP_TEST_SCALE", before);
+            SetScale(start);
+        }
+
+        // 高いほうは、画面に収めるために縮むことがあるので、幅で比べる
+        var wrong = here.Where(p => Math.Abs((there[p.Key].Width / p.Value.Width) - 1) > 0.08)
+            .Select(p => $"{p.Key}: 100% に直した幅が {p.Value.Width:0} → {there[p.Key].Width:0}")
+            .ToList();
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    private static void SetScale(int percent)
+    {
+        var script = Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")!, "tests", "HowdyRdp.App.Tests", "set-scale.ps1");
+        using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pwsh", ["-NoProfile", "-File", script, "-Percent", $"{percent}", "-ForNow"]) { UseShellExecute = false })!;
+        Assert.True(run.WaitForExit(60_000));
+        Assert.Equal(0, run.ExitCode);
+        Thread.Sleep(2000); // タスク バーなどが新しい拡大率で並び直すのを待つ
+    }
+
+    /// <summary>どの画面も開いて確かめ、100% に直した大きさを返す。</summary>
+    private static Dictionary<string, SizeF> Measure(string shot)
+    {
+        var sizes = new Dictionary<string, SizeF>();
         var group = new HostGroup { Name = "九州" };
         var host = new HostEntry { DisplayName = "web01", HostName = "web01.example.invalid", UserName = "takumi", GroupId = group.Id, Tags = ["本番"] };
         using var dir = new TempDir();
         Howdy.Run(dir, async app =>
         {
+            void Add(string name, Control control, Size size) => sizes[name] = new SizeF(size.Width * 96f / control.DeviceDpi, size.Height * 96f / control.DeviceDpi);
+
+            Add("ホスト一覧", app.Main, app.Main.Size);
+            Add("ホスト一覧のいちばん小さい大きさ", app.Main, app.Main.MinimumSize);
+            Add("詳細の欄", app.Main, app.Main.Get<Control>("_detail").Size);
             var problems = new List<string>();
             foreach (var (name, make) in Dialogs(app, host, group, dir))
             {
                 using var form = make();
                 form.Show(app.Main);
                 await Task.Delay(300);
-                Desktop.Shot($"大きさ-{name}");
+                Desktop.Shot($"大きさ-{shot}{name}");
+                Add(name, form, form.ClientSize);
                 problems.AddRange(Check(form).Select(p => $"{name}: {p}"));
+                foreach (var tabs in form.All<TabControl>().ToList())
+                {
+                    foreach (TabPage page in tabs.TabPages)
+                    {
+                        tabs.SelectedTab = page;
+                        await Task.Delay(100);
+                        problems.AddRange(Check(form).Select(p => $"{name} の「{page.Text}」: {p}"));
+                    }
+                }
+
                 form.Close();
             }
 
@@ -39,6 +104,7 @@ public class DialogSizeTests
             hosts.AddGroup(group);
             hosts.Upsert(host);
         });
+        return sizes;
     }
 
     private static IEnumerable<(string Name, Func<Form> Make)> Dialogs(Howdy app, HostEntry host, HostGroup group, TempDir dir)

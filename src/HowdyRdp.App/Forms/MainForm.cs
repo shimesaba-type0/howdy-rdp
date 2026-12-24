@@ -96,9 +96,6 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Ui.SetAppIcon(this);
-        var area = Screen.PrimaryScreen?.WorkingArea.Size ?? new Size(1100, 600);
-        Size = new Size(Math.Min(LogicalToDeviceUnits(1100), area.Width), Math.Min(LogicalToDeviceUnits(600), area.Height));
-        MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RestorePlacement();
@@ -119,7 +116,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         // 接続中の「何分」を進める
         _clock.Tick += (_, _) => _detail.RefreshTime();
         _clock.Start();
-        DpiChanged += (_, _) => BeginInvoke(() => RefreshList());
+        DpiChanged += (_, _) => BeginInvoke(() =>
+        {
+            ScaleLimits();
+            RefreshList();
+        });
 
         // PC をロックしたら、Hello の省略に使っている鍵をメモリから消す
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -133,6 +134,31 @@ internal sealed class MainForm : Form, IConnectPrompts
         Margin = new Padding(2, 3, 2, 2),
         Padding = new Padding(4, 0, 4, 0),
     };
+
+    /// <summary>大きさは、ウィンドウを出す画面の拡大率が分かってから決める (メインの画面とは違うことがある)。</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        ScaleLimits();
+        if (StartPosition != FormStartPosition.Manual)
+        {
+            // 前回の場所がない (初めて開いた) とき
+            var area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(LogicalToDeviceUnits(1100), area.Width), Math.Min(LogicalToDeviceUnits(600), area.Height));
+            Location = new Point(area.Left + ((area.Width - Width) / 2), area.Top + ((area.Height - Height) / 2));
+        }
+
+        _detail.Width = LogicalToDeviceUnits(_list.Columns.DetailWidth);
+        base.OnLoad(e);
+    }
+
+    private void ScaleLimits()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        MinimumSize = new Size(Math.Min(LogicalToDeviceUnits(720), area.Width), Math.Min(LogicalToDeviceUnits(400), area.Height));
+        _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
+        _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
+        _splitter.MinExtra = LogicalToDeviceUnits(320);
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -184,13 +210,9 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private void BuildList()
     {
-        // 列の幅と詳細の幅は、前回ドラッグで変えたもの (なければ既定)
+        // 列の幅と詳細の幅は、前回ドラッグで変えたもの (なければ既定)。詳細の幅は OnLoad で合わせる
         var layout = (_settings.Current.MainList ?? new ListLayout()).Clone().Normalize();
         _list.Columns = layout;
-        _detail.Width = LogicalToDeviceUnits(layout.DetailWidth);
-        _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
-        _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
-        _splitter.MinExtra = LogicalToDeviceUnits(320);
         _splitter.SplitterMoved += (_, _) => SaveListLayout();
         _header = new HostListHeader(_list);
         _header.ColumnsChanged += (_, _) => SaveListLayout();

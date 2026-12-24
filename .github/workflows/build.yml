@@ -165,7 +165,7 @@ jobs:
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
-  # (名前を挙げて分けた 3 つを app-only で、閉じるテスト・Windows 11 のテスト・ホスト一覧・設定・セッションのウィンドウのテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
+  # (名前を挙げて分けた 3 つを app-only で、閉じるテスト・Windows 11 のテスト・ホスト一覧・設定・画面の大きさ・セッションのウィンドウのテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
   ui-tests:
     name: ui-tests (${{ matrix.part }})
     runs-on: ${{ matrix.os || 'windows-latest' }}

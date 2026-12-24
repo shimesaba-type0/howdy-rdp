@@ -80,6 +80,7 @@ internal sealed class LogViewerForm : Form
         Size = new Size(1150, 780);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
+        Ui.ScaleAndFitOnLoad(this);
         Font = SystemFonts.MessageBoxFont;
 
         _list.Columns.Add("日時", 150);
@@ -189,7 +190,7 @@ internal sealed class LogViewerForm : Form
         Controls.Add(filter);
         Controls.Add(top);
 
-        Load += (_, _) => Ui.FitToScreen(this);
+        DpiChanged += (_, _) => BeginInvoke(FitDetailColumn);
         Shown += (_, _) =>
         {
             // 下の中身の欄は 11 行ぶんくらい。ただし、画面が低いときも、上の一覧が半分より小さくならないように

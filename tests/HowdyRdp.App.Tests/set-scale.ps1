@@ -1,5 +1,6 @@
 # GitHub Actions の Windows の、画面の拡大率を変える (設定アプリの「拡大/縮小」と同じ)。
-param([Parameter(Mandatory)][int]$Percent)
+# -ForNow: テストの途中で一時的に変えるとき (このあとの手順には伝えない)。
+param([Parameter(Mandatory)][int]$Percent, [switch]$ForNow)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'これは GitHub Actions の使い捨ての Windows 専用です。手元の PC では動かしません。'
@@ -46,4 +47,4 @@ public static class DisplayScale {
 $now = [DisplayScale]::Set($Percent)
 "画面の拡大率: $now"
 if ($now -ne "$Percent%") { throw '拡大率が変わっていません。' }
-"HOWDY_RDP_TEST_SCALE=$Percent" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+if (-not $ForNow) { "HOWDY_RDP_TEST_SCALE=$Percent" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }

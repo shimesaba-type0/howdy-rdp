@@ -111,45 +111,52 @@ internal static class Ui
         form.AutoSize = true;
         form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         form.AutoScaleMode = AutoScaleMode.Dpi;
-        form.Load += (_, _) => FitToScreen(form);
+        ScaleAndFitOnLoad(form);
     }
 
     /// <summary>
-    /// 画面 (フォーム) を、画面の拡大率に合わせて広げ、タスク バーを除いた範囲に収める。フォームの Load で呼ぶ。
+    /// 開くときに、画面 (フォーム) を画面の拡大率に合わせて広げ、タスク バーを除いた範囲に収める。コンストラクターの初めに呼ぶ。
     /// 部品の大きさや表の列の幅は 100% (96 DPI) のときの値で書いてあり、文字だけが拡大率で大きくなるので、
     /// ここで合わせないと、文字が欄から切れたり、下の「保存」がタスク バーに隠れて押せなくなったりする。
     /// </summary>
-    public static void FitToScreen(Form form)
+    public static void ScaleAndFitOnLoad(Form form)
     {
-        var columns = ListsIn(form).Select(list => (List: list, Widths: list.Columns.Cast<ColumnHeader>().Select(c => c.Width).ToArray())).ToList();
-        form.AutoScaleDimensions = new SizeF(96, 96);
-        form.PerformAutoScale();
-
-        void ScaleColumns()
+        var builtDpi = form.DeviceDpi; // メインの画面の拡大率。出す画面の拡大率とは違うことがある
+        form.Load += (_, _) =>
         {
-            foreach (var (list, widths) in columns)
-            {
-                for (var i = 0; i < widths.Length; i++)
-                {
-                    list.Columns[i].Width = list.LogicalToDeviceUnits(widths[i]);
-                }
-            }
+            ScaleTo(form, builtDpi);
+            FitToScreen(form);
+        };
+        form.DpiChanged += (_, e) =>
+        {
+            // 拡大率の違う画面に動かした。部品は WinForms が合わせるが、表の列は合わせない
+            var columns = ColumnsIn(form).Select(c => (Column: c, c.Width)).ToList();
+            form.BeginInvoke(() => columns.ForEach(c => c.Column.Width = c.Width * e.DeviceDpiNew / e.DeviceDpiOld));
+        };
+    }
+
+    private static void ScaleTo(Form form, int builtDpi)
+    {
+        // メインの画面と拡大率の違う画面に出すときは、WinForms がその差のぶんだけ、もう広げていることがある
+        var already = form.AutoScaleDimensions.IsEmpty ? 1f : form.AutoScaleDimensions.Width / builtDpi;
+        form.AutoScaleMode = AutoScaleMode.None; // 覚えている (前の画面の) 拡大率を忘れさせる
+        form.AutoScaleMode = AutoScaleMode.Dpi;
+        form.AutoScaleDimensions = new SizeF(96 * already, 96 * already);
+        form.PerformAutoScale();
+        foreach (var column in ColumnsIn(form))
+        {
+            column.Width = form.LogicalToDeviceUnits(column.Width);
         }
+    }
 
-        ScaleColumns();
-        form.DpiChanged += (_, _) => form.BeginInvoke(ScaleColumns);
-
+    private static void FitToScreen(Form form)
+    {
         var area = Screen.FromControl(form).WorkingArea;
         if (form.FormBorderStyle == FormBorderStyle.FixedDialog)
         {
             if (form.AutoSize && form.PreferredSize.Height > area.Height)
             {
-                // 入りきらない。下のボタンは出したまま、上の中身だけをスクロールできるようにする
-                foreach (var stack in form.Controls.OfType<TableLayoutPanel>().Where(p => p.Dock == DockStyle.Fill))
-                {
-                    stack.Padding = stack.Padding with { Right = stack.Padding.Right + SystemInformation.GetVerticalScrollBarWidthForDpi(form.DeviceDpi) };
-                    stack.AutoScroll = true;
-                }
+                ScrollContent(form);
             }
 
             form.MaximumSize = area.Size;
@@ -164,8 +171,27 @@ internal static class Ui
         form.Location = Inside(area, form.Size, new Point(around.Left + ((around.Width - form.Width) / 2), around.Top + ((around.Height - form.Height) / 2)));
         if (form.AutoSize)
         {
-            // 開いたあとに行が増えて (入力の誤りの説明など) 高くなっても、下がはみ出さないように
-            form.SizeChanged += (_, _) => form.Location = Inside(Screen.FromControl(form).WorkingArea, form.Size, form.Location);
+            // 開いたあとに行が増えて (入力の誤りの説明など) 高くなっても、下がはみ出したり、切れたりしないように
+            form.SizeChanged += (_, _) =>
+            {
+                var now = Screen.FromControl(form).WorkingArea;
+                if (form.Height >= Math.Min(now.Height, form.MaximumSize.Height))
+                {
+                    ScrollContent(form);
+                }
+
+                form.Location = Inside(now, form.Size, form.Location);
+            };
+        }
+    }
+
+    /// <summary>入りきらないとき。下のボタンは出したまま、上の中身だけをスクロールできるようにする。</summary>
+    private static void ScrollContent(Form form)
+    {
+        foreach (var stack in form.Controls.OfType<TableLayoutPanel>().Where(p => p.Dock == DockStyle.Fill && !p.AutoScroll))
+        {
+            stack.Padding = stack.Padding with { Right = stack.Padding.Right + SystemInformation.GetVerticalScrollBarWidthForDpi(form.DeviceDpi) };
+            stack.AutoScroll = true;
         }
     }
 
@@ -173,8 +199,8 @@ internal static class Ui
         Math.Max(area.Left, Math.Min(at.X, area.Right - size.Width)),
         Math.Max(area.Top, Math.Min(at.Y, area.Bottom - size.Height)));
 
-    private static IEnumerable<ListView> ListsIn(Control root) =>
-        root.Controls.Cast<Control>().SelectMany(c => c is ListView list ? [list] : ListsIn(c));
+    private static IEnumerable<ColumnHeader> ColumnsIn(Control root) =>
+        root.Controls.Cast<Control>().SelectMany(c => c is ListView list ? list.Columns.Cast<ColumnHeader>() : ColumnsIn(c));
 
     /// <summary>"#RRGGBB" を Color に。形が正しくなければ null。</summary>
     public static Color? ToColor(string? hex) =>
