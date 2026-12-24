@@ -110,7 +110,6 @@ internal static class Ui
         form.StartPosition = FormStartPosition.CenterParent;
         form.AutoSize = true;
         form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        form.AutoScaleMode = AutoScaleMode.Dpi;
         ScaleAndFitOnLoad(form);
     }
 
@@ -121,10 +120,11 @@ internal static class Ui
     /// </summary>
     public static void ScaleAndFitOnLoad(Form form)
     {
-        var builtDpi = form.DeviceDpi; // メインの画面の拡大率。出す画面の拡大率とは違うことがある
+        // 出す画面が決まる前に WinForms に広げさせない (メインの画面と拡大率が違うと、2 回広げたり、広げなかったりする)
+        form.AutoScaleMode = AutoScaleMode.None;
         form.Load += (_, _) =>
         {
-            ScaleTo(form, builtDpi);
+            ScaleToDisplay(form);
             FitToScreen(form);
         };
         form.DpiChanged += (_, e) =>
@@ -135,13 +135,10 @@ internal static class Ui
         };
     }
 
-    private static void ScaleTo(Form form, int builtDpi)
+    private static void ScaleToDisplay(Form form)
     {
-        // メインの画面と拡大率の違う画面に出すときは、WinForms がその差のぶんだけ、もう広げていることがある
-        var already = form.AutoScaleDimensions.IsEmpty ? 1f : form.AutoScaleDimensions.Width / builtDpi;
-        form.AutoScaleMode = AutoScaleMode.None; // 覚えている (前の画面の) 拡大率を忘れさせる
         form.AutoScaleMode = AutoScaleMode.Dpi;
-        form.AutoScaleDimensions = new SizeF(96 * already, 96 * already);
+        form.AutoScaleDimensions = new SizeF(96, 96);
         form.PerformAutoScale();
         foreach (var column in ColumnsIn(form))
         {

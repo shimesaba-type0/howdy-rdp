@@ -79,7 +79,6 @@ internal sealed class LogViewerForm : Form
         Ui.SetAppIcon(this);
         Size = new Size(1150, 780);
         StartPosition = FormStartPosition.CenterParent;
-        AutoScaleMode = AutoScaleMode.Dpi;
         Ui.ScaleAndFitOnLoad(this);
         Font = SystemFonts.MessageBoxFont;
 

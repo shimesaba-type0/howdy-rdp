@@ -15,7 +15,11 @@ namespace HowdyRdp.App.Tests;
 public class DialogSizeTests
 {
     [UiFact]
-    public void EveryDialog_FitsAboveTheTaskbar_WithItsButtonsInReach() => Measure("");
+    public void EveryDialog_FitsAboveTheTaskbar_WithItsButtonsInReach()
+    {
+        var problems = Measure("").Problems;
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
 
     /// <summary>
     /// 起動したときの (メインの画面の) 拡大率と違う拡大率の画面に出しても、同じ割合の大きさになる。
@@ -32,13 +36,14 @@ public class DialogSizeTests
         var before = Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE");
         var start = int.TryParse(before, out var scale) ? scale : 100;
         var other = start == 100 ? 150 : 100;
-        var here = Measure("");
+        var here = Measure("").Sizes;
         Dictionary<string, SizeF> there;
+        List<string> wrong;
         SetScale(other);
         try
         {
             Environment.SetEnvironmentVariable("HOWDY_RDP_TEST_SCALE", $"{other}");
-            there = Measure($"{other}%-");
+            (there, wrong) = Measure($"{other}%-");
         }
         finally
         {
@@ -47,9 +52,8 @@ public class DialogSizeTests
         }
 
         // 高いほうは、画面に収めるために縮むことがあるので、幅で比べる
-        var wrong = here.Where(p => Math.Abs((there[p.Key].Width / p.Value.Width) - 1) > 0.08)
-            .Select(p => $"{p.Key}: 100% に直した幅が {p.Value.Width:0} → {there[p.Key].Width:0}")
-            .ToList();
+        wrong.AddRange(here.Where(p => Math.Abs((there[p.Key].Width / p.Value.Width) - 1) > 0.08)
+            .Select(p => $"{p.Key}: 100% に直した幅が {p.Value.Width:0} → {there[p.Key].Width:0}"));
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
     }
 
@@ -62,10 +66,11 @@ public class DialogSizeTests
         Thread.Sleep(2000); // タスク バーなどが新しい拡大率で並び直すのを待つ
     }
 
-    /// <summary>どの画面も開いて確かめ、100% に直した大きさを返す。</summary>
-    private static Dictionary<string, SizeF> Measure(string shot)
+    /// <summary>どの画面も開いて確かめ、100% に直した大きさと、おかしいところを返す。</summary>
+    private static (Dictionary<string, SizeF> Sizes, List<string> Problems) Measure(string shot)
     {
         var sizes = new Dictionary<string, SizeF>();
+        var problems = new List<string>();
         var group = new HostGroup { Name = "九州" };
         var host = new HostEntry { DisplayName = "web01", HostName = "web01.example.invalid", UserName = "takumi", GroupId = group.Id, Tags = ["本番"] };
         using var dir = new TempDir();
@@ -76,7 +81,6 @@ public class DialogSizeTests
             Add("ホスト一覧", app.Main, app.Main.Size);
             Add("ホスト一覧のいちばん小さい大きさ", app.Main, app.Main.MinimumSize);
             Add("詳細の欄", app.Main, app.Main.Get<Control>("_detail").Size);
-            var problems = new List<string>();
             foreach (var (name, make) in Dialogs(app, host, group, dir))
             {
                 using var form = make();
@@ -97,14 +101,12 @@ public class DialogSizeTests
 
                 form.Close();
             }
-
-            Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
         }, hosts =>
         {
             hosts.AddGroup(group);
             hosts.Upsert(host);
         });
-        return sizes;
+        return (sizes, problems);
     }
 
     private static IEnumerable<(string Name, Func<Form> Make)> Dialogs(Howdy app, HostEntry host, HostGroup group, TempDir dir)
