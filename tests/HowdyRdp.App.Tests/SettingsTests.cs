@@ -121,6 +121,8 @@ public class SettingsTests
             Assert.True(list.VirtualListSize > 0);
             Assert.All(Enumerable.Range(0, list.VirtualListSize), i => Assert.Contains("server-b", Row(list, i)));
             Desktop.Shot("ログ-絞り込み");
+            var rows = list.ClientSize.Height / list.GetItemRect(0).Height;
+            Assert.True(rows >= 6, $"一覧には見出しを入れて {rows} 行ぶんしか見えません ({list.ClientSize.Height} px)。");
 
             // 選んだ行の中身が下に出て、生ログをコピーできる
             var rect = list.GetItemRect(0);

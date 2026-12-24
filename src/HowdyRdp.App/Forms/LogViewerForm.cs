@@ -192,9 +192,9 @@ internal sealed class LogViewerForm : Form
         Load += (_, _) => Ui.FitToScreen(this);
         Shown += (_, _) =>
         {
-            // 下の中身の欄は 11 行ぶんくらい
+            // 下の中身の欄は 11 行ぶんくらい。ただし、画面が低いときも、上の一覧が半分より小さくならないように
             var rowHeight = TextRenderer.MeasureText("あ", Font).Height + (int)(6 * DeviceDpi / 96f);
-            _split.SplitterDistance = Math.Max(_split.Panel1MinSize, _split.Height - (rowHeight * 11) - detailButtons.Height);
+            _split.SplitterDistance = Math.Max(_split.Height / 2, _split.Height - (rowHeight * 11) - detailButtons.Height);
             FitDetailColumn();
             Reload();
         };
