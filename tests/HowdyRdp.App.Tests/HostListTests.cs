@@ -181,6 +181,52 @@ public class HostListTests
     }
 
     [UiFact]
+    public void AppsToOpen_AreAddedInHostEdit_AndGetAButtonInTheDetail()
+    {
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            await app.SelectInListAsync(_loose);
+            await app.ClickToolAsync("編集 (F2)");
+            var edit = await Howdy.FormOf<HostEditForm>();
+            await edit.PressAsync("アプリの一覧…");
+            var apps = await Howdy.FormOf<RemoteAppsForm>();
+
+            // パスが空なら断る
+            await apps.PressAsync("追加…");
+            var add = await Howdy.FormOf<RemoteAppEditForm>();
+            await add.PressAsync("OK");
+            await Howdy.Until(() => add.Get<Label>("_error") is { Visible: true, Text.Length: > 0 }, "わけが出た状態");
+            Assert.True(add.Visible);
+
+            // 自分で打って足す
+            await add.Get<TextBox>("_name").RetypeAsync("mail");
+            await add.Get<TextBox>("_path").RetypeAsync(@"C:\Tools\mail.exe");
+            await add.PressAndCloseAsync("OK");
+
+            // Windows に入っているアプリから選んで足す
+            await apps.PressAsync("追加…");
+            add = await Howdy.FormOf<RemoteAppEditForm>();
+            var preset = add.All<ComboBox>().Single();
+            preset.SelectedIndex = 1;
+            var name = add.Get<TextBox>("_name").Text;
+            Assert.NotEmpty(name);
+            Assert.StartsWith(@"C:\", add.Get<TextBox>("_path").Text);
+            await add.PressAndCloseAsync("OK");
+            await apps.PressAsync("上へ");
+            await apps.PressAndCloseAsync("OK");
+            Assert.Contains(edit.All<Label>(), l => l.Text == $"2 個: {name}、mail");
+            await edit.PressAndCloseAsync("保存");
+
+            // 並べた順に、詳細のボタンになる
+            Assert.Equal([name, "mail"], app.Hosts.Find(_loose.Id)!.Apps.Select(a => a.Title));
+            var buttons = app.Main.All<HostDetailPanel>().Single().Part("DetailBody").Get<List<Button>>("_appButtons");
+            Assert.Contains(buttons, b => b.Visible && b.Text == "▶ mail");
+            Desktop.Shot("一覧-アプリのボタン");
+        }, Seed);
+    }
+
+    [UiFact]
     public void Groups_AddRenameColorReorderAndDelete_KeepTheHosts()
     {
         using var dir = new TempDir();
