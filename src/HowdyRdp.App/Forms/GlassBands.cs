@@ -49,7 +49,7 @@ internal sealed class GlassBands : IDisposable
     private readonly Control _opaque;
     private readonly Control[] _content;
     private readonly Dictionary<Control, GlassSkin> _skins = [];
-    private GlassMode _mode = GlassMode.Full;
+    private GlassMode _mode = Enum.TryParse<GlassMode>(Environment.GetEnvironmentVariable("HOWDY_GLASS"), out var forced) ? forced : GlassMode.Full;
 
     /// <param name="opaque">帯の上に載っているふつうの部品 (検索の欄)。ガラスの上でも不透明のままにする。</param>
     /// <param name="content">帯の間にある部品 (一覧・境目・詳細)。全面のときだけガラスに載せる。</param>

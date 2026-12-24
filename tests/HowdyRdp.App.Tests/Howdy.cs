@@ -51,7 +51,7 @@ internal sealed class Howdy
         Func<Howdy, Task> test,
         Action<HostRepository>? seed = null,
         IReadOnlyDictionary<Guid, string>? passwords = null,
-        int timeoutSeconds = 240,
+        int timeoutSeconds = 75,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         if (_stuck is { } stuck)
