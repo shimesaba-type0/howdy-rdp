@@ -40,6 +40,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly SessionWindows _windows;
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 30_000 };
     private readonly GlassToolStrip _tools = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
+    private readonly GlassStatusStrip _statusStrip = new() { SizingGrip = true };
     private readonly GlassBands _glass;
     private bool _ungroupedCollapsed;
     private bool _busy;
@@ -104,7 +105,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         BuildList();
 
-        var statusStrip = new GlassStatusStrip { SizingGrip = true };
+        var statusStrip = _statusStrip;
         statusStrip.Items.Add(_lockChip);
         statusStrip.Items.Add(_helloChip);
         statusStrip.Items.Add(_vaultChip);
@@ -172,6 +173,9 @@ internal sealed class MainForm : Form, IConnectPrompts
         _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
         _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
         _splitter.MinExtra = LogicalToDeviceUnits(320);
+
+        // 右下の、大きさを変えるつまみの分。つまみだけが拡大率で大きくなり、重なった知らせの文字 (_status) が消えてしまうので、合わせて空ける
+        _statusStrip.Padding = new Padding(1, 0, LogicalToDeviceUnits(14), 0);
     }
 
     protected override void OnHandleCreated(EventArgs e)

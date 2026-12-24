@@ -40,6 +40,7 @@ public class GlassTests
 
                 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") // 手元の PC の拡大率は変えない
                 {
+                    app.Main.Size = app.Main.LogicalToDeviceUnits(new Size(1100, 600));
                     await Task.Run(() => DialogSizeTests.SetScale(other));
                     await Howdy.Until(() => app.Main.DeviceDpi == other * 96 / 100, $"{other}% になった状態");
                     await Task.Delay(1000);
