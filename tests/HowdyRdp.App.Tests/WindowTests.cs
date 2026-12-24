@@ -98,8 +98,10 @@ public class WindowTests
             using (var shot = Desktop.Capture(tree.Canvas))
             {
                 var row = tree.RectOf(file);
-                var title = Darkest(shot, new Rectangle(row.Width / 3, row.Top + 2, row.Width / 2, (row.Height / 2) - 3));
-                var user = Darkest(shot, new Rectangle(row.Width / 3, row.Top + (row.Height / 2) + 1, row.Width / 2, (row.Height / 2) - 3));
+                int S(int v) => tree.Canvas.LogicalToDeviceUnits(v);
+                var left = tree.Canvas.Ask<int>("TextLeft", file);
+                var title = Darkest(shot, new Rectangle(left, row.Top + S(4), S(40), S(14)));
+                var user = Darkest(shot, new Rectangle(left, row.Top + S(21), S(40), S(12)));
                 Assert.True(title < 0x50, $"ホスト名の濃さ: {title}");
                 Assert.InRange(user, 0x60, 0x90);
             }

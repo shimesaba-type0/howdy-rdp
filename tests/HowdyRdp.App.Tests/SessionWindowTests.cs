@@ -156,8 +156,9 @@ public class SessionWindowTests
             await Howdy.Until(() => RemoteSide.ProcessesOf(host.UserName, "LogonUI").Count == 0, "接続先で Ctrl + Alt + Del の画面が閉じた状態", 30);
 
             // ウィンドウの大きさを変えると、接続先の画面もその大きさになる (つなぎ直さない)
+            using var remote = new RemoteSizeWatch(session);
             form.Size = new Size(1300, 800);
-            await Howdy.Until(() => RemoteSide.Find(host.UserName)!.Display == Even(session.ClientSize), () => $"接続先の画面が {Even(session.ClientSize)} の状態 (今は {RemoteSide.Find(host.UserName)?.Display})", 30);
+            await Howdy.Until(() => remote.Last == Even(session.ClientSize), () => $"接続先の画面が {Even(session.ClientSize)} の状態 (接続先からの知らせ: {remote.Last})", 30);
 
             // 別のウィンドウに出しても、つながったまま
             await tree.DoubleClickAsync(other);
@@ -169,7 +170,9 @@ public class SessionWindowTests
             bar = await DesktopConnectionTests.OpenBarAsync(form);
             await Desktop.ClickAsync(bar, DesktopConnectionTests.Center(bar.Chips.Single(c => c.Id == "detach").Bounds));
             await Howdy.Until(() => Howdy.SessionForms.Count == 2 && session.FindForm() != form, "2 枚目のウィンドウに移った状態");
-            await Howdy.Until(() => RemoteSide.Find(host.UserName)!.Display == Even(session.ClientSize), () => $"接続先の画面が {Even(session.ClientSize)} の状態 (今は {RemoteSide.Find(host.UserName)?.Display})", 30);
+            var second = (SessionForm)session.FindForm()!;
+            second.Size = new Size(1500, 900);
+            await Howdy.Until(() => remote.Last == Even(session.ClientSize), () => $"接続先の画面が {Even(session.ClientSize)} の状態 (接続先からの知らせ: {remote.Last})", 30);
             Desktop.Shot("別のウィンドウ-接続中");
             Assert.True(session.IsConnected);
             Assert.Equal(connection, session.ConnectionId);
@@ -291,5 +294,34 @@ public class SessionWindowTests
         await Task.Delay(300);
         var from = handle.PointToScreen(DesktopConnectionTests.Center(handle.Chips.Single(c => c.Id == "grip").Bounds));
         await Desktop.DragAsync(from, new Point(Math.Min(from.X + delta, SystemInformation.VirtualScreen.Right - 2), from.Y));
+    }
+
+    /// <summary>
+    /// 接続先が「画面の大きさをこう変えた」と知らせてきた大きさ。頼んだ大きさではなく、RDP コントロールに接続先から届いたもの。
+    /// (接続先の Windows に聞ける大きさは、つないだときのもので、途中で変わらない)
+    /// </summary>
+    private sealed class RemoteSizeWatch : IDisposable
+    {
+        private readonly object _rdp;
+        private readonly System.Reflection.EventInfo _event;
+        private readonly Delegate _handler;
+
+        public RemoteSizeWatch(RdpSessionControl session)
+        {
+            _rdp = session.Get<object>("_rdp");
+            _event = _rdp.GetType().GetEvent("OnRemoteDesktopSizeChange") ?? throw new MissingMemberException("OnRemoteDesktopSizeChange");
+            _handler = Delegate.CreateDelegate(_event.EventHandlerType!, this, nameof(Changed));
+            _event.AddEventHandler(_rdp, _handler);
+        }
+
+        public Size Last { get; private set; }
+
+        public void Dispose() => _event.RemoveEventHandler(_rdp, _handler);
+
+        private void Changed(object sender, object e)
+        {
+            Last = new Size(e.Get<int>("width"), e.Get<int>("height"));
+            TestLog.Write($"[接続先の大きさ] {Last}");
+        }
     }
 }
