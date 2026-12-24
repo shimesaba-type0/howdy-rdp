@@ -20,6 +20,9 @@ internal sealed class SessionTreeSource
     /// <summary>接続する。アプリを渡すとアプリだけ接続でそのアプリを開く。appOnly だけならアプリを選ばずにアプリだけ接続。</summary>
     public required Func<HostEntry, RemoteAppEntry?, bool, Task> Connect { get; init; }
 
+    /// <summary>お気に入りに入れる・外す。</summary>
+    public required Action<HostEntry, bool> SetFavorite { get; init; }
+
     /// <summary>開いているかと幅 (全体で 1 つ)。</summary>
     public required Func<SessionTreeLayout> Layout { get; init; }
 
@@ -28,8 +31,8 @@ internal sealed class SessionTreeSource
 }
 
 /// <summary>
-/// 接続中のウィンドウの左の欄。グループ 2 段とホストを、tree コマンドのように線でつないで並べる。
-/// ダブルクリック (か Enter) で接続し、接続中ならそのタブへ切り替える。右クリックで「接続」「アプリだけ接続」。
+/// 接続中のウィンドウの左の欄。グループ 2 段とホストを、tree コマンドのように線でつないで並べる。お気に入りはいちばん上にもまとめる。
+/// ダブルクリック (か Enter) で接続し、接続中ならそのタブへ切り替える。右クリックのメニューは <see cref="HostMenu"/>。
 /// 右上の « でたたみ、たたんだ細い帯の » で開く。欄の右の境目をドラッグすると幅が変わる。
 /// 欄はリモートの画面の横に並ぶので、開け閉めや幅を変えると、リモートの解像度もそれに合わせて変わる。
 /// </summary>
@@ -145,7 +148,7 @@ internal sealed class HostTreePane : Panel
     /// <summary>中身 (グループ・ホスト・接続中・今のタブ) を作り直す。</summary>
     public void RefreshTree()
     {
-        _canvas.Rows = _windows.Tree?.Build(_windows.TreeCollapsed) ?? [];
+        _canvas.SetRows(_windows.Tree?.Build(_windows.TreeCollapsed) ?? []);
         _canvas.Relayout();
         _canvas.Invalidate();
         _folded.Invalidate();
@@ -183,24 +186,14 @@ internal sealed class HostTreePane : Panel
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         var bold = new Font(menu.Font, FontStyle.Bold);
         menu.Disposed += (_, _) => bold.Dispose();
-        menu.Items.Add(new ToolStripMenuItem("接続", null, (_, _) => Connect(host)) { Font = bold });
-        if (host.Apps.Count > 0)
-        {
-            var apps = new ToolStripMenuItem("アプリだけ接続");
-            apps.DropDownItems.Add(new ToolStripMenuItem("アプリを選ばずに接続", null, (_, _) => Connect(host, appOnly: true))
-            {
-                ToolTipText = "接続先で開いたままのアプリの窓が戻ってきます。新しいアプリは開きません。",
-            });
-            apps.DropDownItems.Add(new ToolStripSeparator());
-            foreach (var app in host.Apps)
-            {
-                var chosen = app;
-                apps.DropDownItems.Add(new ToolStripMenuItem(app.Title, null, (_, _) => Connect(host, chosen)) { ToolTipText = app.CommandLine });
-            }
-
-            menu.Items.Add(apps);
-        }
-
+        HostMenu.AddItems(
+            menu.Items,
+            host,
+            _windows,
+            bold,
+            (app, appOnly) => Connect(host, app, appOnly),
+            favorite => _windows.Tree?.SetFavorite(host, favorite),
+            action => BeginInvoke(action));
         menu.Show(screen);
     }
 
@@ -468,7 +461,36 @@ internal sealed class HostTreePane : Panel
 
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public IReadOnlyList<HostTreeRow> Rows { get; set; } = [];
+        public IReadOnlyList<HostTreeRow> Rows { get; private set; } = [];
+
+        /// <summary>
+        /// 行を入れ直す。お気に入りの出し入れや開け閉めで行の位置が変わるので、選んでいた行と押した行は、同じ行を探して合わせる
+        /// (位置のままだと、違うホストに接続してしまう)。なくなっていたら、選んでいない状態にする。
+        /// </summary>
+        public void SetRows(IReadOnlyList<HostTreeRow> rows)
+        {
+            int Find(int old)
+            {
+                if (old < 0 || old >= Rows.Count)
+                {
+                    return -1;
+                }
+
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    if (rows[i].IsSameRow(Rows[old]))
+                    {
+                        return i;
+                    }
+                }
+
+                return -1;
+            }
+
+            _selected = Find(_selected);
+            _pressed = Find(_pressed);
+            Rows = rows;
+        }
 
         private int RowHeight => _pane.S(24);
 
@@ -482,8 +504,9 @@ internal sealed class HostTreePane : Panel
         /// <summary>深さ c の行の子をつなぐ縦線の x。</summary>
         private float GuideX(int column) => _pane.S(8) + (column * Indent) + (_pane.S(18) / 2f) - 0.5f;
 
+        /// <summary>すべてのホストの行。1 台につき 1 行 (お気に入りも、元のグループの行だけ)。</summary>
         public IEnumerable<HostTreeRow> AllHostRows() =>
-            _pane._windows.Tree?.Build(new HashSet<Guid>()).Where(r => r.Kind == HostTreeRowKind.Host) ?? [];
+            _pane._windows.Tree?.Build(new HashSet<Guid>()).Where(r => r.Kind == HostTreeRowKind.Host && !r.InFavorites) ?? [];
 
         public void Relayout()
         {
@@ -581,7 +604,15 @@ internal sealed class HostTreePane : Panel
                     HostListBox.FillRound(g, square, _pane.S(2), Color.White, Color.FromArgb(0xBD, 0xBD, 0xBD), dashed: false);
                 }
 
-                var dotSpace = _pane.S(18);
+                // お気に入りの星 (「お気に入り」の中では、見出しにあるので付けない)
+                var starred = host.Favorite && !row.InFavorites;
+                var dotSpace = _pane.S(18) + (starred ? _pane.S(14) : 0);
+                if (starred)
+                {
+                    var star = _pane.S(11);
+                    StarIcon.Draw(g, new RectangleF(right - _pane.S(28), mid - (star / 2f), star, star), filled: true);
+                }
+
                 var textLeft = cx + _pane.S(18);
                 var textRect = new Rectangle(textLeft, r.Top, Math.Max(0, right - dotSpace - textLeft), r.Height);
                 var font = isCurrent ? Bold : Font;
@@ -646,7 +677,7 @@ internal sealed class HostTreePane : Panel
         {
             var tree = _pane._windows.Tree;
             var color = row.Group is { } group ? Ui.ToColor(tree?.ColorOfGroup(group)) : null;
-            var fill = color ?? Color.FromArgb(0xEC, 0xEC, 0xEA);
+            var fill = row.IsFavorites ? Color.FromArgb(0xFB, 0xEB, 0xC0) : color ?? Color.FromArgb(0xEC, 0xEC, 0xEA);
             if (row.Depth > 0 && color is { } c)
             {
                 fill = Blend(c, Color.White, 0.45);
@@ -670,8 +701,14 @@ internal sealed class HostTreePane : Panel
             const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
             var arrow = new Rectangle(cx + _pane.S(2), r.Top, _pane.S(14), r.Height);
             TextRenderer.DrawText(g, row.Collapsed ? "▸" : "▾", Font, arrow, Color.FromArgb(0x44, 0x44, 0x44), flags | TextFormatFlags.HorizontalCenter);
-            var name = row.Group?.Name ?? "グループなし";
-            var text = new Rectangle(cx + _pane.S(19), r.Top, Math.Max(0, right - cx - _pane.S(25)), r.Height);
+            var name = row.IsFavorites ? "お気に入り" : row.Group?.Name ?? "グループなし";
+            if (row.IsFavorites)
+            {
+                var star = _pane.S(12);
+                StarIcon.Draw(g, new RectangleF(right - _pane.S(18), mid - (star / 2f), star, star), filled: true);
+            }
+
+            var text = new Rectangle(cx + _pane.S(19), r.Top, Math.Max(0, right - cx - _pane.S(row.IsFavorites ? 40 : 25)), r.Height);
             TextRenderer.DrawText(g, name, Bold, text, Color.FromArgb(0x20, 0x21, 0x24), flags);
         }
 

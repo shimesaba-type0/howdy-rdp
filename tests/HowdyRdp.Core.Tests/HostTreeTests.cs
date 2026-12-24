@@ -170,4 +170,77 @@ public class HostTreeTests
         Assert.True(fromOld.SessionTree.Open);
         Assert.Equal(240, fromOld.SessionTree.Width);
     }
+
+    [Fact]
+    public void Build_PutsFavoritesOnTop_AndKeepsThemInTheirGroups()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _, _) = Seed(dir);
+        repo.SetFavorite(repo.All.Single(h => h.DisplayName == "web01").Id, true);
+        repo.SetFavorite(repo.All.Single(h => h.DisplayName == "home-pc").Id, true);
+
+        var rows = HostTree.Build(repo);
+
+        Assert.True(rows[0].IsFavorites);
+        Assert.False(rows[0].IsUngrouped);
+        Assert.Equal(HostTreeRow.FavoritesKey, rows[0].GroupKey);
+        Assert.Equal(["home-pc", "web01"], rows.Skip(1).Take(2).Select(Label));
+        Assert.All(rows.Take(3), r => Assert.True(r.InFavorites));
+        Assert.Equal([T], rows[1].Guides);
+        Assert.Equal([E], rows[2].Guides);
+
+        // 下は今までと同じ並び (お気に入りのホストも元のグループに残る)
+        Assert.Equal(
+            ["本社", "dc01 (admin)", "dc01 (svc-backup)", "web01", "検証ラボ", "test-win11", "支店", "jump01", "グループなし", "home-pc"],
+            rows.Skip(3).Select(Label));
+        Assert.All(rows.Skip(3), r => Assert.False(r.InFavorites));
+        Assert.True(rows[^2].IsUngrouped);
+    }
+
+    [Fact]
+    public void Build_CollapsesFavorites_WithItsOwnKey()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _, _) = Seed(dir);
+        repo.SetFavorite(repo.All.Single(h => h.DisplayName == "home-pc").Id, true);
+
+        var rows = HostTree.Build(repo, new HashSet<Guid> { HostTreeRow.FavoritesKey });
+
+        Assert.True(rows[0].IsFavorites);
+        Assert.True(rows[0].Collapsed);
+        Assert.Equal("本社", Label(rows[1]));
+        Assert.Equal("home-pc", Label(rows[^1])); // 「グループなし」は閉じない
+    }
+
+    [Fact]
+    public void Build_WithFavoritesButNoGroups_AddsTheUngroupedHeading()
+    {
+        using var dir = new TempDir();
+        var repo = new HostRepository(dir.Paths);
+        repo.Upsert(new HostEntry { DisplayName = "a", HostName = "a.example.invalid", Favorite = true });
+        repo.Upsert(new HostEntry { DisplayName = "b", HostName = "b.example.invalid" });
+
+        var rows = HostTree.Build(repo);
+
+        Assert.Equal([true, true, false, false, false], rows.Select(r => r.InFavorites));
+        Assert.True(rows[2].IsUngrouped);
+        Assert.Equal(["a", "b"], rows.Skip(3).Select(Label));
+    }
+
+    [Fact]
+    public void IsSameRow_TellsTheTwoRowsOfAFavoriteApart()
+    {
+        using var dir = new TempDir();
+        var (repo, _, _, _) = Seed(dir);
+        var web = repo.All.Single(h => h.DisplayName == "web01");
+        repo.SetFavorite(web.Id, true);
+
+        var before = HostTree.Build(repo).Where(r => r.Host?.Id == web.Id).ToList();
+        var after = HostTree.Build(repo).Where(r => r.Host?.Id == web.Id).ToList();
+
+        Assert.Equal(2, before.Count);
+        Assert.True(before[0].IsSameRow(after[0]));
+        Assert.True(before[1].IsSameRow(after[1]));
+        Assert.False(before[0].IsSameRow(after[1]));
+    }
 }

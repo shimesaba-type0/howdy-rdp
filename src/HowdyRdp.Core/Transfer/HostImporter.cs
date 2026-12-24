@@ -215,6 +215,9 @@ public static class HostImporter
             if (existing is not null && mode == ImportConflictMode.Overwrite)
             {
                 host.Id = existing.Id;
+
+                // 古いファイルにはお気に入りがないので、今の星は消さない
+                host.Favorite |= existing.Favorite;
                 result.Replaced++;
             }
             else

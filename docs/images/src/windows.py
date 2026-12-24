@@ -1,5 +1,7 @@
 """ホスト一覧・セッション・接続ログの画面イメージ。"""
 
+import math
+
 from svgkit import (C, DARK, GRAY, Svg, blend, button, checkbox, chip, combo, radio, textbox, tw, window, wrap)
 
 M = 18  # 影の余白
@@ -322,9 +324,23 @@ def _hosts(nodes):
             yield n
 
 
-def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None):
+def star(s: Svg, cx, cy, r=5.5, on=True):
+    """お気に入りの星 (StarIcon.cs と同じ形)。"""
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        q = r if i % 2 == 0 else r * 0.45
+        pts.append(f"{cx + q * math.cos(a):.1f},{cy + q * math.sin(a):.1f}")
+    s.path("M" + " L".join(pts) + " Z", fill="#E0A100" if on else "#FFFFFF", stroke="#B98500" if on else "#666666")
+
+
+def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
     """接続中のウィンドウの左のツリー。グループ 2 段とホストを線でつなぐ。グループの帯は右端の gap 手前まで。"""
     tree = SESSION_TREE if tree is None else tree
+    if favorites:
+        starred = sorted((n for n in _hosts(tree) if n[1] in favorites), key=lambda n: n[1])
+        tree = [("group", "お気に入り", None, starred)] + tree
+    in_favorites = False
     s.rect(x, y, w, h, "#FBFBFA")
     s.rect(x, y, w, 30, "#F3F2EF")
     s.line(x, y + 30, x + w, y + 30, "#DDDBD5")
@@ -356,7 +372,12 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None):
             _, name, src, kids = n
             base = GROUPS.get(src or "")
             fill = "#ECECEA" if base is None else (blend(base, "#FFFFFF", 0.45) if depth else base)
+            in_favorites = name == "お気に入り"
+            if in_favorites:
+                fill = "#FBEBC0"
             s.rect(cx + 0.5, mid - 10.5, (x + w - gap) - cx - 1, 21, fill, blend(fill, "#000000", 0.15), rx=5)
+            if in_favorites:
+                star(s, x + w - gap - 12, mid, 6)
             s.text(cx + 9, mid, "▾", 10, "#444", anchor="middle")
             s.text(cx + 19, mid, name, 12, DARK, bold=True)
             if kids:
@@ -373,6 +394,8 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None):
             s.text(cx + 18, mid, name, 12, DARK, bold=current)
             if user:
                 s.text(cx + 18 + tw(name, 12, current) + 5, mid, user, 10.5, GRAY)
+            if name in favorites and not in_favorites:
+                star(s, x + w - gap - 22.5, mid)
             if connected:
                 s.circle(x + w - gap - 8, mid, 4, "#2E8B57")
         ry += rh
@@ -469,6 +492,54 @@ def session_empty():
     s.text(ax + aw / 2, area_y + ah / 2, "左のツリーから接続先を選んでください (ダブルクリックで接続)", 12, "#5F6368", anchor="middle")
     s.add(border)
     return "session-empty.svg", s.render(W + M * 2, H + M * 2, "接続せずに開いたセッションのウィンドウ (左にツリー、右は案内)")
+
+
+def context_menu(s: Svg, x, y, items, w=236):
+    """右クリックのメニュー。items: None (区切り) / (文字, 太字, 選べるか, 右の文字, 星)。高さを返す。"""
+    h = sum(9 if i is None else 26 for i in items) + 8
+    s.rect(x, y, w, h, "#FDFDFD", "#BFBFBF", rx=7, extra=' filter="url(#sh)"')
+    cy = y + 4
+    for it in items:
+        if it is None:
+            s.line(x + 8, cy + 4.5, x + w - 8, cy + 4.5, "#E0E0E0")
+            cy += 9
+            continue
+        text, bold, enabled, right, mark = it
+        fg = DARK if enabled else "#A3A3A3"
+        if mark is not None:
+            star(s, x + 18, cy + 13, 6, mark)
+        s.text(x + 34, cy + 13, text, 12, fg, bold=bold)
+        if right:
+            s.text(x + w - 12, cy + 13, right, 11, GRAY, anchor="end")
+        cy += 26
+    return h
+
+
+def host_menu():
+    """ツリーのお気に入りと、ホストの右クリックのメニュー。左は接続中、右は接続していないとき。"""
+    s = Svg()
+    W, H = 760, 480
+    tree_h = H - 20
+    s.rect(M, M, W, H, "#F4F5F7", "#D5D8DC", rx=8)
+    tx, ty = M + 10, M + 10
+    tree_pane(s, tx, ty, 240, tree_h, favorites=("web01", "home-pc"))
+    s.rect(tx + 0.5, ty + 0.5, 239, tree_h - 1, "none", "#C8C8C8")
+    mx = tx + 268
+    s.text(mx, ty + 18, "デスクトップで接続中のホスト", 13, DARK, bold=True)
+    h = context_menu(s, mx, ty + 34, [
+        ("このタブに切り替え", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
+        ("切断", False, True, None, None), ("サインアウト…", False, False, None, None), None,
+        ("お気に入りから外す", False, True, None, True)], 214)
+    s.text(mx + 236, ty + 18, "接続していないホスト", 13, DARK, bold=True)
+    context_menu(s, mx + 236, ty + 34, [
+        ("接続", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
+        ("切断", False, False, None, None), ("サインアウト…", False, False, None, None), None,
+        ("お気に入りに入れる", False, True, None, False)], 214)
+    ny = ty + 34 + h + 24
+    for t in ["・選べない項目は灰色で残ります。", "・「サインアウト…」は、アプリだけ接続のときに選べます。", "・お気に入りは、ツリーのいちばん上にもまとまります。"]:
+        s.text(mx, ny, t, 12, "#444444")
+        ny += 22
+    return "host-menu.svg", s.render(W + M * 2, H + M * 2, "ホストの右クリックのメニューと、ツリーのお気に入り")
 
 
 def folded_strip(s: Svg, x, y, w, h):
@@ -584,4 +655,4 @@ def log_viewer():
     return "log-viewer.svg", s.render(W + M * 2, H + M * 2, "接続ログの画面")
 
 
-ALL = [main, detail_connected, session, session_folded, session_empty, log_viewer]
+ALL = [main, detail_connected, session, session_folded, session_empty, host_menu, log_viewer]
