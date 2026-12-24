@@ -59,6 +59,56 @@ public class WindowTests
     }
 
     [UiFact]
+    public void LongNames_AreCutInTheMiddle_AndHoveringShowsThemWhole()
+    {
+        // 同じ接続先に、長いドメイン付きのユーザーが 2 つ。名前も長い
+        var nightly = new HostEntry { DisplayName = "tokyo-honsha-fileserver-primary-01", HostName = "fs.example.invalid", UserName = @"CORP\svc-backup-nightly-tokyo-honsha-room-a-01", GroupId = _parent.Id };
+        var weekly = new HostEntry { DisplayName = "tokyo-honsha-fileserver-primary-01", HostName = "fs.example.invalid", UserName = @"CORP\svc-backup-weekly-tokyo-honsha-room-a-01", GroupId = _parent.Id };
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var tree = new TreeDriver(await app.OpenEmptyAsync());
+            Desktop.Shot("11-長い名前");
+            var titles = tree.Canvas.Get<string?[]>("_titles");
+            var users = tree.Canvas.Get<string?[]>("_users");
+            int[] rows = [tree.IndexOf(nightly), tree.IndexOf(weekly)];
+
+            foreach (var i in rows)
+            {
+                // 2 行の行: ホスト名の行より高い
+                Assert.True(tree.RectOf(i).Height > tree.RectOf(tree.IndexOf(_parent)).Height);
+
+                // ホスト名は真ん中が「…」で、前と後ろが残る
+                Assert.Contains(MiddleEllipsis.Mark, titles[i]);
+                Assert.StartsWith("tokyo", titles[i]);
+                Assert.EndsWith("01", titles[i]);
+            }
+
+            // ユーザー名はドメインから始まり、後ろが残る。同じ接続先の 2 つは、見分けがつく
+            Assert.All(rows, i => Assert.StartsWith("CORP", users[i]));
+            Assert.All(rows, i => Assert.Contains(MiddleEllipsis.Mark, users[i]));
+            Assert.NotEqual(users[rows[0]], users[rows[1]]);
+
+            // 短い名前は、省略しない
+            var file = tree.IndexOf(_inParent);
+            Assert.Equal("file-01", titles[file]);
+            Assert.Equal("takumi", users[file]);
+
+            // マウスを乗せると、省略していない名前とユーザー名が出る
+            var rect = tree.RectOf(rows[0]);
+            Cursor.Position = tree.Canvas.PointToScreen(new Point(rect.Width / 2, rect.Top + (rect.Height / 2)));
+            var tip = tree.Pane.Get<ToolTip>("_tip");
+            await Howdy.Until(() => tip.GetToolTip(tree.Canvas) == HostTree.TipOf(nightly), () => $"マウスを乗せたときの文: {tip.GetToolTip(tree.Canvas)}");
+            Assert.Equal($"tokyo-honsha-fileserver-primary-01\n{nightly.UserName}", tip.GetToolTip(tree.Canvas));
+        }, hosts =>
+        {
+            Seed(hosts);
+            hosts.Upsert(nightly);
+            hosts.Upsert(weekly);
+        });
+    }
+
+    [UiFact]
     public void TreeWidth_DraggedWithTheMouse_IsRememberedAfterRestart()
     {
         using var dir = new TempDir();
