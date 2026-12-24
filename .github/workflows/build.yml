@@ -154,30 +154,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: f0
-            filter: FullyQualifiedName~ColorFrame
-          - part: f1
-            filter: FullyQualifiedName~ColorFrame
-          - part: f2
-            filter: FullyQualifiedName~ColorFrame
-          - part: f3
-            filter: FullyQualifiedName~ColorFrame
-          - part: f4
-            filter: FullyQualifiedName~ColorFrame
-          - part: f5
-            filter: FullyQualifiedName~ColorFrame
-          - part: f6
-            filter: FullyQualifiedName~ColorFrame
-          - part: f7
-            filter: FullyQualifiedName~ColorFrame
-          - part: f8
-            filter: FullyQualifiedName~ColorFrame
-          - part: f9
-            filter: FullyQualifiedName~ColorFrame
-          - part: f10
-            filter: FullyQualifiedName~ColorFrame
-          - part: f11
-            filter: FullyQualifiedName~ColorFrame
+          - part: windows
+            filter: FullyQualifiedName!~AppOnlyConnectionTests
+          - part: frame
+            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
+          - part: resume
+            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
+          - part: idle
+            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: app-only
+            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
     steps:
       - uses: actions/checkout@v5
         with:
