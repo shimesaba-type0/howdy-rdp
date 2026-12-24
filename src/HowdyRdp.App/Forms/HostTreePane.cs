@@ -522,9 +522,21 @@ internal sealed class HostTreePane : Panel
             _selected = Find(_selected);
             _pressed = Find(_pressed);
             Rows = rows;
+
+            // 行がずれると、乗せていた行は別のホストになる。乗せ直すまで色と文を消す
+            _hover = -1;
+            _pane._tip.SetToolTip(this, null);
         }
 
-        private int RowHeight => _pane.S(24);
+        /// <summary>グループの行の高さ。ホストの行は名前とユーザー名の 2 行。</summary>
+        private int GroupRowHeight => _pane.S(24);
+
+        private int HostRowHeight => _pane.S(36);
+
+        // 行の上端 (最後に全体の下端)、省略したホスト名とユーザー名。Relayout で作る
+        private int[] _tops = [0];
+        private string?[] _titles = [];
+        private string?[] _users = [];
 
         private int Indent => _pane.S(18);
 
@@ -543,13 +555,76 @@ internal sealed class HostTreePane : Panel
         public void Relayout()
         {
             var width = Math.Max(_pane.S(60), Parent?.ClientSize.Width ?? Width);
-            var height = Top0 + (Rows.Count * RowHeight) + _pane.S(6);
-            Size = new Size(width, height);
+            var tops = new int[Rows.Count + 1];
+            var y = Top0;
+            for (var i = 0; i < Rows.Count; i++)
+            {
+                tops[i] = y;
+                y += Rows[i].Kind == HostTreeRowKind.Host ? HostRowHeight : GroupRowHeight;
+            }
+
+            tops[Rows.Count] = y;
+            _tops = tops;
+            Size = new Size(width, y + _pane.S(6));
+            MakeLabels();
             if (_selected >= Rows.Count)
             {
                 _selected = -1;
             }
         }
+
+        /// <summary>
+        /// 欄の幅に入らないホスト名とユーザー名は、真ん中を「…」にして前と後ろを残す。
+        /// ちがうホスト名どうしと、同じ接続先のちがうユーザー名どうしは、省略しても同じ見た目にならないようにする。
+        /// 今のタブのホスト名は太字になるので、どの行も太字で測る (タブを切り替えても省略が変わらない)。
+        /// </summary>
+        private void MakeLabels()
+        {
+            var titles = new string?[Rows.Count];
+            var users = new string?[Rows.Count];
+            var hostRows = Enumerable.Range(0, Rows.Count).Where(i => Rows[i].Host is not null).ToArray();
+            const TextFormatFlags measure = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+            bool Fits(string text, Font font, int width) =>
+                TextRenderer.MeasureText(text, font, new Size(int.MaxValue, int.MaxValue), measure).Width <= width;
+
+            var fitted = MiddleEllipsis.FitDistinct(
+                hostRows.Select(i => Rows[i].Host!.Title).ToArray(),
+                (k, s) => Fits(s, Bold, TitleWidth(hostRows[k])));
+            for (var k = 0; k < hostRows.Length; k++)
+            {
+                titles[hostRows[k]] = fitted[k];
+            }
+
+            foreach (var twins in hostRows.GroupBy(i => HostTree.TargetKeyOf(Rows[i].Host!)))
+            {
+                var members = twins.ToArray();
+                var names = MiddleEllipsis.FitDistinct(
+                    members.Select(i => Rows[i].Host!.UserName.Trim()).ToArray(),
+                    (k, s) => Fits(s, Small, UserWidth(members[k])));
+                for (var k = 0; k < members.Length; k++)
+                {
+                    users[members[k]] = names[k];
+                }
+            }
+
+            _titles = titles;
+            _users = users;
+        }
+
+        private int Right => Width - _pane.S(6); // グループの帯と欄の右端の間は 6 px
+
+        private int TextLeft(int i) => ContentX(Rows[i].Depth) + _pane.S(18);
+
+        /// <summary>ホスト名の欄。右に接続中の点と、お気に入りの星の場所を空ける。</summary>
+        private int TitleWidth(int i)
+        {
+            var row = Rows[i];
+            var starred = row.Host!.Favorite && !row.InFavorites;
+            return Math.Max(0, Right - (_pane.S(18) + (starred ? _pane.S(14) : 0)) - TextLeft(i));
+        }
+
+        /// <summary>ユーザー名の欄 (2 行目)。点と星は 1 行目にあるので、右端の近くまで使う。</summary>
+        private int UserWidth(int i) => Math.Max(0, Right - _pane.S(4) - TextLeft(i));
 
         protected override void OnFontChanged(EventArgs e)
         {
@@ -558,6 +633,10 @@ internal sealed class HostTreePane : Panel
             _small?.Dispose();
             _bold = null;
             _small = null;
+            if (_pane is not null)
+            {
+                Relayout();
+            }
         }
 
         private Font Bold => _bold ??= new Font(Font, FontStyle.Bold);
@@ -566,11 +645,18 @@ internal sealed class HostTreePane : Panel
 
         private int RowAt(Point p)
         {
-            var i = (p.Y - Top0) / RowHeight;
-            return p.Y >= Top0 && i >= 0 && i < Rows.Count ? i : -1;
+            if (Rows.Count == 0 || _tops.Length != Rows.Count + 1 || p.Y < _tops[0] || p.Y >= _tops[^1])
+            {
+                return -1;
+            }
+
+            var i = Array.BinarySearch(_tops, 0, Rows.Count, p.Y);
+            return i >= 0 ? i : ~i - 1;
         }
 
-        private Rectangle RowRect(int i) => new(0, Top0 + (i * RowHeight), Width, RowHeight);
+        private Rectangle RowRect(int i) => _tops.Length == Rows.Count + 1
+            ? new(0, _tops[i], Width, _tops[i + 1] - _tops[i])
+            : Rectangle.Empty;
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -578,14 +664,18 @@ internal sealed class HostTreePane : Panel
             g.Clear(Back);
             if (Rows.Count == 0)
             {
-                TextRenderer.DrawText(g, "ホストがありません", Font, new Rectangle(_pane.S(10), Top0, Width - _pane.S(20), RowHeight), Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, "ホストがありません", Font, new Rectangle(_pane.S(10), Top0, Width - _pane.S(20), GroupRowHeight), Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 return;
             }
 
             var tree = _pane._windows.Tree;
             var connected = _pane.ConnectedHosts();
             var current = _pane._current();
-            var right = Width - _pane.S(6); // グループの帯と欄の右端の間は 6 px
+            var right = Right;
+            if (_titles.Length != Rows.Count || _tops.Length != Rows.Count + 1)
+            {
+                Relayout();
+            }
             using var linePen = new Pen(Color.FromArgb(0xA3, 0xA3, 0xA3), Math.Max(1f, _pane.S(12) / 10f));
             var radius = _pane.S(5);
 
@@ -598,7 +688,8 @@ internal sealed class HostTreePane : Panel
                     continue;
                 }
 
-                var mid = r.Top + (r.Height / 2f);
+                // ホストの行は 2 行。線・四角・点・星は 1 行目 (名前) の高さにそろえる
+                var mid = row.Kind == HostTreeRowKind.Host ? r.Top + _pane.S(12) : r.Top + (r.Height / 2f);
                 DrawGuides(g, linePen, row, r, mid, radius);
 
                 var cx = ContentX(row.Depth);
@@ -638,23 +729,22 @@ internal sealed class HostTreePane : Panel
 
                 // お気に入りの星 (「お気に入り」の中では、見出しにあるので付けない)
                 var starred = host.Favorite && !row.InFavorites;
-                var dotSpace = _pane.S(18) + (starred ? _pane.S(14) : 0);
                 if (starred)
                 {
                     var star = _pane.S(11);
                     StarIcon.Draw(g, new RectangleF(right - _pane.S(28), mid - (star / 2f), star, star), filled: true);
                 }
 
-                var textLeft = cx + _pane.S(18);
-                var textRect = new Rectangle(textLeft, r.Top, Math.Max(0, right - dotSpace - textLeft), r.Height);
+                // 1 行目にホスト名、2 行目にユーザー名 (薄めの灰色)。入らなければ真ん中を「…」にしてある
+                var textLeft = TextLeft(i);
+                var titleRect = new Rectangle(textLeft, r.Top + _pane.S(3), TitleWidth(i), _pane.S(18));
                 var font = isCurrent ? Bold : Font;
-                const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
-                TextRenderer.DrawText(g, host.Title, font, textRect, Color.FromArgb(0x20, 0x21, 0x24), flags);
-                if (row.ShowUser && host.UserName.Length > 0)
+                const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+                TextRenderer.DrawText(g, _titles[i] ?? host.Title, font, titleRect, Color.FromArgb(0x20, 0x21, 0x24), flags);
+                if (_users[i] is { Length: > 0 } user)
                 {
-                    var used = TextRenderer.MeasureText(g, host.Title, font, textRect.Size, flags).Width;
-                    var userRect = new Rectangle(textRect.Left + used + _pane.S(5), r.Top, Math.Max(0, textRect.Width - used - _pane.S(5)), r.Height);
-                    TextRenderer.DrawText(g, host.UserName, Small, userRect, Muted, flags);
+                    var userRect = new Rectangle(textLeft, r.Top + _pane.S(19), UserWidth(i), _pane.S(14));
+                    TextRenderer.DrawText(g, user, Small, userRect, Muted, flags);
                 }
 
                 if (connected.Contains(host.Id))
@@ -752,7 +842,7 @@ internal sealed class HostTreePane : Panel
                 InvalidateRow(_hover);
                 _hover = i;
                 InvalidateRow(_hover);
-                var tip = i >= 0 && Rows[i].Host is { } h ? $"{h.Title}{(h.UserName.Length > 0 ? $" ({h.UserName})" : "")}" : null;
+                var tip = i >= 0 && Rows[i].Host is { } h ? HostTree.TipOf(h) : null;
                 _pane._tip.SetToolTip(this, tip);
             }
         }

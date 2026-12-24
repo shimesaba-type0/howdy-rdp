@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
 
@@ -36,6 +37,10 @@ public sealed class BackupSettings
     public bool PreferHelloAtUnlock { get; set; }
 
     /// <summary>コマンド入力欄を出すショートカット。空なら使わない。項目のない古いバックアップなら null (今のまま)。</summary>
+    public string? CommandHotKey { get; set; }
+
+    /// <summary>1.1.0-dev.127 のバックアップのショートカット (<see cref="AppSettings.CommandKey"/> と同じ扱い)。もう書かない。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CommandKey { get; set; }
 
     /// <summary>
@@ -50,7 +55,7 @@ public sealed class BackupSettings
         DefaultRdp = settings.DefaultRdp.Clone(),
         Log = settings.Log.Clone(),
         PreferHelloAtUnlock = settings.PreferHelloAtUnlock,
-        CommandKey = settings.CommandKey,
+        CommandHotKey = settings.CommandKeyInUse,
         StartupLock = startupLock,
     };
 
@@ -88,7 +93,7 @@ public sealed class BackupSettings
         target.DefaultRdp = (DefaultRdp ?? new RdpOptions()).Clone();
         target.Log = log;
         target.PreferHelloAtUnlock = PreferHelloAtUnlock;
-        target.CommandKey = CommandKey ?? target.CommandKey;
+        target.CommandKeyInUse = CommandHotKey ?? HotKey.ChosenInFirstBuild(CommandKey) ?? target.CommandKeyInUse;
         target.Normalize();
     }
 

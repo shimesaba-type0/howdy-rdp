@@ -269,7 +269,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             ToolTipText = "接続せずに、セッションのウィンドウだけを開きます。左のツリーから接続できます。",
         });
         var command = new ToolStripButton("コマンド", null, (_, _) => OpenCommandBar(""));
-        command.MouseEnter += (_, _) => command.ToolTipText = _settings.Current.CommandKey is { Length: > 0 } key
+        command.MouseEnter += (_, _) => command.ToolTipText = _settings.Current.CommandKeyInUse is { Length: > 0 } key
             ? $"接続や切断をキーボードで行う入力欄を出します ({key})。"
             : "接続や切断をキーボードで行う入力欄を出します。";
         tools.Items.Add(command);
@@ -725,7 +725,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
 
         var settings = _settings.Current;
-        settings.CommandKey = form.CommandKey;
+        settings.CommandKeyInUse = form.CommandKey;
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
         settings.Log = form.Log;
@@ -1154,7 +1154,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// <summary>コマンド入力欄のショートカットを、今の設定で登録する。ほかのアプリが使っていたら知らせる。</summary>
     private void RegisterCommandKey()
     {
-        if (!HotKey.TryParse(_settings.Current.CommandKey, out var key))
+        if (!HotKey.TryParse(_settings.Current.CommandKeyInUse, out var key))
         {
             GlobalHotKey.Unregister(Handle);
         }

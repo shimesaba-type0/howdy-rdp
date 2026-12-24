@@ -96,7 +96,7 @@ Toolbar buttons:
 | 「＋ 追加」 (Add) | Adds a host. If a group is selected, the new host goes into it |
 | 「編集 (F2)」 (Edit) | Edits the selected host. Also 「編集…」 on the right-click menu |
 | 「セッションのウィンドウ」 (Session window) | Opens a session window without connecting. Connect from its tree on the left ([The session window](#the-session-window)) |
-| 「コマンド」 (Command) | Opens the [command box](#the-command-box) (Ctrl + Shift + Space opens it from any app) |
+| 「コマンド」 (Command) | Opens the [command box](#the-command-box) (Ctrl + Alt + G opens it from any app) |
 | 「グループ…」 (Groups) | Add, rename, recolor, re-parent, delete and reorder groups |
 | 「タグの色…」 (Tag colors) | Gives tags a color (see [Tags and groups](#tags-and-groups)) |
 | 「バックアップ」 (Backup) → 「エクスポート…」 (Export) / 「インポート…」 (Import) | Make or restore a backup |
@@ -319,6 +319,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - `▾`: opens the bar with the tabs. Click a tab to switch. Right-click for 「別のウィンドウで開く」 (open in a separate window), 「メインのウィンドウに戻す」 (back to the main window) and 「タブを閉じる」 (close tab).
   - 「固定」 (Pin): keeps the bar open.
 - **Connection tree (left):** groups (2 levels) and hosts, joined by lines. Each group is a band in the group color with its hosts under it. The host of the current tab is outlined in blue, and connected hosts have a green dot on the right.
+  - Each host takes two lines: the host name, and under it the user name (with its domain) in a lighter gray. A name too long for the tree has its middle replaced by `…`, keeping the start and the end. Hover over a host to see the whole name and user name.
   - **Double-click** a host (or press Enter) to connect. If it is already connected, its tab is shown.
   - Right-click to disconnect, add to favorites and more ([Right-clicking a host](#right-clicking-a-host)).
   - Favorite hosts are also gathered under 「お気に入り」 (Favorites) at the top. They stay in their own group too, with a star.
@@ -336,7 +337,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
 
 ![The command box: typing connect br lists the matching hosts. Below: choosing several hosts, and the session list](images/command-bar.svg)
 
-Press **Ctrl + Shift + Space** to open a box near the top of the screen, from any app. Candidates narrow as you type. `Tab` completes, `Enter` runs, `Esc` closes. The 「コマンド」 (Command) button in the host list opens it too.
+Press **Ctrl + Alt + G** to open a box near the top of the screen, from any app. Candidates narrow as you type. `Tab` completes, `Enter` runs, `Esc` closes. The 「コマンド」 (Command) button in the host list opens it too.
 
 The word order is `command host[,host…] [user]`.
 
@@ -356,7 +357,24 @@ The word order is `command host[,host…] [user]`.
 - **Names with spaces** need quotes, as in `"Test PC"` (`Tab` adds them for you).
 - Right-click a host row to connect, disconnect, add to favorites and so on, as when [right-clicking a host](#right-clicking-a-host).
 
-Change the shortcut in 「設定」 (Settings) → 「コマンド」 (Command). Keys that another app uses cannot be chosen. If the connection setting for Windows key combinations is 「リモート コンピューター」 (remote computer), the shortcut may go to the remote PC while you are using the remote screen.
+### Changing the shortcut
+
+Change it in 「設定」 (Settings) → 「コマンド」 (Command). `Ctrl + Alt + G` and `Win + Shift + I` have buttons; for any other key, click the box and press it. Both are in the same place on Japanese and US keyboards.
+
+- **Letters and digits:** combine with two or more of Ctrl, Alt and Shift, including Ctrl or Alt.
+- **Space and F1 to F24 (except F12):** Ctrl or Alt alone is enough.
+- **The Windows key:** combine it with a letter and at least one of Ctrl, Alt and Shift. Keys that Windows uses, such as `Win + Shift + S` (screen capture), cannot be chosen.
+- If another app holds the key, you are told when you save.
+
+While you are using the remote screen, the connection setting for Windows key combinations (「Windows のキーの組み合わせ」) decides where the shortcut goes.
+
+| Setting | Where the shortcut goes |
+| --- | --- |
+| 「このコンピューター」 (this computer) | This PC: the command box opens |
+| 「全画面表示の使用時のみ」 (only in full screen, the initial setting) | This PC: the command box opens. howdy-rdp shows the remote screen in a window, so this always applies |
+| 「リモート コンピューター」 (remote computer) | It may go to the remote PC, and the box may not open. This is most likely for keys with the Windows key |
+
+With 「リモート コンピューター」, click another window first and then press the shortcut, or open the box with 「セッション一覧」 (Session list) above the tree.
 
 ## Startup lock
 

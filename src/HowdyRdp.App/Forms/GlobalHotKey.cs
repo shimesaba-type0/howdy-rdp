@@ -16,6 +16,7 @@ internal static class GlobalHotKey
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
     private const uint ModShift = 0x0004;
+    private const uint ModWin = 0x0008;
     private const uint ModNoRepeat = 0x4000;
 
     /// <summary>登録する (前のものは外す)。ほかのアプリが使っているキーなら false。</summary>
@@ -42,7 +43,7 @@ internal static class GlobalHotKey
     public static bool IsPressed(in Message m) => m.Msg == WmHotKey && m.WParam == Id;
 
     private static uint ModifiersOf(HotKey key) =>
-        ModNoRepeat | (key.Ctrl ? ModControl : 0) | (key.Alt ? ModAlt : 0) | (key.Shift ? ModShift : 0);
+        ModNoRepeat | (key.Win ? ModWin : 0) | (key.Ctrl ? ModControl : 0) | (key.Alt ? ModAlt : 0) | (key.Shift ? ModShift : 0);
 
     [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

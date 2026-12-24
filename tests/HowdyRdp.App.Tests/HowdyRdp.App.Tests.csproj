@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    画面 (WinForms) と本物の RDP 接続を通すテスト。GitHub Actions の Windows で動かす。
+    HowdyRdp.App は RDP ActiveX の相互運用を使うので、dotnet build ではなく MSBuild.exe でビルドする。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HowdyRdp.App\HowdyRdp.App.csproj" />
+    <ProjectReference Include="..\..\src\HowdyRdp.Core\HowdyRdp.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Windows Hello の代わり (テスト用の鍵) と一時フォルダーは、Core のテストのものを使う -->
+    <Compile Include="..\HowdyRdp.Core.Tests\FakeKeyProvider.cs" Link="Shared\FakeKeyProvider.cs" />
+    <Compile Include="..\HowdyRdp.Core.Tests\TempDir.cs" Link="Shared\TempDir.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
