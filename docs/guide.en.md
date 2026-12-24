@@ -306,6 +306,13 @@ File Explorer (`explorer.exe`) is not recommended: it brings up the whole deskto
 - **「サインアウト…」 (Sign out) in the 「アプリを開く ▾」 menu:** signs the user out on the remote PC. It closes every app that user has open there, not only the ones opened over this connection. Unsaved work may be lost. howdy-rdp asks first: to keep the apps, press 「キャンセル」 (Cancel) there and then press 「切断」 (Disconnect).
 - Closing an app window is not recorded in the connection log (the RDP control does not report it).
 
+### Rare problems when you reconnect
+
+If you disconnect while an app is still open on the remote PC and then make an app-only connection again, one of these can happen, though rarely. In both cases the app stays open on the remote PC.
+
+- **howdy-rdp freezes:** it does not recover by itself. End howdy-rdp in Task Manager and start it again. Any other connections open in howdy-rdp are closed too. This happens inside the Windows RDP component, and no sure fix has been found yet.
+- **The app window does not come back:** howdy-rdp is connected, but no window appears. Press 「切断」 (Disconnect) and try connecting again. The cause is not known yet.
+
 ### If an app does not open
 
 The tab shows the reason. If it says the remote PC did not accept the app-only connection, check that the setting is on the remote PC. Opened and failed apps are also in the [connection log](#connection-log-and-log-viewer) (`app_started` / `app_failed`).
@@ -522,6 +529,7 @@ flowchart TB
 | --- | --- |
 | A grey screen for a while, then 「接続できませんでした」 (could not connect) | Is the certificate warning hidden (look for "Remote Desktop Connection" on the taskbar)? Is the host name or IP address right? The reason code in the log viewer |
 | Wrong password | 「ホストの設定を編集」 (Edit host settings) on the screen, then 「再接続」 (Reconnect) |
+| howdy-rdp froze, or the app window did not come back, after an app-only reconnection | [Rare problems when you reconnect](#rare-problems-when-you-reconnect) |
 | The Hello key is gone; stored passwords cannot be read | 「設定」 → 「鍵を作り直す…」, then enter the passwords again, or import a passphrase backup |
 | Forgot the master password | On the lock screen, 「マスターパスワードを忘れたとき」 (forgot the master password) starts with an empty list; then 「インポート…」 a backup |
 | Which host is this log row? | Filter by 「接続先名」 (target name) in the log viewer. The host ID is in the host edit dialog |
