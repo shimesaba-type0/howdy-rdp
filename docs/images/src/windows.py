@@ -303,8 +303,28 @@ def _tree_rows(nodes, depth=0, cont=()):
             yield from _tree_rows(n[3], depth + 1, cont + (not last,) if depth else cont)
 
 
-def tree_pane(s: Svg, x, y, w, h, gap=6):
+def _idle(nodes):
+    """接続中・今のタブの印を外したツリー (接続せずに開いたウィンドウ)。"""
+    out = []
+    for n in nodes:
+        if n[0] == "group":
+            out.append((n[0], n[1], n[2], _idle(n[3])))
+        else:
+            out.append((n[0], n[1], n[2], False, False, n[5]))
+    return out
+
+
+def _hosts(nodes):
+    for n in nodes:
+        if n[0] == "group":
+            yield from _hosts(n[3])
+        else:
+            yield n
+
+
+def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None):
     """接続中のウィンドウの左のツリー。グループ 2 段とホストを線でつなぐ。グループの帯は右端の gap 手前まで。"""
+    tree = SESSION_TREE if tree is None else tree
     s.rect(x, y, w, h, "#FBFBFA")
     s.rect(x, y, w, 30, "#F3F2EF")
     s.line(x, y + 30, x + w, y + 30, "#DDDBD5")
@@ -317,7 +337,7 @@ def tree_pane(s: Svg, x, y, w, h, gap=6):
 
     ry = y + 36
     rh = 24
-    for n, depth, last, cont in _tree_rows(SESSION_TREE):
+    for n, depth, last, cont in _tree_rows(tree):
         mid = ry + rh / 2
         for a, on in enumerate(cont):
             if on:
@@ -361,7 +381,7 @@ def tree_pane(s: Svg, x, y, w, h, gap=6):
     s.line(x + w - 0.5, y, x + w - 0.5, y + h, "#DDDBD5")
 
 
-def session():
+def _session(folded=False):
     s = Svg()
     W, H = 1180, 600
     gcol, hcol = GROUPS["本社"], TAGS["本番"]
@@ -369,8 +389,12 @@ def session():
     border = s.els.pop()
     s.rect(x0 + 1, y0, W - 2, 4, hcol)
     area_y = y0 + 4
-    pw = 240
-    tree_pane(s, x0 + 1, area_y, pw, M + H - area_y - 1)
+    if folded:
+        pw = 28
+        folded_strip(s, x0 + 1, area_y, pw, M + H - area_y - 1)
+    else:
+        pw = 240
+        tree_pane(s, x0 + 1, area_y, pw, M + H - area_y - 1)
     ax, aw = x0 + 1 + pw, W - 2 - pw
     remote_desktop(s, ax, area_y, aw, M + H - area_y - 1)
     # バー (リモートの画面の上に重ねる)
@@ -416,7 +440,56 @@ def session():
             s.text(px + pw / 2, hy + 16, t, 12, "#1F1F1F", anchor="middle")
         px += pw + 4
     s.add(border)
+    if folded:
+        return "session-folded.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (ツリーをたたんだ形)")
     return "session.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (左にツリー、バーとつまみ)")
+
+
+def session():
+    return _session()
+
+
+def session_folded():
+    return _session(folded=True)
+
+
+def session_empty():
+    """接続せずに開いたセッションのウィンドウ。左にツリー、右は案内だけ。"""
+    s = Svg()
+    W, H = 1180, 600
+    x0, y0 = window(s, M, M, W, H, "howdy-rdp - セッション", kind="main")
+    border = s.els.pop()
+    s.rect(x0 + 1, y0, W - 2, 4, "#C8C8C8")
+    area_y = y0 + 4
+    pw = 240
+    ah = M + H - area_y - 1
+    tree_pane(s, x0 + 1, area_y, pw, ah, tree=_idle(SESSION_TREE))
+    ax, aw = x0 + 1 + pw, W - 2 - pw
+    s.path(f"M{ax},{area_y} H{ax + aw} V{area_y + ah - 8} a8,8 0 0 1 -8,8 H{ax} Z", fill="#F4F5F7")
+    s.text(ax + aw / 2, area_y + ah / 2, "左のツリーから接続先を選んでください (ダブルクリックで接続)", 12, "#5F6368", anchor="middle")
+    s.add(border)
+    return "session-empty.svg", s.render(W + M * 2, H + M * 2, "接続せずに開いたセッションのウィンドウ (左にツリー、右は案内)")
+
+
+def folded_strip(s: Svg, x, y, w, h):
+    """ツリーをたたんだときの細い帯。» で開く。接続中のホストの色を並べ、今のタブは青で囲む。"""
+    s.rect(x, y, w, h, "#F3F2EF")
+    s.line(x + w - 0.5, y, x + w - 0.5, y + h, "#DDDBD5")
+    s.rect(x + 2.5, y + 4.5, w - 6, 20, "#FFFFFF", "#D0D0D0", rx=4)
+    s.text(x + 2 + (w - 5) / 2, y + 15, "»", 13, "#333", anchor="middle")
+    cy = y + 4 + 21 + 14
+    for n in _hosts(SESSION_TREE):
+        _, name, tag, connected, current, user = n
+        if not connected:
+            continue
+        cx = x + (w - 19) / 2
+        if current:
+            s.rect(cx + 0.5, cy + 0.5, 18, 18, "#DCE8F8", "#2563A8", rx=4)
+        s.rect(cx + 4.5, cy + 4.5, 10, 10, TAGS.get(tag or "", "#BDBDBD"), rx=2)
+        cy += 22
+
+
+
 
 
 def log_viewer():
@@ -511,4 +584,4 @@ def log_viewer():
     return "log-viewer.svg", s.render(W + M * 2, H + M * 2, "接続ログの画面")
 
 
-ALL = [main, detail_connected, session, log_viewer]
+ALL = [main, detail_connected, session, session_folded, session_empty, log_viewer]

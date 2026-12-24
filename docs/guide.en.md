@@ -305,6 +305,10 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - The tree sits beside the remote screen, so opening, folding or resizing it also changes the remote screen's resolution (the same as resizing the window).
 - **Opening without connecting:** 「セッションのウィンドウ」 (Session window) in the host list opens an empty window with no connection. The tree is on the left and 「左のツリーから接続先を選んでください」 (choose a host from the tree on the left) on the right, so connect from the tree. A window opened this way stays open, empty, when you close all its tabs (close it with ×). If a session window is already open, that one comes to the front.
 
+![A session window opened without connecting: the connection tree on the left and the hint to choose a host on the right](images/session-empty.svg)
+
+![The tree folded: a thin strip on the left with » and the colors of the connected hosts](images/session-folded.svg)
+
 ## Startup lock
 
 Encrypts the whole host list (host names, IP addresses, user names, notes and so on) and opens it at startup. Off by default. Details (Japanese): [startup-lock.md](startup-lock.md).

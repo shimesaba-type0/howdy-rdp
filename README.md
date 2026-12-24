@@ -50,6 +50,8 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 | [設定](docs/images/settings.svg) | 起動時のロック・本人確認の省略・内蔵の保管先 |
 | [グループ](docs/images/groups.svg) | グループは 2 段まで。色と接続の設定も決めます |
 | [タグの色](docs/images/tag-colors.svg) | タグごとに色を決めます。色つきは 1 ホスト 2 個まで |
+| [接続せずに開いたセッションのウィンドウ](docs/images/session-empty.svg) | 左のツリーから接続先をダブルクリックして接続します |
+| [ツリーをたたんだ形](docs/images/session-folded.svg) | 細い帯に接続中のホストの色が並び、押すとそのタブに切り替わります |
 | [バックアップ](docs/images/export.svg) | 種類・暗号化・パスワードを入れるかを選びます |
 | [バックアップから戻す](docs/images/import.svg) | 重なったホストをどうするかを選んで戻します |
 | [接続ログ](docs/images/log-viewer.svg) | 期間と条件で絞り込み、行をコピーできます |
