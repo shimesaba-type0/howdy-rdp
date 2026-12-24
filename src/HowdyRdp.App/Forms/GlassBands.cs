@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -13,10 +12,24 @@ internal interface IGlassStrip
     bool Glass { get; set; }
 }
 
+/// <summary>どこをすりガラスにするか。</summary>
+internal enum GlassMode
+{
+    /// <summary>いつもの見た目。</summary>
+    Off,
+
+    /// <summary>上下の帯だけ。</summary>
+    Bands,
+
+    /// <summary>一覧と詳細も。</summary>
+    Full,
+}
+
 /// <summary>
-/// [試作] ホスト一覧の上下の帯だけを、すりガラス (Windows 11 のアクリル) にする。
+/// [試作] ホスト一覧の上下の帯だけか全面を、すりガラス (Windows 11 のアクリル) にする。
 /// <list type="bullet">
-/// <item>窓のうしろに敷く素材を DWM に頼み (22H2 = 22621 から)、窓の枠を上下の帯の分だけ中へ広げる。間の一覧と詳細は不透明のまま。</item>
+/// <item>窓のうしろに敷く素材を DWM に頼み (22H2 = 22621 から)、窓の枠を上下の帯の分だけ中へ広げる (全面なら窓いっぱいに)。</item>
+/// <item>全面のときの一覧と詳細は、いつもの絵を <see cref="GlassSkin"/> が直して載せる。</item>
 /// <item>ほかの窓が前に出ているとき、「透明効果」が切のとき、バッテリー節約のときは、Windows が単色に戻す。</item>
 /// <item>頼めないとき (古い Windows、ハイ コントラスト) は、いつもの帯のまま。</item>
 /// </list>
@@ -34,15 +47,19 @@ internal sealed class GlassBands : IDisposable
     private readonly ToolStrip _top;
     private readonly ToolStrip _bottom;
     private readonly Control _opaque;
-    private bool _enabled = true;
+    private readonly Control[] _content;
+    private readonly Dictionary<Control, GlassSkin> _skins = [];
+    private GlassMode _mode = GlassMode.Full;
 
     /// <param name="opaque">帯の上に載っているふつうの部品 (検索の欄)。ガラスの上でも不透明のままにする。</param>
-    public GlassBands(Form form, ToolStrip top, ToolStrip bottom, Control opaque)
+    /// <param name="content">帯の間にある部品 (一覧・境目・詳細)。全面のときだけガラスに載せる。</param>
+    public GlassBands(Form form, ToolStrip top, ToolStrip bottom, Control opaque, params Control[] content)
     {
         _form = form;
         _top = top;
         _bottom = bottom;
         _opaque = opaque;
+        _content = content;
         _form.HandleCreated += OnChanged;
         _opaque.HandleCreated += OnChanged;
         _top.SizeChanged += OnChanged;
@@ -53,17 +70,21 @@ internal sealed class GlassBands : IDisposable
     /// <summary>今すりガラスにできているか。</summary>
     public bool Active { get; private set; }
 
-    public bool Enabled
+    public GlassMode Mode
     {
-        get => _enabled;
+        get => _mode;
         set
         {
-            _enabled = value;
+            _mode = value;
             Apply();
         }
     }
 
-    public void Dispose() => SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+    public void Dispose()
+    {
+        SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        Unskin();
+    }
 
     private void OnChanged(object? sender, EventArgs e) => Apply();
 
@@ -82,23 +103,76 @@ internal sealed class GlassBands : IDisposable
             return;
         }
 
-        var wanted = _enabled && !SystemInformation.HighContrast && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
-        Active = wanted && TrySet(BackdropAcrylic, _top.Height, _bottom.Height);
+        var wanted = _mode != GlassMode.Off && !SystemInformation.HighContrast && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+        Active = wanted && (_mode == GlassMode.Full
+            ? TrySet(BackdropAcrylic, new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 })
+            : TrySet(BackdropAcrylic, new Margins { Top = _top.Height, Bottom = _bottom.Height }));
         if (!Active && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))
         {
-            TrySet(BackdropAuto, 0, 0);
+            TrySet(BackdropAuto, default);
         }
 
         ((IGlassStrip)_top).Glass = Active;
         ((IGlassStrip)_bottom).Glass = Active;
         KeepOpaque(Active);
+        if (Active && _mode == GlassMode.Full)
+        {
+            foreach (var control in _content)
+            {
+                Skin(control);
+            }
+        }
+        else
+        {
+            Unskin();
+        }
     }
 
-    private bool TrySet(int backdrop, int top, int bottom)
+    /// <summary>部品と、その中の部品をガラスに載せる。あとから増える部品 (アプリのボタン) も。</summary>
+    private void Skin(Control control)
+    {
+        if (!_skins.TryAdd(control, null!))
+        {
+            return;
+        }
+
+        _skins[control] = new GlassSkin(control);
+        control.ControlAdded += OnControlAdded;
+        control.ControlRemoved += OnControlRemoved;
+        foreach (Control child in control.Controls)
+        {
+            Skin(child);
+        }
+    }
+
+    private void OnControlAdded(object? sender, ControlEventArgs e) => Skin(e.Control!);
+
+    private void OnControlRemoved(object? sender, ControlEventArgs e)
+    {
+        if (_skins.Remove(e.Control!, out var skin))
+        {
+            e.Control!.ControlAdded -= OnControlAdded;
+            e.Control.ControlRemoved -= OnControlRemoved;
+            skin.Dispose();
+        }
+    }
+
+    private void Unskin()
+    {
+        foreach (var (control, skin) in _skins)
+        {
+            control.ControlAdded -= OnControlAdded;
+            control.ControlRemoved -= OnControlRemoved;
+            skin.Dispose();
+        }
+
+        _skins.Clear();
+    }
+
+    private bool TrySet(int backdrop, Margins margins)
     {
         try
         {
-            var margins = new Margins { Top = top, Bottom = bottom };
             return DwmSetWindowAttribute(_form.Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int)) >= 0
                 && DwmExtendFrameIntoClientArea(_form.Handle, ref margins) >= 0;
         }
@@ -245,57 +319,28 @@ internal sealed class GlassStatusStrip : StatusStrip, IGlassStrip
 /// <summary>帯の部品を、透明度つきの絵に描いてから窓へ写す。GDI の文字は透明度を消すので、GDI+ で描く。</summary>
 internal static class GlassPainter
 {
-    private const uint SrcCopy = 0x00CC0020;
-
     public static void Paint(Graphics target, ToolStrip strip)
     {
-        var size = strip.ClientSize;
-        if (size.Width <= 0 || size.Height <= 0)
-        {
-            return;
-        }
-
         var hdc = target.GetHdc();
         try
         {
-            var memory = CreateCompatibleDC(hdc);
-            var header = new BitmapInfoHeader
+            using var buffer = GlassBuffer.Create(hdc, strip.ClientSize);
+            if (buffer is null)
             {
-                Size = Marshal.SizeOf<BitmapInfoHeader>(),
-                Width = size.Width,
-                Height = -size.Height,
-                Planes = 1,
-                BitCount = 32,
-            };
-            var dib = CreateDIBSection(hdc, ref header, 0, out var bits, IntPtr.Zero, 0);
-            if (memory == IntPtr.Zero || dib == IntPtr.Zero)
-            {
-                DeleteObject(dib);
-                DeleteDC(memory);
                 return;
             }
 
-            var old = SelectObject(memory, dib);
-            try
+            using (var bitmap = buffer.AsBitmap())
+            using (var g = Graphics.FromImage(bitmap))
             {
-                using (var bitmap = new Bitmap(size.Width, size.Height, size.Width * 4, PixelFormat.Format32bppPArgb, bits))
-                using (var g = Graphics.FromImage(bitmap))
-                {
-                    g.Clear(Color.Transparent);
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                    DrawItems(g, strip);
-                    g.Flush(FlushIntention.Sync);
-                }
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                DrawItems(g, strip);
+                g.Flush(FlushIntention.Sync);
+            }
 
-                BitBlt(hdc, 0, 0, size.Width, size.Height, memory, 0, 0, SrcCopy);
-            }
-            finally
-            {
-                SelectObject(memory, old);
-                DeleteObject(dib);
-                DeleteDC(memory);
-            }
+            buffer.CopyTo(hdc, new Rectangle(Point.Empty, strip.ClientSize));
         }
         finally
         {
@@ -430,41 +475,4 @@ internal static class GlassPainter
             }
         }
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BitmapInfoHeader
-    {
-        public int Size;
-        public int Width;
-        public int Height;
-        public short Planes;
-        public short BitCount;
-        public int Compression;
-        public int SizeImage;
-        public int XPelsPerMeter;
-        public int YPelsPerMeter;
-        public int ColorsUsed;
-        public int ColorsImportant;
-    }
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BitmapInfoHeader info, uint usage, out IntPtr bits, IntPtr section, uint offset);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr handle);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteObject(IntPtr handle);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteDC(IntPtr hdc);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sourceX, int sourceY, uint operation);
 }

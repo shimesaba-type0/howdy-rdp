@@ -10,11 +10,51 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("dwmapi.dll")] public static extern int DwmIsCompositionEnabled(out bool on);
 }
 '@
+Add-Type -ReferencedAssemblies System.Drawing @'
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
+public static class Glass {
+  static int[] Read(string path, out int w, out int h) {
+    using (var b = new Bitmap(path)) { w = b.Width; h = b.Height;
+      var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+      var a = new int[w * h]; Marshal.Copy(d.Scan0, a, 0, a.Length); b.UnlockBits(d); return a; } }
+  // いつもの絵 c が、うしろの色 back の上でガラスに載るとどう見えるはずか (GlassBuffer.ToGlass と同じ式)
+  static int[] Expect(int c, int back) {
+    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, m = Math.Min(r, Math.Min(g, b));
+    double v = Math.Max(0, Math.Min(1, ((Math.Max(r, Math.Max(g, b)) - m) / 255.0 - 0.10) / 0.20)); v = v * v * (3 - 2 * v);
+    double lost = m * 0.45 * (1 - v), add = lost * back / 255.0 - lost;
+    return new[] { (int)Math.Round(r + add), (int)Math.Round(g + add), (int)Math.Round(b + add) }; }
+  public static string Compare(string glass, string plain, int back, int left, int top, int right, int bottom, out double bad) {
+    int w, h; var a = Read(glass, out w, out h); var p = Read(plain, out w, out h);
+    int n = 0, wrong = 0, l = 9999, t = 9999, rr = -1, bb = -1, worst = 0;
+    for (int y = top; y < bottom; y++) for (int x = left; x < right; x++) { n++;
+      var e = Expect(p[y * w + x], back); int c = a[y * w + x];
+      int d = Math.Max(Math.Abs(((c >> 16) & 255) - e[0]), Math.Max(Math.Abs(((c >> 8) & 255) - e[1]), Math.Abs((c & 255) - e[2])));
+      if (d > worst) worst = d;
+      if (d > 6) { wrong++; if (x < l) l = x; if (x > rr) rr = x; if (y < t) t = y; if (y > bb) bb = y; } }
+    bad = 100.0 * wrong / n;
+    return string.Format("{0} px, wrong {1} ({2:0.000}%), worst {3}, box {4},{5}-{6},{7}", n, wrong, bad, worst, l, t, rr, bb); }
+}
+'@
+# 見本のホスト (架空のもの)
+$data = Join-Path $env:APPDATA 'howdy-rdp'; New-Item -ItemType Directory -Force $data | Out-Null
+$g1 = [Guid]::NewGuid(); $g2 = [Guid]::NewGuid()
+$apps = @(@{ Id = [Guid]::NewGuid(); Name = 'Notepad'; Path = 'notepad.exe' })
+@{ Version = 2
+   Groups = @(@{ Id = $g1; Name = '本社'; Color = '#C5DAF7' }, @{ Id = $g2; Name = '支店'; Color = '#C5F7D1' })
+   Hosts = @(
+     @{ Id = [Guid]::NewGuid(); DisplayName = 'web01'; HostName = '192.0.2.10'; UserName = 'EXAMPLE\admin'; GroupId = $g1; Tags = @('本番', 'AD'); Notes = "社内ポータル`r`n再起動は 22 時以降"; Favorite = $true; Apps = $apps },
+     @{ Id = [Guid]::NewGuid(); DisplayName = 'test-win11'; HostName = '198.51.100.21'; GroupId = $g1; Tags = @('開発') },
+     @{ Id = [Guid]::NewGuid(); DisplayName = 'jump01'; HostName = 'jump.example'; Port = 13389; GroupId = $g2; Tags = @('本番', '監視'); Notes = '踏み台' },
+     @{ Id = [Guid]::NewGuid(); DisplayName = 'home-pc'; HostName = '192.0.2.50'; Tags = @(); Notes = '自宅の PC' })
+   TagColors = @(@{ Name = '本番'; Color = '#E48E8B' }, @{ Name = '開発'; Color = '#E4DB8B' }, @{ Name = 'AD'; Color = '#DCC5F7' })
+} | ConvertTo-Json -Depth 6 | ForEach-Object { [IO.File]::WriteAllText((Join-Path $data 'hosts.json'), $_, (New-Object Text.UTF8Encoding $false)) }
 [void][W]::SetProcessDPIAware()
+[void][W]::SetCursorPos(5, 5)
 New-Item -ItemType Directory -Force $Out | Out-Null
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
@@ -53,7 +93,6 @@ $root = $ae::FromHandle($h)
 function Find($prop, $value) { $root.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition $prop, $value)) }
 $search = Find $ae::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit)
 $status = Find $ae::ControlTypeProperty ([System.Windows.Automation.ControlType]::StatusBar)
-$search.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('web01'); Wait 800
 $sr = $search.Current.BoundingRectangle; $st = $status.Current.BoundingRectangle
 "title: $($root.Current.Name)  search: $sr  status: $st"
 
@@ -87,37 +126,52 @@ $items = @(Names ([System.Windows.Automation.ControlType]::Button)) + @(Names ([
   Where-Object { $_.Current.Name -and (($_.Current.BoundingRectangle.Y -ge 90 -and $_.Current.BoundingRectangle.Bottom -le 126) -or $_.Current.BoundingRectangle.Y -ge $st.Y) } |
   ForEach-Object { [pscustomobject]@{ Name = $_.Current.Name; R = $_.Current.BoundingRectangle } }
 "items: $($items.Count)"
+function Look { $root.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition $ae::ControlTypeProperty, ([System.Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -like '見た目*' } | Select-Object -First 1 }
+function Next([string]$want) { (Look).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait 900; Check ((Look).Current.Name -eq "見た目: $want") "ボタンで「$want」に切り替わる" }
+function SameLook([string]$glass, [string]$plain, [string]$what) {
+  $w = $root.Current.BoundingRectangle; $s1 = $status.Current.BoundingRectangle; $s2 = $search.Current.BoundingRectangle
+  $img = [System.Drawing.Bitmap]::FromFile((Join-Path $Out "$glass.png")); $behind = $img.GetPixel(400, 68).R; $img.Dispose()
+  $bad = 0.0
+  $text = [Glass]::Compare((Join-Path $Out "$glass.png"), (Join-Path $Out "$plain.png"), $behind, [int]$s1.X + 1, [int]$s2.Bottom + 6, [int]$s1.Right - 1, [int]$s1.Y - 1, [ref]$bad)
+  Check ($bad -lt 0.05) "$what (うしろの色 $behind): $text"
+}
+Check ((Look).Current.Name -eq '見た目: 全面') '起動したときは全面'
+$list = Find $ae::ControlTypeProperty ([System.Windows.Automation.ControlType]::List)
+$list.SetFocus(); Wait 300
+[System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Wait 700
+(Shot '1-full').Dispose()
+# 検索の欄 (全面のとき)
+$search.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('web01'); Wait 700
+Report '2-full-search'
+[System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); Wait 500
+$list.SetFocus(); Wait 700
+(Shot '3-full-again').Dispose()
 
-Report '1-active'
-$b1 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '1-active.png'))
+Next '枠だけ'
+(Shot '4-bands').Dispose()
+$b1 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '4-bands.png'))
 $title = $b1.GetPixel(700, 68); $tool = $b1.GetPixel(720, [int]($sr.Y - 2)); $stat = $b1.GetPixel(800, [int]$st.Y + 1)
 Check ($title -eq $tool -and $title -eq $stat) 'タイトル バー・ツールバー・下の帯が、同じ素材の色になっている'
-Check ($b1.GetPixel(300, 400).ToArgb() -eq [System.Drawing.Color]::White.ToArgb()) '一覧は白いまま'
-
-# ほかの窓を前に出す (howdy-rdp は見えるように、いちばん手前に固定してから)
-[void][W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x13)
-Front $back.Handle
-Report '2-inactive'
-[void][W]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13)
-Front $h
-(Find $ae::NameProperty 'すりガラス').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 800
-Report '3-off'
-$b3 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '3-off.png'))
+Next 'いつもの'
+(Shot '5-off').Dispose()
+$b3 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '5-off.png'))
 foreach ($i in $items) {
   $a = Ink $b1 $i.R; $c = Ink $b3 $i.R
   Check ($a[0] -gt 5 -and [Math]::Abs($a[1] - $c[1]) -le 6 -and [Math]::Abs($a[2] - $c[2]) -le 6) "文字: $($i.Name)  ガラス $($a -join '/')  いつも $($c -join '/')"
 }
+SameLook '3-full-again' '5-off' '全面: 一覧と詳細の文字・色・ボタンが、いつもの絵どおりにガラスに載っている'
+$bad = 0.0
+$t = [Glass]::Compare((Join-Path $Out '4-bands.png'), (Join-Path $Out '5-off.png'), 255, [int]$st.X + 1, [int]$sr.Bottom + 6, [int]$st.Right - 1, [int]$st.Y - 1, [ref]$bad)
+Check ($bad -lt 0.05) "枠だけ: 一覧と詳細は、いつもとまったく同じ: $t"
 
-# もう一度ガラスにして、いちばん小さい幅と、検索の欄を見る
-(Find $ae::NameProperty 'すりガラス').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 500
-[void][W]::SetWindowPos($h, [IntPtr]::Zero, 20, 60, 720, 420, 0); Wait 1000
-$sr = $search.Current.BoundingRectangle; $st = $status.Current.BoundingRectangle
-"narrow search: $sr status: $st"
-$b4 = Shot '4-narrow'
-Check ($b4.GetPixel(400, 68) -eq $b4.GetPixel(400, [int]$st.Y + 1)) '幅を変えたあとも、下の帯がガラス'
-Check ($b4.GetPixel(300, 300).ToArgb() -eq [System.Drawing.Color]::White.ToArgb()) '幅を変えたあとも、一覧は白いまま'
-$more = $root.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Y -ge 90 -and $_.Current.BoundingRectangle.Bottom -le 126 } | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName):$($_.Current.Name):$($_.Current.BoundingRectangle)" }
-$more
+# 幅と高さを変え、行を選び直してから、もう一度比べる
+Next '全面'
+[void][W]::SetWindowPos($h, [IntPtr]::Zero, 20, 60, 760, 420, 0); Wait 900
+$list.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}'); Wait 900
+(Shot '6-full-narrow').Dispose()
+Next '枠だけ'; Next 'いつもの'
+(Shot '7-off-narrow').Dispose()
+SameLook '6-full-narrow' '7-off-narrow' '全面: 大きさを変えて行を選び直しても、ガラスに載っている'
 Check (-not $p.HasExited) 'アプリは動いたまま'
 Stop-Process $p.Id
 $back.Close()
