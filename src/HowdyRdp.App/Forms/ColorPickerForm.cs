@@ -9,7 +9,7 @@ namespace HowdyRdp.App.Forms;
 internal sealed class ColorPickerForm : Form
 {
     private readonly Label _current = new() { AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
-    private readonly PictureBox _currentSwatch = new() { Size = new Size(24, 24), Margin = new Padding(0, 2, 4, 0) };
+    private readonly PictureBox _currentSwatch = new() { Size = new Size(24, 24), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 2, 4, 0) };
     private readonly string _noneText;
 
     public ColorPickerForm(string title, string? current, string noneText)

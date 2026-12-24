@@ -19,6 +19,15 @@ internal static class Desktop
     {
         await FrontAsync(control);
 
+        // 入りきらずにスクロールする画面なら、使う人と同じように、見えるところまでスクロールしてから
+        for (var parent = control.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is ScrollableControl { AutoScroll: true } scroll)
+            {
+                scroll.ScrollControlIntoView(control);
+            }
+        }
+
         // 前のクリックとつながって、ダブルクリックと見なされないように
         var wait = _lastClick + BetweenClicks - DateTime.UtcNow;
         if (wait > TimeSpan.Zero)

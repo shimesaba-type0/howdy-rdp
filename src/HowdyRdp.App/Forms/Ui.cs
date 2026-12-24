@@ -111,7 +111,70 @@ internal static class Ui
         form.AutoSize = true;
         form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         form.AutoScaleMode = AutoScaleMode.Dpi;
+        form.Load += (_, _) => FitToScreen(form);
     }
+
+    /// <summary>
+    /// 画面 (フォーム) を、画面の拡大率に合わせて広げ、タスク バーを除いた範囲に収める。フォームの Load で呼ぶ。
+    /// 部品の大きさや表の列の幅は 100% (96 DPI) のときの値で書いてあり、文字だけが拡大率で大きくなるので、
+    /// ここで合わせないと、文字が欄から切れたり、下の「保存」がタスク バーに隠れて押せなくなったりする。
+    /// </summary>
+    public static void FitToScreen(Form form)
+    {
+        var columns = ListsIn(form).Select(list => (List: list, Widths: list.Columns.Cast<ColumnHeader>().Select(c => c.Width).ToArray())).ToList();
+        form.AutoScaleDimensions = new SizeF(96, 96);
+        form.PerformAutoScale();
+
+        void ScaleColumns()
+        {
+            foreach (var (list, widths) in columns)
+            {
+                for (var i = 0; i < widths.Length; i++)
+                {
+                    list.Columns[i].Width = list.LogicalToDeviceUnits(widths[i]);
+                }
+            }
+        }
+
+        ScaleColumns();
+        form.DpiChanged += (_, _) => form.BeginInvoke(ScaleColumns);
+
+        var area = Screen.FromControl(form).WorkingArea;
+        if (form.FormBorderStyle == FormBorderStyle.FixedDialog)
+        {
+            if (form.AutoSize && form.PreferredSize.Height > area.Height)
+            {
+                // 入りきらない。下のボタンは出したまま、上の中身だけをスクロールできるようにする
+                foreach (var stack in form.Controls.OfType<TableLayoutPanel>().Where(p => p.Dock == DockStyle.Fill))
+                {
+                    stack.Padding = stack.Padding with { Right = stack.Padding.Right + SystemInformation.GetVerticalScrollBarWidthForDpi(form.DeviceDpi) };
+                    stack.AutoScroll = true;
+                }
+            }
+
+            form.MaximumSize = area.Size;
+        }
+        else
+        {
+            form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+        }
+
+        // 大きさが変わったので、置き直す (開いたウィンドウの真ん中。なければ画面の真ん中)
+        var around = form.Owner is { WindowState: not FormWindowState.Minimized } owner ? owner.Bounds : area;
+        form.Location = Inside(area, form.Size, new Point(around.Left + ((around.Width - form.Width) / 2), around.Top + ((around.Height - form.Height) / 2)));
+        if (form.AutoSize)
+        {
+            // 開いたあとに行が増えて (入力の誤りの説明など) 高くなっても、下がはみ出さないように
+            form.SizeChanged += (_, _) => form.Location = Inside(Screen.FromControl(form).WorkingArea, form.Size, form.Location);
+        }
+    }
+
+    private static Point Inside(Rectangle area, Size size, Point at) => new(
+        Math.Max(area.Left, Math.Min(at.X, area.Right - size.Width)),
+        Math.Max(area.Top, Math.Min(at.Y, area.Bottom - size.Height)));
+
+    private static IEnumerable<ListView> ListsIn(Control root) =>
+        root.Controls.Cast<Control>().SelectMany(c => c is ListView list ? [list] : ListsIn(c));
 
     /// <summary>"#RRGGBB" を Color に。形が正しくなければ null。</summary>
     public static Color? ToColor(string? hex) =>

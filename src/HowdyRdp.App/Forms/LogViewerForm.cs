@@ -189,6 +189,7 @@ internal sealed class LogViewerForm : Form
         Controls.Add(filter);
         Controls.Add(top);
 
+        Load += (_, _) => Ui.FitToScreen(this);
         Shown += (_, _) =>
         {
             // 下の中身の欄は 11 行ぶんくらい

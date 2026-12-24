@@ -31,7 +31,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly Panel _listPanel = new() { Dock = DockStyle.Fill };
     private HostListHeader? _header;
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
-    private readonly ToolStripTextBox _search = new() { Width = 230 };
+    private readonly ToolStripTextBox _search = new();
     private readonly ToolStripStatusLabel _lockChip = Chip();
     private readonly ToolStripStatusLabel _helloChip = Chip();
     private readonly ToolStripStatusLabel _vaultChip = Chip();
@@ -96,7 +96,8 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧";
         Ui.SetAppIcon(this);
-        Size = new Size(1100, 600);
+        var area = Screen.PrimaryScreen?.WorkingArea.Size ?? new Size(1100, 600);
+        Size = new Size(Math.Min(LogicalToDeviceUnits(1100), area.Width), Math.Min(LogicalToDeviceUnits(600), area.Height));
         MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -270,6 +271,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         tools.Items.Add(new ToolStripButton("ログ", null, (_, _) => OpenLogViewer()));
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
         _search.Alignment = ToolStripItemAlignment.Right;
+        _search.Width = LogicalToDeviceUnits(230);
         _search.TextBox.PlaceholderText = "名前・接続先・タグ・ID で探す";
         _search.TextChanged += (_, _) => RefreshList();
         tools.Items.Add(_search);
