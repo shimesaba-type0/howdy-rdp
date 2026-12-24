@@ -37,6 +37,7 @@ public class GlassTests
                 app.Main.All<HostListBox>().Single().Focus();
                 await Keyboard.PressAsync(Keys.Down);
                 await Keyboard.PressAsync(Keys.Down);
+                problems.AddRange(await CheckDirectRowsAsync(app));
                 problems.AddRange(await CheckAsync(app, "せまくしたあと"));
 
                 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") // 手元の PC の拡大率は変えない
@@ -180,6 +181,19 @@ public class GlassTests
         problems.AddRange(CompareInk("全面: 検索の欄の文字", full.Image, plain.Image, box, main));
         TestLog.Write($"[すりガラス] {when}: {main.DeviceDpi * 100 / 96}%、窓 {main.Size}、帯 {top.Height} と {bottom.Height}、文字 {count} 個、スクロール バー {bars.Count} 本、ガラスの色 {Pixels.Text(glass)}、おかしいところ {problems.Count}");
         return problems.Select(p => $"{when}: {p}").ToList();
+    }
+
+    /// <summary>キーで選ぶ行を変えたとき (一覧が、変わった行だけを直接描く) の絵が、全部を描き直した絵と同じか。</summary>
+    private static async Task<List<string>> CheckDirectRowsAsync(Howdy app)
+    {
+        var list = app.Main.All<HostListBox>().Single();
+        Assert.True(list.SelectedIndex > 0);
+        var rows = await ShootAsync(app, "全面", "行を選んだまま");
+        list.Invalidate();
+        list.Update();
+        var all = await ShootAsync(app, "全面", "行を選んで描き直し");
+        var area = new Rectangle(app.Main.PointToClient(list.PointToScreen(Point.Empty)), list.ClientSize);
+        return Compare("全面: 選ぶ行を変えたとき", rows.Image, all.Image, area, (_, _, c) => c).ToList();
     }
 
     private static async Task<Look> ShootAsync(Howdy app, string look, string when)

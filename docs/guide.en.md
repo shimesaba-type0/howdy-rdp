@@ -462,8 +462,9 @@ howdy-rdp records when and where you connected and disconnected. Passwords are n
 
 The bands at the top and bottom of the host list are frosted glass: the wallpaper and windows behind them show through, blurred. In 「設定」 (Settings) → 「見た目」 (Look), you can switch to 「全面」 (everywhere, including the list and the details) or 「使わない」 (off).
 
-- Tag, group and host colors never show through.
+- Even with 「全面」, strong colors stay solid. Pale colors, such as many group bands, let a little through.
 - While you use another window, the glass turns into one solid color. The same happens when transparency effects are off in Windows, or in battery saver.
+- With a Windows high-contrast theme, there is no glass.
 - On Windows 11 versions before 22H2, it always looks like 「使わない」 (off).
 
 ### Recreating the key

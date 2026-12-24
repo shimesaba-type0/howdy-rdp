@@ -56,7 +56,7 @@ internal sealed class GlassSkin : NativeWindow, IDisposable
                 PaintAll();
                 m.Result = 0;
                 return;
-            case WmReflectDrawItem when !_printing:
+            case WmReflectDrawItem when !_printing && _control is ListBox: // ボタンにも来るが、ボタンはこれでは描かない
                 PaintItem(ref m);
                 return;
             default:
@@ -229,7 +229,7 @@ internal sealed class GlassBuffer : IDisposable
 
     /// <summary>
     /// 不透明に描いた絵 (白い地) を、ガラスに載せる絵に直す。
-    /// 色を「白い地」と「その上のインク」に分け、地だけを veil の濃さの白にする。はっきりした色 (タグ・グループの帯・ホストの色) は、うしろの色が混ざらないように不透明のまま残す。
+    /// 色を「白い地」と「その上のインク」に分け、地だけを veil の濃さの白にする。はっきりした色は、うしろの色が混ざらないように不透明のまま残す (淡い色は、淡さに応じて少し透ける)。
     /// </summary>
     public void WhiteToGlass(Rectangle area, double veil)
     {

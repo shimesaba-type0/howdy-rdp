@@ -349,7 +349,7 @@ internal static class GlassPainter
             }
         }
 
-        if (strip.CanOverflow && strip.OverflowButton is { Visible: true } more)
+        if (strip.CanOverflow && strip.OverflowButton is { HasDropDownItems: true } more)
         {
             DrawBack(g, strip, more, isChecked: false);
             DrawArrow(g, strip, new Point(more.Bounds.Left + (more.Bounds.Width / 2), more.Bounds.Top + (more.Bounds.Height / 2)));
