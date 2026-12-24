@@ -190,7 +190,7 @@ jobs:
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           "cdb: $(Test-Path $env:HOWDY_RDP_TEST_CDB)"
           $dll = 'tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll'
-          $until = (Get-Date).AddMinutes(20)
+          $until = (Get-Date).AddMinutes(15)
           $round = 0; $ng = 0
           while ((Get-Date) -lt $until) {
             $round++

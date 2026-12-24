@@ -136,6 +136,12 @@ public class ClosingTests(ITestOutputHelper output)
 
     private static async Task CloseAsync(Howdy app, SessionForm form, RdpSessionControl session, string way)
     {
+        if (way == "LoggingIn" && !session.IsConnected)
+        {
+            form.Close(); // ログオンの前なので、確かめる画面は出ない
+            return;
+        }
+
         switch (way)
         {
             case "WindowAsk":
@@ -155,7 +161,6 @@ public class ClosingTests(ITestOutputHelper output)
                 app.Windows.Close(session, ask: false);
                 break;
             case "Connecting":
-            case "LoggingIn" when !session.IsConnected:
                 form.Close();
                 break;
             case "AppsAsk":
