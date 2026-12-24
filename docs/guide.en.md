@@ -111,7 +111,24 @@ Toolbar buttons:
   - **Connected:** a connected host shows a green 「接続中」 (Connected) on the right.
 - **Changing widths:** drag the borders in the header above the list (「名前」 Name, 「タグ」 Tags, 「接続先」 Target, 「メモ」 Notes) to change column widths. Double-click a border to reset that column. The border between the list and the details can be dragged too. Both widths are remembered for next time.
 - Double-click or Enter connects. The Delete key deletes (after you confirm).
-- Right-click: 「接続」 (Connect), 「アプリだけ接続」 (App-only, for hosts with registered apps), 「編集…」 (Edit), 「グループへ移す」 (Move to group), 「削除…」 (Delete).
+  - **Favorites:** a favorite host has a star after its name. The order does not change.
+- Right-click: connect, disconnect, favorites and more (see [Right-clicking a host](#right-clicking-a-host)). In the list, 「編集…」 (Edit), 「グループへ移す」 (Move to group) and 「削除…」 (Delete) follow below.
+
+### Right-clicking a host
+
+![The right-click menu of a host, and favorites in the tree. Disconnect and sign out are gray when the host is not connected](images/host-menu.svg)
+
+The menu is the same in the host list and in the tree on the left of the session window.
+
+| Item | What it does |
+| --- | --- |
+| 「接続」 (Connect) | Connects. It becomes 「このタブに切り替え」 (Switch to this tab) while connected, and 「デスクトップで接続」 (Connect to the desktop) while connected app-only |
+| 「アプリだけ接続」 (App-only) | Shown only for hosts with registered apps |
+| 「切断」 (Disconnect) | Available while connected. Asks first, then disconnects and closes the tab. Apps stay open on the remote PC. If both the desktop and an app-only connection are open, you choose which one |
+| 「サインアウト…」 (Sign out) | Available for app-only connections. Asks first, then signs out on the remote PC, closing every open app there. It is not available for desktop connections; sign out from the remote Start menu instead |
+| 「お気に入りに入れる」 / 「お気に入りから外す」 (Add to / remove from favorites) | Adds or removes the star. In the tree, favorites are also gathered at the top |
+
+Items you cannot use stay in the menu, in gray.
 
 ### The details
 
@@ -299,7 +316,8 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - 「固定」 (Pin): keeps the bar open.
 - **Connection tree (left):** groups (2 levels) and hosts, joined by lines. Each group is a band in the group color with its hosts under it. The host of the current tab is outlined in blue, and connected hosts have a green dot on the right.
   - **Double-click** a host (or press Enter) to connect. If it is already connected, its tab is shown.
-  - Right-click for 「接続」 (Connect) and 「アプリだけ接続」 (App-only, for hosts with registered apps).
+  - Right-click to disconnect, add to favorites and more ([Right-clicking a host](#right-clicking-a-host)).
+  - Favorite hosts are also gathered under 「お気に入り」 (Favorites) at the top. They stay in their own group too, with a star.
   - Click a group band to collapse it (click again to expand).
   - `«` at the top right folds the tree into a thin strip, and `»` opens it again. The strip shows the colors of the connected hosts; click one to switch to its tab. Drag the right edge of the tree to change its width (double-click it to go back to the default). Whether it is open and its width are the same in every window, and are kept for the next start.
   - The tree sits beside the remote screen, so opening, folding or resizing it also changes the remote screen's resolution (the same as resizing the window).

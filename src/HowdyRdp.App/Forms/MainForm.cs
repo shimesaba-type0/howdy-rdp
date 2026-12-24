@@ -30,7 +30,6 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly Panel _listPanel = new() { Dock = DockStyle.Fill };
     private HostListHeader? _header;
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
-    private readonly ToolStripMenuItem _appMenu = new("アプリだけ接続");
     private readonly ToolStripTextBox _search = new() { Width = 230 };
     private readonly ToolStripStatusLabel _lockChip = Chip();
     private readonly ToolStripStatusLabel _helloChip = Chip();
@@ -60,6 +59,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             LineColorOf = h => _hosts.LineColorOf(h),
             ColorOfGroup = g => _hosts.ColorOfGroup(g),
             Connect = (h, app, appOnly) => ConnectAsync(h, existing: null, app, appOnly),
+            SetFavorite = SetFavorite,
             Layout = () => _settings.Current.SessionTree,
             SaveLayout = layout =>
             {
@@ -205,21 +205,16 @@ internal sealed class MainForm : Form, IConnectPrompts
         _detail.EditClicked += async (_, _) => await EditSelectedAsync();
         _detail.DeleteConfirmed += (_, _) => DeleteSelected(confirm: false);
 
-        // 右クリックでも接続・編集・削除できるように
+        // 右クリックのメニュー。上はツリーと同じ (接続・切断・お気に入り など)、下は一覧だけの編集・グループへ移す・削除
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("接続", null, async (_, _) => await ConnectSelectedAsync()) { Font = new Font(Font, FontStyle.Bold) });
-        menu.Items.Add(_appMenu);
-        menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
-        menu.Items.Add(_moveMenu);
-        menu.Items.Add(new ToolStripMenuItem("削除…", null, (_, _) => DeleteSelected(confirm: true)) { ShortcutKeyDisplayString = "Del" });
+        var bold = new Font(Font, FontStyle.Bold);
         menu.Opening += (_, e) =>
         {
             var host = SelectedHost();
             e.Cancel = host is null;
             if (host is not null)
             {
-                BuildMoveMenu(host);
-                BuildAppMenu(host);
+                BuildHostMenu(menu, host, bold);
             }
         };
         _list.ContextMenuStrip = menu;
@@ -451,21 +446,48 @@ internal sealed class MainForm : Form, IConnectPrompts
         return q.Length >= 4 && host.Id.ToString("N").StartsWith(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>右クリックの「アプリだけ接続 ▸」。アプリを登録していないホストでは出さない。</summary>
-    private void BuildAppMenu(HostEntry host)
+    /// <summary>右クリックのメニューを、選んだホストの今の状態で作り直す。</summary>
+    private void BuildHostMenu(ContextMenuStrip menu, HostEntry host, Font bold)
     {
-        _appMenu.DropDownItems.Clear();
-        _appMenu.Visible = host.Apps.Count > 0;
-        _appMenu.DropDownItems.Add(new ToolStripMenuItem("アプリを選ばずに接続", null, async (_, _) => await ConnectAsync(host, existing: null, appOnly: true))
+        // 前に作った項目を捨てる (「グループへ移す」だけは使い回す)
+        var old = menu.Items.Cast<ToolStripItem>().ToList();
+        menu.Items.Clear();
+        foreach (var item in old.Where(i => !ReferenceEquals(i, _moveMenu)))
         {
-            ToolTipText = "接続先で開いたままのアプリの窓が戻ってきます。新しいアプリは開きません。",
-        });
-        _appMenu.DropDownItems.Add(new ToolStripSeparator());
-        foreach (var app in host.Apps)
-        {
-            var chosen = app;
-            _appMenu.DropDownItems.Add(new ToolStripMenuItem(app.Title, null, async (_, _) => await ConnectAsync(host, existing: null, chosen)) { ToolTipText = app.CommandLine });
+            item.Dispose();
         }
+
+        HostMenu.AddItems(
+            menu.Items,
+            host,
+            _windows,
+            bold,
+            async (app, appOnly) => await ConnectAsync(host, existing: null, app, appOnly),
+            favorite => SetFavorite(host, favorite),
+            action => BeginInvoke(action));
+        BuildMoveMenu(host);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
+        menu.Items.Add(_moveMenu);
+        menu.Items.Add(new ToolStripMenuItem("削除…", null, (_, _) => DeleteSelected(confirm: true)) { ShortcutKeyDisplayString = "Del" });
+    }
+
+    /// <summary>お気に入りに入れる・外す。一覧の星と、接続中のウィンドウのツリーを合わせ直す。</summary>
+    private void SetFavorite(HostEntry host, bool favorite)
+    {
+        try
+        {
+            if (!_hosts.SetFavorite(host.Id, favorite))
+            {
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            UpdateStatus($"お気に入りを保存できませんでした: {ex.Message}");
+        }
+
+        RefreshList();
     }
 
     private void BuildMoveMenu(HostEntry host)

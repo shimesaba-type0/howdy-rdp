@@ -404,7 +404,9 @@ internal sealed class HostListBox : ListBox
             userChip = Math.Min(TextWidth(g, user, _small!) + S(22), nameCol - S(40));
         }
 
-        var nameMax = nameCol - (userChip > 0 ? userChip + S(6) : 0);
+        // お気に入りの星は、名前 (とユーザーの札) のすぐ後ろ
+        var star = host.Favorite ? S(12) : 0;
+        var nameMax = nameCol - (userChip > 0 ? userChip + S(6) : 0) - (star > 0 ? star + S(6) : 0);
         var nameWidth = Math.Min(TextWidth(g, host.Title, _bold!), nameMax);
         TextRenderer.DrawText(g, host.Title, _bold!, new Rectangle(x, bounds.Top, nameWidth, bounds.Height), Dark, flags);
         if (userChip > 0)
@@ -413,6 +415,12 @@ internal sealed class HostListBox : ListBox
             FillRound(g, chip, S(4), Color.FromArgb(0xEF, 0xEE, 0xEA), Color.FromArgb(0xDA, 0xD8, 0xD2), dashed: false);
             DrawPerson(g, new Rectangle(chip.X + S(5), chip.Y + ((chip.Height - S(10)) / 2), S(10), S(10)));
             TextRenderer.DrawText(g, user, _small!, new Rectangle(chip.X + S(17), chip.Y, chip.Width - S(21), chip.Height), Address, flags);
+        }
+
+        if (star > 0)
+        {
+            var left = x + nameWidth + S(6) + (userChip > 0 ? userChip + S(6) : 0);
+            StarIcon.Draw(g, new RectangleF(left, bounds.Top + ((bounds.Height - star) / 2f), star, star), filled: true);
         }
 
         x += nameCol + gap;

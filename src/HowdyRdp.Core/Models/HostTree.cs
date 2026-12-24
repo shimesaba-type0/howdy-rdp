@@ -39,18 +39,33 @@ public sealed record HostTreeRow(
     HostEntry? Host,
     bool ShowUser,
     bool HasChildren,
-    bool Collapsed)
+    bool Collapsed,
+    bool InFavorites = false)
 {
-    /// <summary>「グループなし」の見出し (グループが 1 つ以上あるときだけ出る)。</summary>
-    public bool IsUngrouped => Kind == HostTreeRowKind.Group && Group is null;
+    /// <summary>「お気に入り」の開閉を覚えるときの鍵 (グループの Id と重ならない決まった値)。</summary>
+    public static readonly Guid FavoritesKey = new("6b1f0c52-0d3e-4c1b-9a55-5fa7041e0001");
 
-    /// <summary>開閉を覚えるときの鍵。グループは Id、「グループなし」は <see cref="Guid.Empty"/>。ホストの行は null。</summary>
-    public Guid? GroupKey => Kind == HostTreeRowKind.Group ? Group?.Id ?? Guid.Empty : null;
+    /// <summary>いちばん上の「お気に入り」の見出し (お気に入りのホストがあるときだけ出る)。</summary>
+    public bool IsFavorites => Kind == HostTreeRowKind.Group && InFavorites;
+
+    /// <summary>「グループなし」の見出し (グループかお気に入りが 1 つ以上あるときだけ出る)。</summary>
+    public bool IsUngrouped => Kind == HostTreeRowKind.Group && Group is null && !InFavorites;
+
+    /// <summary>開閉を覚えるときの鍵。グループは Id、「お気に入り」は <see cref="FavoritesKey"/>、「グループなし」は <see cref="Guid.Empty"/>。ホストの行は null。</summary>
+    public Guid? GroupKey => Kind != HostTreeRowKind.Group ? null : InFavorites ? FavoritesKey : Group?.Id ?? Guid.Empty;
+
+    /// <summary>
+    /// 同じ行か (作り直す前と後で、選んでいた行を探すため)。
+    /// お気に入りのホストは「お気に入り」と元のグループの 2 か所に出るので、どちらの行かも見る。
+    /// </summary>
+    public bool IsSameRow(HostTreeRow other) =>
+        Kind == other.Kind && InFavorites == other.InFavorites && GroupKey == other.GroupKey && Host?.Id == other.Host?.Id;
 }
 
 /// <summary>
 /// ホスト一覧から、接続中のウィンドウの左に出すツリー (グループ 2 段とホスト) を作る。
-/// 並びはホスト一覧と同じ: いちばん上の段のグループ (保存してある並び) の下に、そのグループのホスト (名前順)、
+/// お気に入りのホストがあれば、いちばん上に「お気に入り」としてまとめる (元のグループにもそのまま出す)。
+/// その下の並びはホスト一覧と同じ: いちばん上の段のグループ (保存してある並び) の下に、そのグループのホスト (名前順)、
 /// 続けて子のグループとそのホスト。最後に「グループなし」。ホストのないグループは出さない。
 /// </summary>
 public static class HostTree
@@ -68,6 +83,14 @@ public static class HostTree
 
         // 木の形を先に作り (節と子)、あとで線を決める
         var roots = new List<Node>();
+        var favorites = sorted.Where(h => h.Favorite).ToList();
+        if (favorites.Count > 0)
+        {
+            var node = new Node(null, null);
+            node.Children.AddRange(favorites.Select(h => new Node(null, h)));
+            roots.Add(node);
+        }
+
         foreach (var group in repo.OrderedGroups.Where(g => g.ParentId is null))
         {
             var node = new Node(group, null);
@@ -94,8 +117,9 @@ public static class HostTree
         var loose = sorted.Where(h => repo.GroupOf(h) is null).Select(h => new Node(null, h)).ToList();
         if (loose.Count > 0)
         {
-            // ホスト一覧と同じく、グループが 1 つでもあれば (中が空でも)「グループなし」の見出しを出す
-            if (repo.Groups.Count > 0)
+            // ホスト一覧と同じく、グループが 1 つでもあれば (中が空でも)「グループなし」の見出しを出す。
+            // お気に入りがあるときも、その続きに見えないように出す
+            if (repo.Groups.Count > 0 || favorites.Count > 0)
             {
                 var ungrouped = new Node(null, null);
                 ungrouped.Children.AddRange(loose);
@@ -103,13 +127,13 @@ public static class HostTree
             }
             else
             {
-                // グループがひとつもなければ、見出しは出さずにホストだけ並べる
+                // グループもお気に入りもなければ、見出しは出さずにホストだけ並べる
                 roots.AddRange(loose);
             }
         }
 
         var rows = new List<HostTreeRow>();
-        Walk(roots, [], rows, all, collapsed);
+        Walk(roots, [], rows, all, collapsed, favorites.Count > 0 ? roots[0] : null, inFavorites: false);
         return rows;
     }
 
@@ -118,7 +142,9 @@ public static class HostTree
         all.Any(o => o.Id != host.Id && o.Port == host.Port && string.Equals(o.HostName, host.HostName, StringComparison.OrdinalIgnoreCase));
 
     /// <param name="ancestorsLast">上の段の節が、それぞれ最後の子かどうか (いちばん上の段から順に)。</param>
-    private static void Walk(List<Node> nodes, List<bool> ancestorsLast, List<HostTreeRow> rows, IReadOnlyList<HostEntry> all, IReadOnlySet<Guid> collapsed)
+    /// <param name="favorites">「お気に入り」の節。なければ null。</param>
+    /// <param name="inFavorites">「お気に入り」の中を並べているか。</param>
+    private static void Walk(List<Node> nodes, List<bool> ancestorsLast, List<HostTreeRow> rows, IReadOnlyList<HostEntry> all, IReadOnlySet<Guid> collapsed, Node? favorites, bool inFavorites)
     {
         var depth = ancestorsLast.Count;
         for (var i = 0; i < nodes.Count; i++)
@@ -140,16 +166,17 @@ public static class HostTree
 
             if (node.Host is { } host)
             {
-                rows.Add(new HostTreeRow(HostTreeRowKind.Host, depth, guides, null, host, HasTwin(host, all), false, false));
+                rows.Add(new HostTreeRow(HostTreeRowKind.Host, depth, guides, null, host, HasTwin(host, all), false, false, inFavorites));
                 continue;
             }
 
-            var key = node.Group?.Id ?? Guid.Empty;
+            var isFavorites = ReferenceEquals(node, favorites);
+            var key = isFavorites ? HostTreeRow.FavoritesKey : node.Group?.Id ?? Guid.Empty;
             var isCollapsed = collapsed.Contains(key);
-            rows.Add(new HostTreeRow(HostTreeRowKind.Group, depth, guides, node.Group, null, false, node.Children.Count > 0, isCollapsed));
+            rows.Add(new HostTreeRow(HostTreeRowKind.Group, depth, guides, node.Group, null, false, node.Children.Count > 0, isCollapsed, isFavorites));
             if (!isCollapsed)
             {
-                Walk(node.Children, [.. ancestorsLast, last], rows, all, collapsed);
+                Walk(node.Children, [.. ancestorsLast, last], rows, all, collapsed, favorites, isFavorites);
             }
         }
     }

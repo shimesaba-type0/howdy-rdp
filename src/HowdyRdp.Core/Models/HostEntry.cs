@@ -51,6 +51,9 @@ public sealed class HostEntry
     /// <summary>アプリだけ接続 (RemoteApp) で開くアプリ。並びはホストの詳細のボタンの順。</summary>
     public List<RemoteAppEntry> Apps { get; set; } = [];
 
+    /// <summary>お気に入り。接続中のウィンドウのツリーでは、いちばん上にもまとめて出す。</summary>
+    public bool Favorite { get; set; }
+
     /// <summary>KeePassXC で照合するときの URL。</summary>
     public string KeePassXcUrl => $"rdp://{HostName}";
 

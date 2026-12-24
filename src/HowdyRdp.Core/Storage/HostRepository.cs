@@ -263,6 +263,30 @@ public sealed class HostRepository : IDisposable
         Save();
     }
 
+    /// <summary>お気に入りに入れる・外す。変えたら true。</summary>
+    public bool SetFavorite(Guid hostId, bool favorite)
+    {
+        var host = Find(hostId);
+        if (host is null || host.Favorite == favorite)
+        {
+            return false;
+        }
+
+        host.Favorite = favorite;
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            // 保存できなかったら戻す (次に起動したとき消える星を見せない)
+            host.Favorite = !favorite;
+            throw;
+        }
+
+        return true;
+    }
+
     /// <summary>グループを足す。parentId を渡すと、その下 (子) に足す。親がいちばん上の段でなければ、いちばん上の段に足す。</summary>
     public HostGroup AddGroup(string name, string? color = null, Guid? parentId = null)
     {

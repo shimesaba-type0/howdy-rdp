@@ -215,6 +215,17 @@ internal sealed class SessionWindows
         }
     }
 
+    /// <summary>そのタブを切断して閉じる (接続中なら、どのタブか見えるように前に出してから確かめる)。</summary>
+    public void Close(RdpSessionControl session)
+    {
+        if (session.IsConnected)
+        {
+            Activate(session);
+        }
+
+        FormOf(session)?.CloseSession(session);
+    }
+
     /// <summary>タブを新しいウィンドウへ切り離す。接続はそのまま (つなぎ直さない)。</summary>
     public void Detach(RdpSessionControl session)
     {
