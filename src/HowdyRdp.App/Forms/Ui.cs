@@ -131,7 +131,12 @@ internal static class Ui
         {
             // 拡大率の違う画面に動かした。部品は WinForms が合わせるが、表の列は合わせない
             var columns = ColumnsIn(form).Select(c => (Column: c, c.Width)).ToList();
-            form.BeginInvoke(() => columns.ForEach(c => c.Column.Width = c.Width * e.DeviceDpiNew / e.DeviceDpiOld));
+            form.BeginInvoke(() =>
+            {
+                columns.ForEach(c => c.Column.Width = c.Width * e.DeviceDpiNew / e.DeviceDpiOld);
+                LimitToScreen(form);
+                form.Location = Inside(Screen.FromControl(form).WorkingArea, form.Size, form.Location);
+            });
         };
     }
 
@@ -146,22 +151,33 @@ internal static class Ui
         }
     }
 
-    private static void FitToScreen(Form form)
+    /// <summary>今出ている画面の、タスク バーを除いた大きさより大きくしない。</summary>
+    private static void LimitToScreen(Form form)
     {
         var area = Screen.FromControl(form).WorkingArea;
-        if (form.FormBorderStyle == FormBorderStyle.FixedDialog)
+        if (form.FormBorderStyle != FormBorderStyle.FixedDialog)
         {
-            if (form.AutoSize && form.PreferredSize.Height > area.Height)
+            if (form.WindowState == FormWindowState.Normal)
             {
-                ScrollContent(form);
+                form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
             }
 
-            form.MaximumSize = area.Size;
+            return;
         }
-        else
+
+        form.MaximumSize = Size.Empty; // 前の画面の上限を外してから、要る高さを聞く
+        if (form.AutoSize && form.PreferredSize.Height > area.Height)
         {
-            form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+            ScrollContent(form);
         }
+
+        form.MaximumSize = area.Size;
+    }
+
+    private static void FitToScreen(Form form)
+    {
+        LimitToScreen(form);
+        var area = Screen.FromControl(form).WorkingArea;
 
         // 大きさが変わったので、置き直す (開いたウィンドウの真ん中。なければ画面の真ん中)
         var around = form.Owner is { WindowState: not FormWindowState.Minimized } owner ? owner.Bounds : area;

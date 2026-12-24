@@ -57,6 +57,55 @@ public class DialogSizeTests
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
     }
 
+    /// <summary>開いたまま、拡大率の違う画面に動かしても、下のボタンが隠れず、表の列も同じ割合のまま。</summary>
+    [UiFact]
+    public void OpenDialogs_StayUsable_WhenTheDisplayScaleChanges()
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+        {
+            return; // 手元の PC の拡大率は変えない
+        }
+
+        var start = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale) ? scale : 100;
+        var other = start == 100 ? 150 : 100;
+        using var dir = new TempDir();
+        try
+        {
+            Howdy.Run(dir, async app =>
+            {
+                var host = new HostEntry { DisplayName = "web01", HostName = "web01.example.invalid", UserName = "takumi" };
+                using var edit = new HostEditForm(host, true, new RdpOptions(), app.Hosts);
+                using var settings = new SettingsForm(app.Settings.Current, 1, dir.Paths.LogsDirectory, HostListLockKind.None, _ => true);
+                using var log = new LogViewerForm(dir.Paths.LogsDirectory);
+                Form[] forms = [edit, settings, log];
+                foreach (var form in forms)
+                {
+                    form.Show(app.Main);
+                }
+
+                await Task.Delay(300);
+                var columns = log.All<ListView>().Single(l => l.VirtualMode).Columns;
+                columns[0].Width += log.LogicalToDeviceUnits(40); // 使う人が広げた列は、広げたまま
+                var width = columns[0].Width;
+                await Task.Run(() => SetScale(other));
+                await Howdy.Until(() => forms.All(f => f.DeviceDpi == other * 96 / 100), $"{other}% になった状態");
+                await Task.Delay(500);
+                Desktop.Shot($"大きさ-開いたまま{other}%");
+                var problems = forms.SelectMany(f => Check(f).Select(p => $"{f.Text}: {p}")).ToList();
+                Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+                Assert.InRange(columns[0].Width, (width * other / start) - 2, (width * other / start) + 2);
+                foreach (var form in forms)
+                {
+                    form.Close();
+                }
+            });
+        }
+        finally
+        {
+            SetScale(start);
+        }
+    }
+
     private static void SetScale(int percent)
     {
         var script = Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")!, "tests", "HowdyRdp.App.Tests", "set-scale.ps1");

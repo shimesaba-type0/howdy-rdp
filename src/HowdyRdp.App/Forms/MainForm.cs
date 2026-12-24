@@ -148,6 +148,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
 
         _detail.Width = LogicalToDeviceUnits(_list.Columns.DetailWidth);
+        _search.Width = LogicalToDeviceUnits(230);
         base.OnLoad(e);
     }
 
@@ -293,7 +294,6 @@ internal sealed class MainForm : Form, IConnectPrompts
         tools.Items.Add(new ToolStripButton("ログ", null, (_, _) => OpenLogViewer()));
         tools.Items.Add(new ToolStripButton("設定", null, async (_, _) => await OpenSettingsAsync()));
         _search.Alignment = ToolStripItemAlignment.Right;
-        _search.Width = LogicalToDeviceUnits(230);
         _search.TextBox.PlaceholderText = "名前・接続先・タグ・ID で探す";
         _search.TextChanged += (_, _) => RefreshList();
         tools.Items.Add(_search);
