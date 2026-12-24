@@ -1,0 +1,111 @@
+using HowdyRdp.App.Forms;
+using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Models;
+using HowdyRdp.Core.RemoteApps;
+using HowdyRdp.Core.Tests;
+
+namespace HowdyRdp.App.Tests;
+
+/// <summary>接続先が Windows 11 のときのテスト。GitHub Actions の windows-11-arm でだけ動かす。</summary>
+public sealed class Windows11FactAttribute : FactAttribute
+{
+    public Windows11FactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_WIN11") != "1")
+        {
+            Skip = "Windows 11 のランナーでだけ動かします。";
+        }
+    }
+}
+
+/// <summary>
+/// 接続先が Windows 11 でも、Windows Server と同じように動くか。
+/// Windows 11 は同時に 1 人しか使えないので、先に画面のほうのユーザーを切断しておく (サインアウトではないので、テストは動き続ける)。
+/// そのため、マウスと画面の色は使えない。窓があるか・どこにあるか・接続先で何が動いているかで確かめる。
+/// </summary>
+public class Windows11TargetTests
+{
+    private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
+
+    [Windows11Fact]
+    public void Desktop_OpensAtTheWindowSize_AndClosesWithoutFreezing()
+    {
+        Assert.True(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+        var host = Target.Host(1);
+        host.Rdp = new RdpOptions { DesktopWidth = 1280, DesktopHeight = 720 };
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        using var watch = new FreezeWatch();
+        Howdy.Run(dir, async app =>
+        {
+            watch.Start();
+            var session = await ConnectAsync(app, host, null, appOnly: false);
+            await Howdy.Until(() => RemoteSide.Find(host.UserName)?.Display == session.ClientSize, () => $"接続先の画面が {session.ClientSize} の状態 (今は {RemoteSide.Find(host.UserName)?.Display})", 30);
+            app.Windows.Close(session, ask: false);
+            await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+        watch.Dispose();
+        Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
+        RemoteSide.SignOut(host.UserName);
+    }
+
+    [Windows11Fact]
+    public void AppOnly_FrameFollows_AndTheSameWindowComesBackAfterDisconnect()
+    {
+        var host = Target.Host(1, color: "#C0392B");
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        using var watch = new FreezeWatch();
+        Howdy.Run(dir, async app =>
+        {
+            watch.Start();
+            var session = await ConnectAsync(app, host, host.Apps[0], appOnly: true);
+            await Howdy.Until(() => RemoteAppWindows.Find().Count == 1, "アプリの窓が 1 つ出た状態", 90);
+            var process = Assert.Single(RemoteSide.ProcessesOf(host.UserName, Target.AppName));
+            var window = RemoteAppWindows.Find()[0];
+            TestLog.Write($"[Windows 11] アプリの窓 {Desktop.Describe(window)} {Desktop.BoundsOf(window)}");
+
+            // 3: 窓を少しずつ動かすと、枠が遅れずに付いてくる
+            var frames = app.Windows.Get<Dictionary<IntPtr, AppWindowFrame>>("_appFrames");
+            await Howdy.Until(() => frames.ContainsKey(window), "色の枠が付いた状態");
+            await Task.Delay(1000);
+            var frame = frames[window].Handle;
+            Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
+            var start = Desktop.RawBoundsOf(window).Location;
+            using var stop = new CancellationTokenSource();
+            var measuring = Task.Run(() => AppOnlyConnectionTests.Measure(window, frame, stop.Token));
+            for (var i = 1; i <= 60; i++)
+            {
+                Desktop.Move(window, new Point(start.X + (i * 4), start.Y + (i * 2)));
+                await Task.Delay(15);
+            }
+
+            await Task.Delay(500);
+            stop.Cancel();
+            var (samples, moves, longest) = await measuring;
+            TestLog.Write($"[Windows 11] 枠の遅れ: 測定 {samples} 回 / 窓の移動 {moves} 回 / 最長 {longest.TotalMilliseconds:0} ms");
+            Assert.True(moves >= 10, $"窓が動いた回数が少なすぎて、測れていません ({moves} 回)。");
+            Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
+            Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
+
+            // 1: 切断してもアプリは接続先に残り、アプリを選ばずにつなぐと同じ窓が戻る
+            app.Windows.Close(session, ask: false);
+            await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
+            await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
+            Assert.Equal([process], RemoteSide.ProcessesOf(host.UserName, Target.AppName));
+            session = await ConnectAsync(app, host, null, appOnly: true);
+            await Howdy.Until(() => RemoteAppWindows.Find().Count == 1, "アプリの窓が戻った状態", 60);
+            Assert.Equal([process], RemoteSide.ProcessesOf(host.UserName, Target.AppName));
+            app.Windows.Close(session, ask: false);
+        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 360);
+        watch.Dispose();
+        Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
+        RemoteSide.SignOut(host.UserName);
+    }
+
+    private static async Task<RdpSessionControl> ConnectAsync(Howdy app, HostEntry host, RemoteAppEntry? program, bool appOnly)
+    {
+        await app.Windows.Tree!.Connect(app.Hosts.Find(host.Id)!, program, appOnly);
+        return await app.ConnectedAsync(host, appOnly);
+    }
+}

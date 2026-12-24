@@ -259,7 +259,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         .FirstOrDefault(m => m.Items.Cast<ToolStripItem>().Any(i => i.Text == withItem));
 
     /// <summary>枠が窓とずれていた時間のうち、いちばん長く続いたもの。</summary>
-    private static (int Samples, int Moves, TimeSpan Longest) Measure(IntPtr window, IntPtr frame, CancellationToken stop)
+    internal static (int Samples, int Moves, TimeSpan Longest) Measure(IntPtr window, IntPtr frame, CancellationToken stop)
     {
         var samples = 0;
         var moves = 0;

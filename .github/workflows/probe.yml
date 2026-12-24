@@ -40,30 +40,20 @@ jobs:
       - name: Set up a loopback RDP target
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
-      - name: Clear the screen
+      - name: Disconnect the console
         shell: pwsh
         run: |
-          Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
-          foreach ($n in 'WWAHost', 'CloudExperienceHostBroker', 'UserOOBEBroker', 'WebExperienceHostApp', 'OneDriveSetup') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "stop $($_.ProcessName)"; $_ | Stop-Process -Force } }
-          Start-Sleep 2
-      - name: Screen tests
+          $id = (Get-Process -Id $PID).SessionId
+          tsdiscon $id
+          Start-Sleep 3
+          query session | Out-String
+      - name: Windows 11 as the target
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 12
         env:
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
-        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "FullyQualifiedName~WindowTests" --logger "console;verbosity=detailed"
-      - name: Desktop test
-        continue-on-error: true
-        timeout-minutes: 6
-        env:
-          HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
-        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "FullyQualifiedName~GroupScreenSize" --logger "console;verbosity=detailed"
-      - name: Resume test
-        continue-on-error: true
-        timeout-minutes: 6
-        env:
-          HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
-        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp" --logger "console;verbosity=detailed"
+          HOWDY_RDP_TEST_WIN11: '1'
+        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "FullyQualifiedName~Windows11TargetTests" --logger "console;verbosity=detailed"
       - name: What happened
         if: always()
         shell: pwsh

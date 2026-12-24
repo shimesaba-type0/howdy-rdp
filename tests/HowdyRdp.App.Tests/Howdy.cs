@@ -295,7 +295,13 @@ internal sealed class Howdy
         var dialog = Desktop.Dialogs()[0];
         var text = Desktop.TextOf(dialog);
         check?.Invoke(text);
-        Desktop.Press(dialog, ok ? 1 : 2);
+
+        // OK だけの画面では、OK の番号がキャンセルと同じ 2 になるので、ボタンの文字で押す
+        if (!Desktop.PressButton(dialog, ok ? ["OK"] : ["Cancel", "キャンセル"]))
+        {
+            Desktop.Press(dialog, ok ? 1 : 2);
+        }
+
         await Until(() => !Desktop.Exists(dialog), "確認の画面が閉じた状態");
         return text;
     }

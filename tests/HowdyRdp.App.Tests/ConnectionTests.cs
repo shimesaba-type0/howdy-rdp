@@ -358,6 +358,16 @@ public class DesktopConnectionTests
                 Assert.True(letters, "Ctrl+Alt+G が手元に届いていません。");
                 Assert.True(win, "Win+Ctrl+J が手元に届いていません。");
             }
+            else
+            {
+                // 「リモート コンピューター」では接続先に届くので、手元に出なくてよい (GitHub の Windows では、どちらも出なかった)。
+                // 使い方に書いたとおり、ほかのウィンドウを押してからなら出る
+                using var other = new OtherApp();
+                await other.FrontAsync();
+                await Keyboard.PressAsync(Keys.LWin, Keys.ControlKey, Keys.J);
+                await app.CommandBarAsync();
+                await Keyboard.PressAsync(Keys.Escape);
+            }
 
             Assert.True(session.IsConnected);
         }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, name: $"Shortcut-{mode}");

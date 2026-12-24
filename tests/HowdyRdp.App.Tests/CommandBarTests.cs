@@ -66,6 +66,7 @@ public class CommandBarTests
         {
             // Hello の画面が出るところで、howdy-rdp が前にいる (後ろに隠れると、Hello に気づけない)
             var front = "";
+            var asked = app.Keys.AskedCount;
             app.Keys.Asked = () => front = Desktop.Foreground == app.Main.Handle ? "howdy-rdp" : Desktop.Describe(Desktop.Foreground);
 
             // 途中でキャンセルすると、つながない
@@ -75,7 +76,7 @@ public class CommandBarTests
             await app.CommandBarAsync();
             await Keyboard.TypeAsync("connect jump01");
             await Keyboard.PressAsync(Keys.Enter);
-            await Howdy.Until(() => app.Keys.AskedCount == 1, "Hello を聞いた状態");
+            await Howdy.Until(() => app.Keys.AskedCount == asked + 1, "Hello を聞いた状態");
             await Task.Delay(500);
             Assert.Equal("howdy-rdp", front);
             Assert.Empty(app.Windows.Sessions);
@@ -90,7 +91,7 @@ public class CommandBarTests
             Assert.Equal("connect jump01", bar.Get<TextBox>("_input").Text);
             await Keyboard.PressAsync(Keys.Enter);
             await Howdy.Until(() => app.SessionOf(_jump) is { IsActive: true }, "jump01 への接続を始めた状態");
-            Assert.Equal(2, app.Keys.AskedCount);
+            Assert.Equal(asked + 2, app.Keys.AskedCount);
             Assert.Equal("howdy-rdp", front);
             Assert.Null(app.CommandBar);
         }, Seed, new Dictionary<Guid, string> { [_jump.Id] = "not-used" });
