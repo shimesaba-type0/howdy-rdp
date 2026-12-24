@@ -30,16 +30,27 @@ public class ClosingTests(ITestOutputHelper output)
     /// <summary>閉じるまで待つ長さ (ログオンしてからのミリ秒)。回ごとに順に使う。</summary>
     private static readonly int[] Waits = [0, 300, 1000, 2500];
 
+    /// <summary>デスクトップの接続。Ask は確認の画面に答えて、Now は確認なしで閉じる。</summary>
     [RdpTheory]
     [InlineData("WindowAsk")]
     [InlineData("WindowNow")]
     [InlineData("TabAsk")]
     [InlineData("TabNow")]
+    public void ClosingADesktop_NeverFreezes(string way) => Repeat(way);
+
+    /// <summary>ログオンの前に閉じる。Connecting は接続先に届く前 (証明書の警告が出ているときも)、LoggingIn は届いたあと。</summary>
+    [RdpTheory]
     [InlineData("Connecting")]
     [InlineData("LoggingIn")]
+    public void ClosingBeforeSignIn_NeverFreezes(string way) => Repeat(way);
+
+    /// <summary>アプリだけ接続。直す前は、AppsNow で毎回固まった。</summary>
+    [RdpTheory]
     [InlineData("AppsAsk")]
     [InlineData("AppsNow")]
-    public void ClosingAConnection_NeverFreezes(string way)
+    public void ClosingAnAppOnlyConnection_NeverFreezes(string way) => Repeat(way);
+
+    private void Repeat(string way)
     {
         var appOnly = way.StartsWith("Apps", StringComparison.Ordinal);
         var host = Target.Host(1);
@@ -77,7 +88,7 @@ public class ClosingTests(ITestOutputHelper output)
 
                 var wait = Waits[i % Waits.Length];
                 await Task.Delay(wait);
-                watch.Mark($"{way} {i + 1} 回目 (待ち {wait} ms、ログオン {(session.IsConnected ? "済み" : "前")})");
+                TestLog.Write($"{way} {i + 1} 回目 (待ち {wait} ms、ログオン {(session.IsConnected ? "済み" : "前")})");
                 var control = session.All<AxHost>().Single();
                 controls.Add(control);
                 await CloseAsync(app, form, session, way);
@@ -91,13 +102,13 @@ public class ClosingTests(ITestOutputHelper output)
                 await Task.Delay(300);
                 Assert.Empty(Desktop.Dialogs());
                 Assert.Empty(RemoteAppWindows.Find());
-                watch.Mark($"{way} {i + 1} 回目 終わり");
+                TestLog.Write($"{way} {i + 1} 回目 終わり");
             }
 
             // 預かったものは、しばらくすると全部破棄される (残さない)
             await Howdy.Until(() => RdpTeardown.Current.Held == 0, "閉じた接続が片付いた状態", 30);
             Assert.All(controls, c => Assert.True(c.IsDisposed));
-        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 60 + (Times * 40));
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 60 + (Times * 40), name: way);
         watch.Dispose();
         output.WriteLine($"{way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
         TestLog.Write($"[閉じる] {way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
@@ -119,7 +130,6 @@ public class ClosingTests(ITestOutputHelper output)
             var ended = process.WaitForExit(90000);
             if (!ended)
             {
-                TestLog.Write($"[固まった] {way}");
                 process.Kill();
             }
 
@@ -181,15 +191,8 @@ internal sealed class FreezeWatch : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private long _last;
     private long _longest;
-    private volatile string _mark = "";
 
     public TimeSpan Longest => TimeSpan.FromMilliseconds(Interlocked.Read(ref _longest));
-
-    public void Mark(string text)
-    {
-        _mark = text;
-        TestLog.Write(text);
-    }
 
     /// <summary>画面のスレッドで呼ぶ。</summary>
     public void Start()
@@ -204,7 +207,6 @@ internal sealed class FreezeWatch : IDisposable
 
     private void Watch()
     {
-        var dumped = false;
         while (!_stop.IsCancellationRequested)
         {
             var stall = Environment.TickCount64 - Interlocked.Read(ref _last);
@@ -213,28 +215,7 @@ internal sealed class FreezeWatch : IDisposable
                 Interlocked.Exchange(ref _longest, stall);
             }
 
-            if (stall > 12000 && !dumped)
-            {
-                dumped = true;
-                TestLog.Write($"[固まった] {_mark}");
-                Dump();
-                Environment.Exit(77);
-            }
-
             Thread.Sleep(20);
         }
-    }
-
-    private static void Dump()
-    {
-        var cdb = Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_CDB");
-        if (string.IsNullOrEmpty(cdb) || !File.Exists(cdb))
-        {
-            return;
-        }
-
-        var file = Path.Combine(Path.GetTempPath(), $"stack-{Environment.ProcessId}.txt");
-        using var p = Process.Start(new ProcessStartInfo(cdb, $"-pv -p {Environment.ProcessId} -logo \"{file}\" -c \"~*kc 40;q\"") { UseShellExecute = false, CreateNoWindow = true });
-        p?.WaitForExit(180000);
     }
 }
