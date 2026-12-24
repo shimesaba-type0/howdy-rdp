@@ -94,6 +94,16 @@ public class WindowTests
             Assert.Equal("file-01", titles[file]);
             Assert.Equal("takumi", users[file]);
 
+            // ユーザー名はホスト名より薄い灰色 (#6B7280)。画面に出ている、いちばん濃い点で比べる
+            using (var shot = Desktop.Capture(tree.Canvas))
+            {
+                var row = tree.RectOf(file);
+                var title = Darkest(shot, new Rectangle(row.Width / 3, row.Top + 2, row.Width / 2, (row.Height / 2) - 3));
+                var user = Darkest(shot, new Rectangle(row.Width / 3, row.Top + (row.Height / 2) + 1, row.Width / 2, (row.Height / 2) - 3));
+                Assert.True(title < 0x50, $"ホスト名の濃さ: {title}");
+                Assert.InRange(user, 0x60, 0x90);
+            }
+
             // マウスを乗せると、省略していない名前とユーザー名が出る
             var rect = tree.RectOf(rows[0]);
             Cursor.Position = tree.Canvas.PointToScreen(new Point(rect.Width / 2, rect.Top + (rect.Height / 2)));
@@ -246,6 +256,22 @@ public class WindowTests
             host.DialogResult = DialogResult.Cancel;
             await Howdy.Until(() => host.IsDisposed, "ホストの編集が閉じた状態");
         }, Seed);
+    }
+
+    /// <summary>いちばん濃い点の明るさ (0 が黒、255 が白)。</summary>
+    private static int Darkest(Bitmap shot, Rectangle area)
+    {
+        var darkest = 255;
+        for (var y = area.Top; y < area.Bottom; y++)
+        {
+            for (var x = area.Left; x < area.Right; x++)
+            {
+                var c = shot.GetPixel(x, y);
+                darkest = Math.Min(darkest, (c.R + c.G + c.B) / 3);
+            }
+        }
+
+        return darkest;
     }
 
     private static Button ButtonOf(Form form, string text) => form.All<Button>().Single(b => b.Text == text);

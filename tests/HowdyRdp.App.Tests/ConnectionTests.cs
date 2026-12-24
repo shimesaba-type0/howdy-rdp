@@ -381,7 +381,7 @@ public class DesktopConnectionTests
         await Desktop.ClickAsync(AppOnlyConnectionTests.OpenMenu(text)!.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == text));
     }
 
-    private static Point Center(Rectangle r) => new(r.Left + (r.Width / 2), r.Top + (r.Height / 2));
+    internal static Point Center(Rectangle r) => new(r.Left + (r.Width / 2), r.Top + (r.Height / 2));
 
     /// <summary>マウスをツリーから外す (乗っている行の色で、印の色が変わらないように)。</summary>
     private static async Task Park(Form form)
@@ -403,22 +403,9 @@ public class DesktopConnectionTests
     }
 
     /// <summary>上のつまみの ▾ でバーを出し、タブの中ボタンのクリックで閉じる。</summary>
-    private static async Task CloseTabAsync(SessionForm form, int index, bool confirm)
+    internal static async Task CloseTabAsync(SessionForm form, int index, bool confirm)
     {
-        var overlay = form.Get<SessionOverlay>("_overlay");
-        var handle = overlay.Get<ChipBar>("_handleChips");
-        if (!overlay.BarShown)
-        {
-            // たたまれていたら、乗せて開く
-            Cursor.Position = handle.PointToScreen(new Point(handle.Width / 2, 3));
-            await Howdy.Until(() => handle.Chips.Any(c => c.Id == "open"), "つまみが開いた状態");
-            await Task.Delay(200);
-            await Desktop.ClickAsync(handle, Center(handle.Chips.Single(c => c.Id == "open").Bounds));
-            await Howdy.Until(() => overlay.BarShown, "バーが出た状態");
-        }
-
-        var bar = overlay.Get<ChipBar>("_barChips");
-        await Task.Delay(200);
+        var bar = await OpenBarAsync(form);
         await Desktop.ClickAsync(bar, Center(bar.Chips.Single(c => c.Id == "tab" && c.Index == index).Bounds), button: MouseButtons.Middle);
         if (confirm)
         {
@@ -426,5 +413,30 @@ public class DesktopConnectionTests
         }
 
         await Task.Delay(500);
+    }
+
+    /// <summary>つまみの ▾ でバーを出す (たたまれていたら、マウスを乗せて開いてから)。</summary>
+    internal static async Task<ChipBar> OpenBarAsync(SessionForm form)
+    {
+        var overlay = form.Get<SessionOverlay>("_overlay");
+        if (!overlay.BarShown)
+        {
+            await ClickHandleAsync(form, "open");
+            await Howdy.Until(() => overlay.BarShown, "バーが出た状態");
+        }
+
+        await Task.Delay(200);
+        return overlay.Get<ChipBar>("_barChips");
+    }
+
+    /// <summary>つまみのボタン (keys・pin・open) を押す。</summary>
+    internal static async Task ClickHandleAsync(SessionForm form, string id)
+    {
+        await Desktop.FrontAsync(form);
+        var handle = form.Get<SessionOverlay>("_overlay").Get<ChipBar>("_handleChips");
+        Cursor.Position = handle.PointToScreen(new Point(handle.Width / 2, 3));
+        await Howdy.Until(() => handle.Chips.Any(c => c.Id == id), "つまみが開いた状態");
+        await Task.Delay(200);
+        await Desktop.ClickAsync(handle, Center(handle.Chips.Single(c => c.Id == id).Bounds));
     }
 }
