@@ -327,6 +327,14 @@ internal sealed class RdpSessionControl : UserControl
         }
 
 #if !NO_RDP_COM
+        // アプリだけ接続で、アプリの窓が前にあるまま片づけると、RDP コントロールが戻ってこずに固まる
+        // (アプリの窓は別のスレッドにあり、消えるときに前に出す窓へ知らせて返事を待つため)。
+        // 先に自分のウィンドウを前に出しておく
+        if (IsAppOnly && _rdp is not null && FindForm() is { IsDisposed: false, Visible: true } form)
+        {
+            form.Activate();
+        }
+
         DisposeRdp();
 #endif
     }
@@ -814,15 +822,6 @@ internal sealed class RdpSessionControl : UserControl
                 if (rdp.Connected != 0)
                 {
                     rdp.Disconnect();
-                    if (Environment.GetEnvironmentVariable("HOWDY_DIAG") == "pump")
-                    {
-                        var until = Environment.TickCount64 + 5000;
-                        while (rdp.Connected != 0 && Environment.TickCount64 < until)
-                        {
-                            Application.DoEvents();
-                            Thread.Sleep(10);
-                        }
-                    }
                 }
             }
             catch (Exception ex) when (IsComFailure(ex))

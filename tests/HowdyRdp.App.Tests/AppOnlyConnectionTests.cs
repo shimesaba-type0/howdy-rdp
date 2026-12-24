@@ -112,41 +112,13 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
 
             // 直す前は 200 ms おきに合わせていた。その半分より短ければ、動きの知らせで合わせている
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
-            TestLog.Write("閉じる");
-        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 75);
+
+            // アプリの窓が前にあるまま、セッションのウィンドウを閉じる。前は、ここで howdy-rdp が固まっていた
+            app.Windows.CloseAll();
+            await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
+        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 180);
         RemoteSide.SignOut(host.UserName);
     }
-
-    [RdpFact]
-    public void Diag()
-    {
-        var mode = Environment.GetEnvironmentVariable("HOWDY_CASE") ?? "";
-        var host = Target.Host(1, color: mode.Contains("color") ? "#C0392B" : null);
-        using var dir = new TempDir();
-        Howdy.Run(dir, async app =>
-        {
-            var session = await OpenAppAsync(app, host);
-            var window = RemoteAppWindows.Find()[0];
-            TestLog.Write($"画面のスレッド {GetCurrentThreadId()}、アプリの窓のスレッド {GetWindowThreadProcessId(window, out _)}");
-            if (mode.Contains("front"))
-            {
-                Desktop.Front(window);
-                await Task.Delay(500);
-            }
-
-            TestLog.Write("切断を押す");
-            await Desktop.ClickAsync(session.All<Button>().Single(b => b.Text == "切断"));
-            await Howdy.Answer(ok: true);
-            await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "消えた", 20);
-            TestLog.Write("切断できた");
-        }, hosts => hosts.Upsert(host), Passwords(host), timeoutSeconds: 70);
-    }
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 
     [RdpFact]
     public void SignOut_TellsHowToKeepTheApps_AndCancelKeepsThem()
