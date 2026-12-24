@@ -58,7 +58,7 @@ public class DialogSizeTests
         yield return ("設定", () => new SettingsForm(app.Settings.Current, 1, dir.Paths.LogsDirectory, HostListLockKind.None, _ => true));
         yield return ("起動時のロック", () => new LockForm(HostListLockKind.None));
         yield return ("エクスポート", () => new ExportForm(1, 1, 1));
-        yield return ("インポート", () => new ImportForm(new ImportPreview(BackupKind.All, 1, 1, 1, 1, true), DateTimeOffset.Now, true, ["ログの保存先がこの PC にないので、既定の場所にします。"]));
+        yield return ("インポート", () => new ImportForm(new ImportPreview(1, 1, 1, 1, BackupKind.All, true, true), DateTimeOffset.Now, true, ["ログの保存先がこの PC にないので、既定の場所にします。"]));
         yield return ("ログ", () => new LogViewerForm(dir.Paths.LogsDirectory));
     }
 
