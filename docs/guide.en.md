@@ -319,6 +319,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - `▾`: opens the bar with the tabs. Click a tab to switch. Right-click for 「別のウィンドウで開く」 (open in a separate window), 「メインのウィンドウに戻す」 (back to the main window) and 「タブを閉じる」 (close tab).
   - 「固定」 (Pin): keeps the bar open.
 - **Connection tree (left):** groups (2 levels) and hosts, joined by lines. Each group is a band in the group color with its hosts under it. The host of the current tab is outlined in blue, and connected hosts have a green dot on the right.
+  - Each host takes two lines: the host name, and under it the user name (with its domain) in a lighter gray. A name too long for the tree has its middle replaced by `…`, keeping the start and the end. Hover over a host to see the whole name and user name.
   - **Double-click** a host (or press Enter) to connect. If it is already connected, its tab is shown.
   - Right-click to disconnect, add to favorites and more ([Right-clicking a host](#right-clicking-a-host)).
   - Favorite hosts are also gathered under 「お気に入り」 (Favorites) at the top. They stay in their own group too, with a star.

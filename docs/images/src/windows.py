@@ -280,18 +280,18 @@ SESSION_TREE = [
     ("group", "本社", "本社", [
         ("host", "dc01", "本番", False, False, "admin"),
         ("host", "dc01", "本番", False, False, "svc-backup"),
-        ("host", "web01", "本番", True, True, None),
+        ("host", "web01", "本番", True, True, "CORP\\tanaka.hiroshi.admin-tokyo-01"),
         ("group", "検証ラボ", "本社", [
             ("host", "test-win11", "開発", True, False, None),
         ]),
     ]),
     ("group", "支店", "支店", [
-        ("host", "branch-fs", "本番", False, False, None),
+        ("host", "branch-fs", "本番", False, False, "branch-admin"),
         ("host", "branch-pc", None, False, False, None),
-        ("host", "jump01", "本番", False, False, None),
+        ("host", "jump01", "本番", False, False, "jumpuser"),
     ]),
     ("group", "グループなし", None, [
-        ("host", "home-pc", None, True, False, None),
+        ("host", "home-pc", None, True, False, "user01"),
     ]),
 ]
 
@@ -334,6 +334,18 @@ def star(s: Svg, cx, cy, r=5.5, on=True):
     s.path("M" + " L".join(pts) + " Z", fill="#E0A100" if on else "#FFFFFF", stroke="#B98500" if on else "#666666")
 
 
+def middle_fit(text, maxw, size, bold=False):
+    """欄に入らない名前は、真ん中を … にして前と後ろを残す (アプリの MiddleEllipsis と同じ配分)。"""
+    if tw(text, size, bold) <= maxw:
+        return text
+    for keep in range(len(text) - 1, 1, -1):
+        tail = max(1, keep * 2 // 5)
+        cut = text[:keep - tail] + "…" + text[-tail:]
+        if tw(cut, size, bold) <= maxw:
+            return cut
+    return text[0] + "…" + text[-1]
+
+
 def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
     """接続中のウィンドウの左のツリー。グループ 2 段とホストを線でつなぐ。グループの帯は右端の gap 手前まで。"""
     tree = SESSION_TREE if tree is None else tree
@@ -357,9 +369,12 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
         return x + 16.5 + d * 18
 
     ry = y + 36
-    rh = 24
     for n, depth, last, cont in _tree_rows(tree):
-        mid = ry + rh / 2
+        # ホストは 2 行 (上にホスト名、下にユーザー名)。線・四角・点・星は 1 行目にそろえる
+        rh = 36 if n[0] == "host" else 24
+        if ry + rh > y + h - 24:
+            break  # 下は見えない (アプリではスクロール)
+        mid = ry + 12 if n[0] == "host" else ry + rh / 2
         for a, on in enumerate(cont):
             if on:
                 s.line(vx(a), ry, vx(a), ry + rh, TREE_LINE, sw=1.2)
@@ -396,9 +411,11 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
                 s.rect(cx + 2, mid - 5, 10, 10, col, rx=2)
             else:
                 s.rect(cx + 2.5, mid - 4.5, 9, 9, "#FFFFFF", "#BDBDBD", rx=2)
-            s.text(cx + 18, mid, name, 12, DARK, bold=current)
+            right = x + w - gap
+            starred = name in favorites and not in_favorites
+            s.text(cx + 18, mid, middle_fit(name, right - 18 - (14 if starred else 0) - (cx + 18), 12, True), 12, DARK, bold=current)
             if user:
-                s.text(cx + 18 + tw(name, 12, current) + 5, mid, user, 10.5, GRAY)
+                s.text(cx + 18, ry + 26, middle_fit(user, right - 24 - (cx + 18), 10.5), 10.5, "#6B7280")
             if name in favorites and not in_favorites:
                 star(s, x + w - gap - 22.5, mid)
             if connected:
@@ -523,7 +540,7 @@ def context_menu(s: Svg, x, y, items, w=236):
 def host_menu():
     """ツリーのお気に入りと、ホストの右クリックのメニュー。左は接続中、右は接続していないとき。"""
     s = Svg()
-    W, H = 760, 480
+    W, H = 760, 600
     tree_h = H - 20
     s.rect(M, M, W, H, "#F4F5F7", "#D5D8DC", rx=8)
     tx, ty = M + 10, M + 10
