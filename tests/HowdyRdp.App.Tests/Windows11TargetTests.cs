@@ -3,6 +3,7 @@ using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.RemoteApps;
 using HowdyRdp.Core.Tests;
+using Microsoft.Win32;
 
 namespace HowdyRdp.App.Tests;
 
@@ -11,7 +12,7 @@ public sealed class Windows11FactAttribute : FactAttribute
 {
     public Windows11FactAttribute()
     {
-        if (Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_WIN11") != "1")
+        if (!UiFactAttribute.OnActions)
         {
             Skip = "Windows 11 のランナーでだけ動かします。";
         }
@@ -30,9 +31,9 @@ public class Windows11TargetTests
     [Windows11Fact]
     public void Desktop_OpensAtTheWindowSize_AndClosesWithoutFreezing()
     {
-        Assert.True(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         var host = Target.Host(1);
         host.Rdp = new RdpOptions { DesktopWidth = 1280, DesktopHeight = 720 };
+        AssertWindows11();
         RemoteSide.SignOut(host.UserName);
         using var dir = new TempDir();
         using var watch = new FreezeWatch();
@@ -53,6 +54,7 @@ public class Windows11TargetTests
     public void AppOnly_FrameFollows_AndTheSameWindowComesBackAfterDisconnect()
     {
         var host = Target.Host(1, color: "#C0392B");
+        AssertWindows11();
         RemoteSide.SignOut(host.UserName);
         using var dir = new TempDir();
         using var watch = new FreezeWatch();
@@ -101,6 +103,13 @@ public class Windows11TargetTests
         watch.Dispose();
         Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
         RemoteSide.SignOut(host.UserName);
+    }
+
+    /// <summary>接続先 (この PC 自身) が、Windows Server ではなく Windows 11 か。ビルド番号だけでは、Windows Server 2025 と区別できない。</summary>
+    private static void AssertWindows11()
+    {
+        Assert.True(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+        Assert.Equal("Client", Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "InstallationType", null));
     }
 
     private static async Task<RdpSessionControl> ConnectAsync(Howdy app, HostEntry host, RemoteAppEntry? program, bool appOnly)

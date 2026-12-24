@@ -204,7 +204,6 @@ jobs:
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
-          HOWDY_RDP_TEST_WIN11: ${{ matrix.part == 'windows-11' && '1' || '' }}
         run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: What happened

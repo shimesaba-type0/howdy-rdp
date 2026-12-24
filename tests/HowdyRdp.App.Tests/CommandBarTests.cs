@@ -170,8 +170,10 @@ public class CommandBarTests
         // 起動し直しても、オフのまま
         Howdy.Run(dir, async app =>
         {
+            Assert.Equal("", app.Settings.Current.CommandKeyInUse);
             await other.FrontAsync();
             await Keyboard.PressAsync(DefaultKey);
+            await Keyboard.PressAsync(Keys.LWin, Keys.ControlKey, Keys.J);
             await Task.Delay(700);
             Assert.Null(app.CommandBar);
         });

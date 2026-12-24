@@ -291,6 +291,7 @@ public class DesktopConnectionTests
 
             // つながっていないときは選べない (灰色)
             await tree.RightClickAsync(host);
+            await Howdy.Until(() => AppOnlyConnectionTests.OpenMenu("切断") is not null, "メニューが出た状態");
             var menu = AppOnlyConnectionTests.OpenMenu("切断")!;
             Assert.False(menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "切断").Enabled);
             await Keyboard.PressAsync(Keys.Escape);

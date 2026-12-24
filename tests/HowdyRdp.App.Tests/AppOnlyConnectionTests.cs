@@ -150,6 +150,14 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
                 Assert.Equal(0, Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#C0392B")));
             }
 
+            // 重なっていない下の辺には、枠が残っている (枠ごと消えて「上に出ない」のではない)
+            var below = Rectangle.FromLTRB(bounds.Left, Math.Max(bounds.Top, Desktop.BoundsOf(cover).Bottom), bounds.Right, bounds.Bottom);
+            Assert.True(below.Height > 10, "アプリの窓が、重ねた窓の下に全部隠れています。");
+            using (var shot = Desktop.Capture(below))
+            {
+                Assert.True(Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#C0392B")) > 100, "重なっていないところの枠が消えています。");
+            }
+
             // 「常に手前」のアプリの窓でも、枠が見える
             Desktop.SetTopmost(window, true);
             await AssertColoredAsync(window);
