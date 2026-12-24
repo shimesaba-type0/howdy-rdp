@@ -57,4 +57,9 @@
     <ProjectReference Include="..\HowdyRdp.Core\HowdyRdp.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 画面のテストから、画面の部品を見られるようにする -->
+    <InternalsVisibleTo Include="HowdyRdp.App.Tests" />
+  </ItemGroup>
+
 </Project>

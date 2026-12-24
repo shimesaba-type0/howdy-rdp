@@ -142,6 +142,76 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
+  # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
+  # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
+  # (名前を挙げて分けた 3 つを、app-only で除く。それ以外の新しいテストは windows か app-only に入る)。
+  ui-tests:
+    name: ui-tests (${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: windows
+            filter: FullyQualifiedName!~AppOnlyConnectionTests
+          - part: frame
+            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
+          - part: resume
+            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
+          - part: idle
+            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: app-only
+            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild.exe が見つかりません" }
+          & $msbuild tests/HowdyRdp.App.Tests/HowdyRdp.App.Tests.csproj -restore -t:Build -nologo -v:minimal -p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Set up a loopback RDP target
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
+
+      - name: Test (windows and real RDP)
+        env:
+          HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
+          HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
+        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: What happened
+        if: always()
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8 -ErrorAction SilentlyContinue
+          foreach ($log in 'LocalSessionManager', 'RemoteConnectionManager') {
+            Get-WinEvent -LogName "Microsoft-Windows-TerminalServices-$log/Operational" -MaxEvents 60 -ErrorAction SilentlyContinue |
+              Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $log $($_.Id) $(($_.Message -split "`r?`n" | Where-Object { $_ }) -join ' / ')" }
+          }
+
+      # テスト中の画面の写真 (失敗したときに見る)。
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-test-shots-${{ matrix.part }}
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # タグ (v1.0.0 など) のときだけ、GitHub のリリースを作り、zip とチェックサムを Assets に置く。
   # 書き込み権限はこのジョブだけ。リリースは、ランナーにある gh で作る。
   release:
