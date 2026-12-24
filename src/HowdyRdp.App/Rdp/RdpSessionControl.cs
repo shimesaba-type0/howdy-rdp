@@ -37,10 +37,10 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>ServerStartProgram を呼んで、結果を待っているアプリ (呼んだ順)。</summary>
     private readonly Queue<RemoteAppEntry> _launching = new();
 
-    /// <summary>接続先に届いた (アプリを開ける)。</summary>
+#if !NO_RDP_COM
+    /// <summary>今の RDP コントロールが接続先に届いた (アプリを開ける)。</summary>
     private bool _reached;
 
-#if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
 
     /// <summary>接続を始める前から出ていた窓 (警告を探すときに除く)。</summary>
@@ -276,7 +276,6 @@ internal sealed class RdpSessionControl : UserControl
         LastLogonFailure = RdpLogonFailure.None;
         LastExtendedReason = 0;
         IsActive = true;
-        _reached = false;
         _openedApps.Clear();
         _launching.Clear();
         Connecting?.Invoke(this, EventArgs.Empty);
@@ -802,8 +801,10 @@ internal sealed class RdpSessionControl : UserControl
         StopWarningFocus();
         if (_rdp is { } rdp)
         {
+            var reached = _reached;
             _rdp = null;
-            RdpTeardown.Current.Take(rdp);
+            _reached = false;
+            RdpTeardown.Current.Take(rdp, reached);
         }
     }
 #endif

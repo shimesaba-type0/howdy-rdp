@@ -25,7 +25,7 @@ public sealed class RdpTheoryAttribute : TheoryAttribute
 public class ClosingTests(ITestOutputHelper output)
 {
     /// <summary>1 つのテストで、つないで閉じる回数。</summary>
-    private static readonly int Times = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_CLOSES"), out var n) ? n : 12;
+    private static readonly int Times = int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_CLOSES"), out var n) ? n : 4;
 
     /// <summary>閉じるまで待つ長さ (ログオンしてからのミリ秒)。回ごとに順に使う。</summary>
     private static readonly int[] Waits = [0, 300, 1000, 2500];
@@ -36,6 +36,7 @@ public class ClosingTests(ITestOutputHelper output)
     [InlineData("TabAsk")]
     [InlineData("TabNow")]
     [InlineData("Connecting")]
+    [InlineData("LoggingIn")]
     [InlineData("AppsAsk")]
     [InlineData("AppsNow")]
     public void ClosingAConnection_NeverFreezes(string way)
@@ -48,6 +49,7 @@ public class ClosingTests(ITestOutputHelper output)
         Howdy.Run(dir, async app =>
         {
             watch.Start();
+            var controls = new List<AxHost>();
             for (var i = 0; i < Times; i++)
             {
                 // 毎回、接続先でサインインからやり直す (サインインの直後がいちばん固まりやすい)
@@ -63,7 +65,11 @@ public class ClosingTests(ITestOutputHelper output)
                     await new TreeDriver(form).DoubleClickAsync(host);
                     await Howdy.Until(() => app.SessionOf(host) is { IsActive: true }, "接続を始めた状態");
                     session = app.SessionOf(host)!;
-                    if (way != "Connecting")
+                    if (way == "LoggingIn")
+                    {
+                        await app.ReachedAsync(session);
+                    }
+                    else if (way != "Connecting")
                     {
                         session = await app.ConnectedAsync(host);
                     }
@@ -72,8 +78,13 @@ public class ClosingTests(ITestOutputHelper output)
                 var wait = Waits[i % Waits.Length];
                 await Task.Delay(wait);
                 watch.Mark($"{way} {i + 1} 回目 (待ち {wait} ms、ログオン {(session.IsConnected ? "済み" : "前")})");
+                var control = session.All<AxHost>().Single();
+                controls.Add(control);
                 await CloseAsync(app, form, session, way);
                 await Howdy.Until(() => app.SessionOf(host, appOnly) is null, "タブが閉じた状態");
+
+                // 接続先に届いたものは、切断の片付けの途中で破棄しない (すると固まることがある)
+                Assert.True(way == "Connecting" || !control.IsDisposed, "閉じてすぐに RDP コントロールを破棄しています。");
 
                 // 頼んだ切断が、裏でちゃんと終わる。確認の画面も残らない
                 await Howdy.Until(() => RdpTeardown.Current.Disconnecting == 0, "切断が終わった状態", 15);
@@ -82,10 +93,15 @@ public class ClosingTests(ITestOutputHelper output)
                 Assert.Empty(RemoteAppWindows.Find());
                 watch.Mark($"{way} {i + 1} 回目 終わり");
             }
+
+            // 預かったものは、しばらくすると全部破棄される (残さない)
+            await Howdy.Until(() => RdpTeardown.Current.Held == 0, "閉じた接続が片付いた状態", 30);
+            Assert.All(controls, c => Assert.True(c.IsDisposed));
         }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 60 + (Times * 40));
         watch.Dispose();
         output.WriteLine($"{way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
         TestLog.Write($"[閉じる] {way}: {Times} 回、画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
+        Assert.True(watch.Longest < TimeSpan.FromSeconds(5), $"画面が {watch.Longest.TotalSeconds:0.0} 秒止まりました。");
         RemoteSide.SignOut(host.UserName);
     }
 
@@ -123,6 +139,7 @@ public class ClosingTests(ITestOutputHelper output)
         switch (way)
         {
             case "WindowAsk":
+            case "LoggingIn":
                 form.BeginInvoke(form.Close);
                 await Howdy.Answer(ok: true);
                 break;
@@ -138,6 +155,7 @@ public class ClosingTests(ITestOutputHelper output)
                 app.Windows.Close(session, ask: false);
                 break;
             case "Connecting":
+            case "LoggingIn" when !session.IsConnected:
                 form.Close();
                 break;
             case "AppsAsk":

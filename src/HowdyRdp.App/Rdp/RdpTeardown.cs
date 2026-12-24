@@ -20,8 +20,8 @@ namespace HowdyRdp.App.Rdp;
 /// </summary>
 internal sealed class RdpTeardown
 {
-    /// <summary>切断の知らせから破棄までの長さ。片付けはふつう 1 秒もかからない。</summary>
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(int.TryParse(Environment.GetEnvironmentVariable("HOWDY_HOLD_MS"), out var ms) ? ms : 10000);
+    /// <summary>切断の知らせから破棄までの長さ。GitHub の Windows で測ると、1 秒では破棄に数秒かかることがまれにあり、10 秒ではなかった。</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(10);
 
     /// <summary>howdy-rdp を終えるとき、切断の知らせを待つ長さ。</summary>
     private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(5);
@@ -78,7 +78,11 @@ internal sealed class RdpTeardown
     private Form? _holder;
 
     /// <summary>まだつながっていれば切断し、預かって、あとで破棄する。呼んだところはもう rdp に触らない。</summary>
-    public void Take(AxMsRdpClient9NotSafeForScripting rdp)
+    /// <param name="reached">
+    /// 接続先に届いたか (OnConnected)。届く前なら片付けるものがまだないので、切断の知らせのあとすぐ破棄する。
+    /// 接続先の確認の画面 (証明書の警告) は、破棄するまで残るため。
+    /// </param>
+    public void Take(AxMsRdpClient9NotSafeForScripting rdp, bool reached)
     {
         if (rdp.IsDisposed)
         {
@@ -104,7 +108,7 @@ internal sealed class RdpTeardown
 
             disconnected = true;
             Disconnecting--;
-            After(Settle, () => Release(rdp));
+            After(reached ? Settle : TimeSpan.Zero, () => Release(rdp));
             if (Disconnecting == 0)
             {
                 _whenDisconnected?.Invoke();

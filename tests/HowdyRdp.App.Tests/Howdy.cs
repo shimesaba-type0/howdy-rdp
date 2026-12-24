@@ -321,6 +321,31 @@ internal sealed class Howdy
 
     public RdpSessionControl? SessionOf(HostEntry host, bool appOnly = false) => Windows.FindSession(host.Id, appOnly);
 
+    /// <summary>接続先の確認の画面 (証明書を自分で作ったものなので出る) が出ていたら、使う人と同じように「はい」を押す。</summary>
+    private static void AnswerServerWarning(HashSet<IntPtr> answered)
+    {
+        // 出た直後でボタンがまだないこともあるので、押せるまで見に行く
+        foreach (var dialog in Desktop.Dialogs().Where(d => !answered.Contains(d)))
+        {
+            if (Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)"))
+            {
+                answered.Add(dialog);
+                TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → はい");
+            }
+        }
+    }
+
+    /// <summary>接続先に届くのを待つ (ログオンはまだのことが多い)。</summary>
+    public async Task ReachedAsync(RdpSessionControl session)
+    {
+        var answered = new HashSet<IntPtr>();
+        await Until(() =>
+        {
+            AnswerServerWarning(answered);
+            return session.Get<bool>("_reached");
+        }, $"{session.Host.Title} に届いた状態", 60);
+    }
+
     /// <summary>ログオンまで終わるのを待つ。つながらずに終わったら、その理由で失敗にする。</summary>
     public async Task<RdpSessionControl> ConnectedAsync(HostEntry host, bool appOnly = false)
     {
@@ -330,16 +355,7 @@ internal sealed class Howdy
         {
             session = SessionOf(host, appOnly);
 
-            // 接続先の確認の画面 (証明書を自分で作ったものなので出る)。使う人と同じように「はい」を押す
-            // 出た直後でボタンがまだないこともあるので、押せるまで見に行く
-            foreach (var dialog in Desktop.Dialogs().Where(d => !answered.Contains(d)))
-            {
-                if (Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)"))
-                {
-                    answered.Add(dialog);
-                    TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → はい");
-                }
-            }
+            AnswerServerWarning(answered);
 
             if (session is { IsActive: false, LastDisconnectReason: not 0 })
             {
