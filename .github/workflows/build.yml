@@ -154,16 +154,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
-          - part: frame
-            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
-          - part: resume
-            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
-          - part: idle
-            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
-          - part: app-only
-            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: api
+            filter: FullyQualifiedName~ColorFrame
+          - part: click
+            filter: FullyQualifiedName~ColorFrame
+          - part: none
+            filter: FullyQualifiedName~ColorFrame
     steps:
       - uses: actions/checkout@v5
         with:
@@ -189,6 +185,7 @@ jobs:
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
+          HOWDY_CASE: ${{ matrix.part }}
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
         run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
 

@@ -29,6 +29,15 @@ internal static class Desktop
         var screen = control.PointToScreen(at);
         SetCursor(screen);
         await Task.Delay(60);
+
+        // 知らせの行が増えたりして部品が動いたところなら、落ち着くまで追いかける
+        for (var i = 0; i < 20 && control.PointToScreen(at) != screen; i++)
+        {
+            screen = control.PointToScreen(at);
+            SetCursor(screen);
+            await Task.Delay(150);
+        }
+
         var hit = WindowFromPoint(screen);
         if (hit != control.Handle)
         {
