@@ -145,7 +145,7 @@ jobs:
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
-  # (名前を挙げて分けた 3 つを、app-only で除く。それ以外の新しいテストは windows か app-only に入る)。
+  # (名前を挙げて分けた 3 つを app-only で、閉じるテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
   ui-tests:
     name: ui-tests (${{ matrix.part }})
     runs-on: windows-latest
@@ -155,13 +155,15 @@ jobs:
       matrix:
         include:
           - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
+            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume
             filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
           - part: idle
             filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: close
+            filter: FullyQualifiedName~ClosingTests
           - part: app-only
             filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
     steps:

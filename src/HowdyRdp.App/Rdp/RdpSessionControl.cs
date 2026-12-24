@@ -37,10 +37,10 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>ServerStartProgram を呼んで、結果を待っているアプリ (呼んだ順)。</summary>
     private readonly Queue<RemoteAppEntry> _launching = new();
 
-    /// <summary>接続先に届いた (アプリを開ける)。</summary>
+#if !NO_RDP_COM
+    /// <summary>今の RDP コントロールが接続先に届いた (アプリを開ける)。</summary>
     private bool _reached;
 
-#if !NO_RDP_COM
     private AxMsRdpClient9NotSafeForScripting? _rdp;
 
     /// <summary>接続を始める前から出ていた窓 (警告を探すときに除く)。</summary>
@@ -276,7 +276,6 @@ internal sealed class RdpSessionControl : UserControl
         LastLogonFailure = RdpLogonFailure.None;
         LastExtendedReason = 0;
         IsActive = true;
-        _reached = false;
         _openedApps.Clear();
         _launching.Clear();
         Connecting?.Invoke(this, EventArgs.Empty);
@@ -310,7 +309,7 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>
     /// セッションを閉じる。タブやウィンドウを破棄する前に必ず呼ぶ。
     /// 親を Dispose すると、WinForms は中の ActiveX を子のコントロールより先に解放する。
-    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して片づける。
+    /// そのあとで RDP コントロールに触ると COM の例外になるので、先に自分で切断して、親から外しておく。
     /// </summary>
     public void Shutdown()
     {
@@ -794,41 +793,18 @@ internal sealed class RdpSessionControl : UserControl
     }
 
     /// <summary>
-    /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
-    /// すでに解放されていても例外は外に出さない。
+    /// RDP コントロールを切断して手放す。先に _rdp を外すので、このあと届くイベントは無視される。
+    /// すぐに破棄すると howdy-rdp が固まることがあるので、破棄は <see cref="RdpTeardown"/> に任せる。
     /// </summary>
     private void DisposeRdp()
     {
         StopWarningFocus();
-        if (_rdp is null)
+        if (_rdp is { } rdp)
         {
-            return;
-        }
-
-        var rdp = _rdp;
-        _rdp = null;
-
-        if (!rdp.IsDisposed)
-        {
-            try
-            {
-                if (rdp.Connected != 0)
-                {
-                    rdp.Disconnect();
-                }
-            }
-            catch (Exception ex) when (IsComFailure(ex))
-            {
-            }
-        }
-
-        try
-        {
-            Controls.Remove(rdp);
-            rdp.Dispose();
-        }
-        catch (Exception ex) when (IsComFailure(ex))
-        {
+            var reached = _reached;
+            _rdp = null;
+            _reached = false;
+            RdpTeardown.Current.Take(rdp, reached);
         }
     }
 #endif
