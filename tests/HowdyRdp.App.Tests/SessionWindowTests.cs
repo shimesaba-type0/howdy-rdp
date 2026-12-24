@@ -148,11 +148,20 @@ public class SessionWindowTests
             await DesktopConnectionTests.ClickHandleAsync(form, "keys");
             await FormDriver.ChooseAsync("Ctrl + Shift + Esc (タスク マネージャー)");
             await Howdy.Until(() => RemoteSide.ProcessesOf(host.UserName, "Taskmgr").Count > 0, "接続先でタスク マネージャーが動いた状態", 30);
+
+            // Ctrl + Alt + Del の画面は、接続先では LogonUI が出す (サインインの画面と同じなので、先にそれが終わるのを待つ)
+            await Howdy.Until(() => RemoteSide.ProcessesOf(host.UserName, "LogonUI").Count == 0, "接続先でサインインの画面が終わった状態", 30);
             await DesktopConnectionTests.ClickHandleAsync(form, "keys");
             await FormDriver.ChooseAsync("Ctrl + Alt + Del");
             await Howdy.Until(() => RemoteSide.ProcessesOf(host.UserName, "LogonUI").Count > 0, "接続先で Ctrl + Alt + Del の画面が出た状態", 30);
             Desktop.Shot("キー-CtrlAltDel");
-            await Keyboard.PressAsync(Keys.Escape);
+            for (var i = 0; i < 20 && RemoteSide.ProcessesOf(host.UserName, "LogonUI").Count > 0; i++)
+            {
+                // 出てすぐは、まだキーを受け取らないことがある
+                await Keyboard.PressAsync(Keys.Escape);
+                await Task.Delay(1000);
+            }
+
             await Howdy.Until(() => RemoteSide.ProcessesOf(host.UserName, "LogonUI").Count == 0, "接続先で Ctrl + Alt + Del の画面が閉じた状態", 30);
 
             // ウィンドウの大きさを変えると、接続先の画面もその大きさになる (つなぎ直さない)
@@ -214,7 +223,7 @@ public class SessionWindowTests
             Assert.False(session.IsActive);
 
             // 再接続で、同じタブにつながる
-            await Desktop.ClickAsync(session.Get<Button>("_reconnectButton"));
+            await ReconnectAsync(session);
             Assert.Same(session, await app.ConnectedAsync(host));
             Assert.True(RemoteSide.Find(host.UserName) is { Active: true });
 
@@ -262,7 +271,7 @@ public class SessionWindowTests
             Assert.Equal("再接続", session.Get<Button>("_reconnectButton").Text);
             Assert.False(session.Get<Button>("_editButton").Visible);
             await Howdy.Until(() => detail.Detail is { Connected: false }, "詳細の接続中が消えた状態");
-            await Desktop.ClickAsync(session.Get<Button>("_reconnectButton"));
+            await ReconnectAsync(session);
             Assert.Same(session, await app.ConnectedAsync(host));
 
             // 起きた順にログに残る
@@ -276,6 +285,14 @@ public class SessionWindowTests
                 events);
         }, hosts => hosts.Upsert(host));
         RemoteSide.SignOut(host.UserName);
+    }
+
+    /// <summary>タブの「再接続」を押して、新しい接続が始まるのを待つ。</summary>
+    private static async Task ReconnectAsync(RdpSessionControl session)
+    {
+        var before = session.ConnectionId;
+        await Desktop.ClickAsync(session.Get<Button>("_reconnectButton"));
+        await Howdy.Until(() => session.ConnectionId != before && session.IsActive, "新しい接続が始まった状態");
     }
 
     /// <summary>リモートの画面の幅は偶数にする決まり。</summary>

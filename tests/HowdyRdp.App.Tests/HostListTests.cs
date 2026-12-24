@@ -221,7 +221,7 @@ public class HostListTests
             // 並べた順に、詳細のボタンになる
             Assert.Equal([name, "mail"], app.Hosts.Find(_loose.Id)!.Apps.Select(a => a.Title));
             var buttons = app.Main.All<HostDetailPanel>().Single().Part("DetailBody").Get<List<Button>>("_appButtons");
-            Assert.Contains(buttons, b => b.Visible && b.Text == "▶ mail");
+            Assert.Equal([$"▶ {name}", "▶ mail"], buttons.Where(b => b.Visible && b.Tag is RemoteAppEntry).Select(b => b.Text));
             Desktop.Shot("一覧-アプリのボタン");
         }, Seed);
     }
