@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using HowdyRdp.Core.Models;
 
 namespace HowdyRdp.App.Forms;
@@ -29,7 +30,7 @@ internal sealed class HotKeyBox : TextBox
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        var key = new HotKey(keyData.HasFlag(Keys.Control), keyData.HasFlag(Keys.Alt), keyData.HasFlag(Keys.Shift), (int)(keyData & Keys.KeyCode));
+        var key = new HotKey(IsWinDown(), keyData.HasFlag(Keys.Control), keyData.HasFlag(Keys.Alt), keyData.HasFlag(Keys.Shift), (int)(keyData & Keys.KeyCode));
         if (key.IsValid)
         {
             Value = key;
@@ -38,4 +39,10 @@ internal sealed class HotKeyBox : TextBox
 
         return base.ProcessCmdKey(ref msg, keyData);
     }
+
+    /// <summary>Win キーを押しているか (WinForms の修飾キーには入っていないので、自分で見る)。</summary>
+    private static bool IsWinDown() => GetKeyState((int)Keys.LWin) < 0 || GetKeyState((int)Keys.RWin) < 0;
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern short GetKeyState(int nVirtKey);
 }

@@ -17,7 +17,7 @@ public class BackupKindTests
         DefaultRdp = new RdpOptions { DesktopWidth = 1600, DesktopHeight = 900, RedirectClipboard = false },
         Log = new LogSettings { Enabled = true, Directory = @"D:\example-logs", FileNameFormat = "&h-%Y-%m.jsonl" },
         PreferHelloAtUnlock = true,
-        CommandKey = "Ctrl+Alt+K",
+        CommandHotKey = "Ctrl+Alt+K",
         MainWindow = new WindowPlacement { X = 10, Y = 20, Width = 800, Height = 600 },
     };
 
@@ -115,7 +115,7 @@ public class BackupKindTests
         Assert.Equal(@"D:\example-logs", target.Log.Directory);
         Assert.Equal("&h-%Y-%m.jsonl", target.Log.FileNameFormat);
         Assert.True(target.PreferHelloAtUnlock);
-        Assert.Equal("Ctrl+Alt+K", target.CommandKey);
+        Assert.Equal("Ctrl+Alt+K", target.CommandKeyInUse);
         Assert.Equal(1, target.MainWindow!.X); // ウィンドウの位置はこの PC のまま
     }
 
@@ -123,9 +123,25 @@ public class BackupKindTests
     [Fact]
     public void OldBackupWithoutCommandKey_KeepsCurrentKey()
     {
-        var target = new AppSettings { CommandKey = "Ctrl+Alt+K" };
+        var target = new AppSettings { CommandHotKey = "Ctrl+Alt+K" };
         new BackupSettings().ApplyTo(target, _ => true);
-        Assert.Equal("Ctrl+Alt+K", target.CommandKey);
+        Assert.Equal("Ctrl+Alt+K", target.CommandKeyInUse);
+
+        // 1.1.0-dev.127 は、選んでいなくても既定のキーを書いていた
+        new BackupSettings { CommandKey = "Ctrl+Shift+Space" }.ApplyTo(target, _ => true);
+        Assert.Equal("Ctrl+Alt+K", target.CommandKeyInUse);
+        new BackupSettings { CommandKey = "Ctrl+Alt+J" }.ApplyTo(target, _ => true);
+        Assert.Equal("Ctrl+Alt+J", target.CommandKeyInUse);
+    }
+
+    /// <summary>既定のキーのまま取ったバックアップを戻すと、既定のキーになる。</summary>
+    [Fact]
+    public void BackupWithDefaultCommandKey_RestoresDefault()
+    {
+        var target = new AppSettings { CommandHotKey = "" };
+        BackupSettings.From(new AppSettings(), HostListLockKind.None).ApplyTo(target, _ => true);
+        Assert.Equal("Ctrl+Alt+G", target.CommandKeyInUse);
+        Assert.Null(target.CommandHotKey);
     }
 
     [Fact]
