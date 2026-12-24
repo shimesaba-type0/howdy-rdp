@@ -19,6 +19,15 @@ internal static class Desktop
     {
         await FrontAsync(control);
 
+        // 入りきらずにスクロールする画面なら、使う人と同じように、見えるところまでスクロールしてから
+        for (var parent = control.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is ScrollableControl { AutoScroll: true } scroll)
+            {
+                scroll.ScrollControlIntoView(control);
+            }
+        }
+
         // 前のクリックとつながって、ダブルクリックと見なされないように
         var wait = _lastClick + BetweenClicks - DateTime.UtcNow;
         if (wait > TimeSpan.Zero)
@@ -69,6 +78,17 @@ internal static class Desktop
         return ClickAsync(strip, new Point(item.Bounds.Left + (item.Bounds.Width / 2), item.Bounds.Top + (item.Bounds.Height / 2)));
     }
 
+    /// <summary>画面のその点を押す (リモートの画面のように、中が別のところで動いている部品に使う)。</summary>
+    public static async Task ClickScreenAsync(Point screen)
+    {
+        SetCursor(screen);
+        await Task.Delay(100);
+        Send(MouseLeftDown);
+        Send(MouseLeftUp);
+        _lastClick = DateTime.UtcNow;
+        await Task.Delay(300);
+    }
+
     /// <summary>画面の点から点へ、左ボタンを押したまま動かす。</summary>
     public static async Task DragAsync(Point from, Point to, int steps = 30, int stepMs = 15)
     {
@@ -103,6 +123,19 @@ internal static class Desktop
         keybd_event(0x12, 0, 2, IntPtr.Zero);
         SetForegroundWindow(top);
         await Task.Delay(150);
+    }
+
+    /// <summary>いま前にいる窓 (ほかのアプリのものも)。</summary>
+    public static IntPtr Foreground => GetForegroundWindow();
+
+    /// <summary>いまキーの入力先になっている部品の種類 (ほかのアプリのものも)。</summary>
+    public static string FocusedClass
+    {
+        get
+        {
+            var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+            return GetGUIThreadInfo(0, ref info) && info.Focus != IntPtr.Zero ? ClassOf(info.Focus) : "";
+        }
     }
 
     public static bool IsFront(Form form) => GetForegroundWindow() == form.Handle;
@@ -231,6 +264,25 @@ internal static class Desktop
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
     }
 
+    /// <summary>PC をロックしたときに Windows から届く知らせを、このプロセスに送る (本当にロックすると、テストも動かせなくなるため)。</summary>
+    public static void TellPcLocked()
+    {
+        // .NET の SystemEvents が、知らせを受けるために持っている見えない窓
+        var sent = 0;
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == (uint)Environment.ProcessId && ClassOf(hwnd).StartsWith(".NET-BroadcastEventWindow", StringComparison.Ordinal))
+            {
+                PostMessage(hwnd, 0x02B1, 7, IntPtr.Zero); // WM_WTSSESSION_CHANGE、WTS_SESSION_LOCK
+                sent++;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(sent > 0, "知らせを受ける窓が見つかりません。");
+    }
+
     public static string Describe(IntPtr hwnd) => $"{ClassOf(hwnd)}「{Title(hwnd)}」";
 
     public static string Title(IntPtr hwnd)
@@ -259,6 +311,12 @@ internal static class Desktop
         SetForegroundWindow(hwnd);
     }
 
+    /// <summary>窓を動かす (大きさと前後はそのまま)。</summary>
+    public static void Move(IntPtr hwnd, Point to) => SetWindowPos(hwnd, IntPtr.Zero, to.X, to.Y, 0, 0, 0x0001 | 0x0004 | 0x0010);
+
+    /// <summary>「常に手前に表示」にする・やめる。</summary>
+    public static void SetTopmost(IntPtr hwnd, bool topmost) => SetWindowPos(hwnd, topmost ? -1 : -2, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+
     private static void SetCursor(Point p) => SetCursorPos(p.X, p.Y);
 
     private static void Send(uint flags) => mouse_event(flags, 0, 0, 0, IntPtr.Zero);
@@ -282,6 +340,26 @@ internal static class Desktop
         public int Right;
         public int Bottom;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GuiThreadInfo
+    {
+        public int Size;
+        public int Flags;
+        public IntPtr Active;
+        public IntPtr Focus;
+        public IntPtr Capture;
+        public IntPtr MenuOwner;
+        public IntPtr MoveSize;
+        public IntPtr Caret;
+        public Rect CaretRect;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);

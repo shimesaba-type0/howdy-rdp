@@ -124,6 +124,50 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     }
 
     [RdpFact]
+    public void ColorFrame_StaysUnderOtherWindows_AndShowsOnATopmostWindow()
+    {
+        var host = Target.Host(1, color: "#C0392B");
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        using var other = new OtherApp();
+        Howdy.Run(dir, async app =>
+        {
+            var session = await OpenAppAsync(app, host);
+            var window = RemoteAppWindows.Find()[0];
+            Desktop.Front(window);
+            await AssertColoredAsync(window);
+
+            // ほかのアプリの窓を前に出してアプリの窓に重ねると、枠はその窓の上には出ない
+            var cover = await other.FrontAsync();
+            var bounds = Desktop.BoundsOf(window);
+            Desktop.Move(cover, new Point(bounds.Left - 40, bounds.Top - 40));
+            await Task.Delay(1000);
+            Desktop.Shot("03-ほかの窓を重ねた枠");
+            var overlap = Rectangle.Intersect(bounds, Rectangle.Inflate(Desktop.BoundsOf(cover), -12, -12));
+            Assert.True(overlap.Width > 50 && overlap.Height > 50, $"窓が重なっていません ({bounds} と {Desktop.BoundsOf(cover)})。");
+            using (var shot = Desktop.Capture(overlap))
+            {
+                Assert.Equal(0, Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#C0392B")));
+            }
+
+            // 重なっていない下の辺には、枠が残っている (枠ごと消えて「上に出ない」のではない)
+            var below = Rectangle.FromLTRB(bounds.Left, Math.Max(bounds.Top, Desktop.BoundsOf(cover).Bottom), bounds.Right, bounds.Bottom);
+            Assert.True(below.Height > 10, "アプリの窓が、重ねた窓の下に全部隠れています。");
+            using (var shot = Desktop.Capture(below))
+            {
+                Assert.True(Desktop.Count(shot, new Rectangle(Point.Empty, shot.Size), ColorTranslator.FromHtml("#C0392B")) > 100, "重なっていないところの枠が消えています。");
+            }
+
+            // 「常に手前」のアプリの窓でも、枠が見える
+            Desktop.SetTopmost(window, true);
+            await AssertColoredAsync(window);
+            Desktop.SetTopmost(window, false);
+            await DisconnectAsync(session);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+        RemoteSide.SignOut(host.UserName);
+    }
+
+    [RdpFact]
     public void SignOut_TellsHowToKeepTheApps_AndCancelKeepsThem()
     {
         var host = Target.Host(1);
@@ -152,10 +196,41 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         }, hosts => hosts.Upsert(host), Passwords(host));
     }
 
+    /// <summary>コマンドの logout は、必ず確かめてから、接続先でほんとうにサインアウトする。</summary>
+    [RdpFact]
+    public void TypedLogout_AsksForCtrlEnter_ThenSignsOutOnTheTarget()
+    {
+        var host = Target.Host(1);
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var session = await OpenAppAsync(app, host);
+            await app.ClickToolAsync("コマンド");
+            var bar = await app.CommandBarAsync();
+            await Keyboard.TypeAsync($"logout {host.Title}");
+            await Keyboard.PressAsync(Keys.Enter);
+            Desktop.Shot("コマンド-サインアウトの確かめ");
+
+            // Enter だけでは実行しない。Esc でやめられる
+            await Keyboard.PressAsync(Keys.Enter);
+            await Task.Delay(2000);
+            Assert.True(session.IsConnected);
+            Assert.Same(bar, app.CommandBar);
+            await Keyboard.PressAsync(Keys.Escape);
+            Assert.Same(bar, app.CommandBar);
+
+            await Keyboard.PressAsync(Keys.Enter);
+            await Keyboard.PressAsync(Keys.ControlKey, Keys.Enter);
+            await Howdy.Until(() => RemoteSide.Find(host.UserName) is null, "接続先のセッションが終わった状態", 60);
+            await Howdy.Until(() => !session.IsConnected, "howdy-rdp も切断になった状態", 20);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+    }
+
     private static Dictionary<Guid, string> Passwords(HostEntry host) => new() { [host.Id] = Target.Password };
 
     /// <summary>ツリーの右クリックの「アプリだけ接続」から、アプリを 1 つ開く。</summary>
-    private static async Task<RdpSessionControl> OpenAppAsync(Howdy app, HostEntry host)
+    internal static async Task<RdpSessionControl> OpenAppAsync(Howdy app, HostEntry host)
     {
         await PickFromTreeMenuAsync(app, host, host.Apps[0].Title);
         var session = await app.ConnectedAsync(host, appOnly: true);
@@ -173,7 +248,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         await Howdy.Until(() => RemoteAppWindows.Find().Count == 0, "手元のアプリの窓が消えた状態", 20);
     }
 
-    private static Task ConnectWithoutAppAsync(Howdy app, HostEntry host) => PickFromTreeMenuAsync(app, host, "アプリを選ばずに接続");
+    internal static Task ConnectWithoutAppAsync(Howdy app, HostEntry host) => PickFromTreeMenuAsync(app, host, "アプリを選ばずに接続");
 
     private static async Task PickFromTreeMenuAsync(Howdy app, HostEntry host, string item)
     {
@@ -217,13 +292,13 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
     }
 
     /// <summary>今出ている右クリックのメニュー。</summary>
-    private static ContextMenuStrip? OpenMenu(string withItem) => Desktop.Windows()
+    internal static ContextMenuStrip? OpenMenu(string withItem) => Desktop.Windows()
         .Select(Control.FromHandle)
         .OfType<ContextMenuStrip>()
         .FirstOrDefault(m => m.Items.Cast<ToolStripItem>().Any(i => i.Text == withItem));
 
     /// <summary>枠が窓とずれていた時間のうち、いちばん長く続いたもの。</summary>
-    private static (int Samples, int Moves, TimeSpan Longest) Measure(IntPtr window, IntPtr frame, CancellationToken stop)
+    internal static (int Samples, int Moves, TimeSpan Longest) Measure(IntPtr window, IntPtr frame, CancellationToken stop)
     {
         var samples = 0;
         var moves = 0;

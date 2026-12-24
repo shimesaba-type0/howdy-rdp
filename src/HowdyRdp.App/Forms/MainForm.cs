@@ -31,7 +31,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly Panel _listPanel = new() { Dock = DockStyle.Fill };
     private HostListHeader? _header;
     private readonly ToolStripMenuItem _moveMenu = new("グループへ移す");
-    private readonly ToolStripTextBox _search = new() { Width = 230 };
+    private readonly ToolStripTextBox _search = new();
     private readonly ToolStripStatusLabel _lockChip = Chip();
     private readonly ToolStripStatusLabel _helloChip = Chip();
     private readonly ToolStripStatusLabel _vaultChip = Chip();
@@ -98,8 +98,6 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         Text = $"{Ui.AppName} {Ui.AppVersion} - ホスト一覧 (すりガラスの試作)";
         Ui.SetAppIcon(this);
-        Size = new Size(1100, 600);
-        MinimumSize = new Size(LogicalToDeviceUnits(720), LogicalToDeviceUnits(400));
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         RestorePlacement();
@@ -131,7 +129,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         // 接続中の「何分」を進める
         _clock.Tick += (_, _) => _detail.RefreshTime();
         _clock.Start();
-        DpiChanged += (_, _) => BeginInvoke(() => RefreshList());
+        DpiChanged += (_, _) => BeginInvoke(() =>
+        {
+            ScaleLimits();
+            RefreshList();
+        });
 
         // PC をロックしたら、Hello の省略に使っている鍵をメモリから消す
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -145,6 +147,32 @@ internal sealed class MainForm : Form, IConnectPrompts
         Margin = new Padding(2, 3, 2, 2),
         Padding = new Padding(4, 0, 4, 0),
     };
+
+    /// <summary>大きさは、ウィンドウを出す画面の拡大率が分かってから決める (メインの画面とは違うことがある)。</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        ScaleLimits();
+        if (StartPosition != FormStartPosition.Manual)
+        {
+            // 前回の場所がない (初めて開いた) とき
+            var area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(LogicalToDeviceUnits(1100), area.Width), Math.Min(LogicalToDeviceUnits(600), area.Height));
+            Location = new Point(area.Left + ((area.Width - Width) / 2), area.Top + ((area.Height - Height) / 2));
+        }
+
+        _detail.Width = LogicalToDeviceUnits(_list.Columns.DetailWidth);
+        _search.Width = LogicalToDeviceUnits(230);
+        base.OnLoad(e);
+    }
+
+    private void ScaleLimits()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        MinimumSize = new Size(Math.Min(LogicalToDeviceUnits(720), area.Width), Math.Min(LogicalToDeviceUnits(400), area.Height));
+        _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
+        _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
+        _splitter.MinExtra = LogicalToDeviceUnits(320);
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -171,8 +199,9 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        // 聞くのは、使う人が閉じたときだけ。Windows の終了やサインアウト、タスク マネージャーからの終了では聞かない (聞くと、そこで止まる)
         var active = _windows.Sessions.Count(s => s.IsConnected);
-        if (active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
+        if (e.CloseReason == CloseReason.UserClosing && active > 0 && !Ui.Confirm(this, $"接続中のセッションが {active} 件あります。すべて切断して終了しますか?"))
         {
             e.Cancel = true;
             return;
@@ -196,13 +225,9 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private void BuildList()
     {
-        // 列の幅と詳細の幅は、前回ドラッグで変えたもの (なければ既定)
+        // 列の幅と詳細の幅は、前回ドラッグで変えたもの (なければ既定)。詳細の幅は OnLoad で合わせる
         var layout = (_settings.Current.MainList ?? new ListLayout()).Clone().Normalize();
         _list.Columns = layout;
-        _detail.Width = LogicalToDeviceUnits(layout.DetailWidth);
-        _detail.MinimumSize = new Size(LogicalToDeviceUnits(ListLayout.MinDetail), 0);
-        _splitter.MinSize = LogicalToDeviceUnits(ListLayout.MinDetail);
-        _splitter.MinExtra = LogicalToDeviceUnits(320);
         _splitter.SplitterMoved += (_, _) => SaveListLayout();
         _header = new HostListHeader(_list);
         _header.ColumnsChanged += (_, _) => SaveListLayout();
@@ -1125,6 +1150,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         {
             UpdateStatus($"{host.Title}: パスワードを取り出しています…");
             prep = await _connect.PrepareAsync(host, this);
+            if (IsDisposed)
+            {
+                return false; // Windows Hello を待つ間に終了した
+            }
+
             ShowSaveResult(prep.Save);
 
             if (prep.Status == ConnectPreparationStatus.Failed)

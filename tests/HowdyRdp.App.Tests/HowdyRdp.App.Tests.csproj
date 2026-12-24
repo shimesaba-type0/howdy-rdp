@@ -11,6 +11,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <!-- Main は QuitProgram.cs (howdy-rdp を終了するテストが、この exe を別のプロセスで動かす) -->
+    <OutputType>WinExe</OutputType>
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>

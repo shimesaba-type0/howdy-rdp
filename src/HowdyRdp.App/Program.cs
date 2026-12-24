@@ -45,7 +45,7 @@ internal static class Program
 
         try
         {
-            Application.Run(new MainForm(hosts, settings, vault, sources, log, hostLockKeys));
+            Application.Run(new MainContext(new MainForm(hosts, settings, vault, sources, log, hostLockKeys)));
         }
         finally
         {

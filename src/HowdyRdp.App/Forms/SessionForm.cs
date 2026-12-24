@@ -274,7 +274,7 @@ internal sealed class SessionForm : Form
     {
         _overlay.Dispose();
 
-        // RDP コントロールを先に切断・破棄してから、タブを破棄する
+        // RDP コントロールを先に切断して手放してから、タブを破棄する
         foreach (var session in Sessions.ToList())
         {
             session.Shutdown();
@@ -404,7 +404,7 @@ internal sealed class SessionForm : Form
             return;
         }
 
-        // RDP コントロールを先に切断・破棄してから、タブを破棄する
+        // RDP コントロールを先に切断して手放してから、タブを破棄する
         session?.Shutdown();
         _tabs.TabPages.Remove(page);
         page.Dispose();

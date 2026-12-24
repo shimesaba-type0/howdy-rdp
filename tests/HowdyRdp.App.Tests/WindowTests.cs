@@ -94,6 +94,18 @@ public class WindowTests
             Assert.Equal("file-01", titles[file]);
             Assert.Equal("takumi", users[file]);
 
+            // ユーザー名はホスト名より薄い灰色 (#6B7280)。画面に出ている、いちばん濃い点で比べる
+            using (var shot = Desktop.Capture(tree.Canvas))
+            {
+                var row = tree.RectOf(file);
+                int S(int v) => tree.Canvas.LogicalToDeviceUnits(v);
+                var left = tree.Canvas.Ask<int>("TextLeft", file);
+                var title = Darkest(shot, new Rectangle(left, row.Top + S(4), S(40), S(14)));
+                var user = Darkest(shot, new Rectangle(left, row.Top + S(21), S(40), S(12)));
+                Assert.True(title < 0x50, $"ホスト名の濃さ: {title}");
+                Assert.InRange(user, 0x60, 0x90);
+            }
+
             // マウスを乗せると、省略していない名前とユーザー名が出る
             var rect = tree.RectOf(rows[0]);
             Cursor.Position = tree.Canvas.PointToScreen(new Point(rect.Width / 2, rect.Top + (rect.Height / 2)));
@@ -189,7 +201,7 @@ public class WindowTests
             var groups = await Howdy.FormOf<GroupsForm>();
             var list = groups.All<ListView>().Single();
             Assert.Equal("全体の既定値", RdpColumn(list, "九州"));
-            await SelectGroupAsync(list, "九州");
+            await list.SelectAsync("九州");
             await Desktop.ClickAsync(ButtonOf(groups, "接続の設定…"));
 
             var edit = await Howdy.FormOf<GroupRdpForm>();
@@ -248,18 +260,25 @@ public class WindowTests
         }, Seed);
     }
 
+    /// <summary>いちばん濃い点の明るさ (0 が黒、255 が白)。</summary>
+    private static int Darkest(Bitmap shot, Rectangle area)
+    {
+        var darkest = 255;
+        for (var y = area.Top; y < area.Bottom; y++)
+        {
+            for (var x = area.Left; x < area.Right; x++)
+            {
+                var c = shot.GetPixel(x, y);
+                darkest = Math.Min(darkest, (c.R + c.G + c.B) / 3);
+            }
+        }
+
+        return darkest;
+    }
+
     private static Button ButtonOf(Form form, string text) => form.All<Button>().Single(b => b.Text == text);
 
-    private static ListViewItem ItemOf(ListView list, string group) => list.Items.Cast<ListViewItem>().Single(i => i.Text.EndsWith(group, StringComparison.Ordinal));
-
-    private static string RdpColumn(ListView list, string group) => ItemOf(list, group).SubItems[2].Text;
-
-    private static async Task SelectGroupAsync(ListView list, string group)
-    {
-        var rect = ItemOf(list, group).Bounds;
-        await Desktop.ClickAsync(list, new Point(rect.Left + 60, rect.Top + (rect.Height / 2)));
-        Assert.True(ItemOf(list, group).Selected);
-    }
+    private static string RdpColumn(ListView list, string group) => list.ItemOf(group).SubItems[2].Text;
 
     /// <summary>詳細の、描く部品が持っている文字。</summary>
     private static string DetailText(Howdy app) => app.Main.All<HostDetailPanel>().Single().Part("DetailBody").Get<HostDetail>("_detail").RdpText;

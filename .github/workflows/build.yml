@@ -109,6 +109,26 @@ jobs:
           Get-ChildItem publish | Format-Table Name, Length
           (Get-Item publish\howdy-rdp.exe).VersionInfo | Format-List FileVersion, ProductVersion
 
+      # 発行した 1 つの exe が、ほんとうに起動して閉じられるか (テストは別にビルドしたものを動かすので、ここで一度だけ確かめる)。
+      - name: Start the published exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Start-Process publish\howdy-rdp.exe -PassThru
+          $expected = "howdy-rdp $env:APP_VERSION - ホスト一覧"
+          $deadline = (Get-Date).AddSeconds(60)
+          while ($app.MainWindowTitle -ne $expected) {
+            if ($app.HasExited) { throw "起動してすぐ終わりました (コード $($app.ExitCode))" }
+            if ((Get-Date) -gt $deadline) { throw "ホスト一覧が出ません (今の窓: '$($app.MainWindowTitle)')" }
+            Start-Sleep -Milliseconds 500
+            $app.Refresh()
+          }
+          "起動した: $($app.MainWindowTitle)"
+          if (-not $app.CloseMainWindow()) { throw '閉じられません' }
+          if (-not $app.WaitForExit(30000)) { throw '閉じても終わりません' }
+          if ($app.ExitCode -ne 0) { throw "終了コードが $($app.ExitCode) でした" }
+          '閉じると終わった'
+
       # 配る形: howdy-rdp-<版>-win-x64.zip (中身は howdy-rdp.exe・LICENSE・README.md)。
       # SHA256SUMS.txt は zip に対して取る。
       - name: Package (zip) and checksum
@@ -158,25 +178,39 @@ jobs:
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
-  # (名前を挙げて分けた 3 つを、app-only で除く。それ以外の新しいテストは windows か app-only に入る)。
+  # (名前を挙げて分けた 3 つを app-only で、閉じるテスト・Windows 11 のテスト・ホスト一覧・設定・画面の大きさ・セッションのウィンドウのテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
   ui-tests:
     name: ui-tests (${{ matrix.part }})
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os || 'windows-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests
+            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~SessionWindowTests
+          - part: screens
+            filter: FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~DialogSizeTests
+          - part: session-window
+            filter: FullyQualifiedName~SessionWindowTests
+          # 画面の拡大率 150% (ノート PC でよくある)。接続しない画面のテストをもう一度。
+          - part: scale-150
+            scale: 150
+            filter: FullyQualifiedName~DialogSizeTests|FullyQualifiedName~App.Tests.WindowTests|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume
             filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
           - part: idle
             filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: close
+            filter: FullyQualifiedName~ClosingTests
           - part: app-only
             filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+          # windows-latest の中身は Windows Server なので、Windows 11 が接続先のときだけは、Windows 11 のランナー (ARM 版しかない) で試す。
+          - part: windows-11
+            os: windows-11-arm
+            filter: FullyQualifiedName~Windows11TargetTests
     steps:
       - uses: actions/checkout@v5
         with:
@@ -185,6 +219,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+          architecture: x64 # ARM 版の Windows でも、製品と同じ x64 で動かす
 
       - name: Build
         shell: pwsh
@@ -198,6 +233,18 @@ jobs:
       - name: Set up a loopback RDP target
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
+
+      - name: Set the display scale
+        if: matrix.scale
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/set-scale.ps1 -Percent ${{ matrix.scale }}
+
+      # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
+      # (サインアウトではないので、このジョブは動き続ける)。
+      - name: Disconnect the console (Windows 11)
+        if: matrix.part == 'windows-11'
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/disconnect-console.ps1
 
       - name: Test (windows and real RDP)
         env:

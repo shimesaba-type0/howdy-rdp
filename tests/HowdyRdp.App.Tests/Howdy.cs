@@ -24,8 +24,10 @@ internal sealed class Howdy
     private static bool _initialized;
     private static string? _stuck;
 
-    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings)
+    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings, BuiltInVault vault, TestKeys keys)
     {
+        Vault = vault;
+        Keys = keys;
         Main = main;
         Hosts = hosts;
         Settings = settings;
@@ -39,6 +41,14 @@ internal sealed class Howdy
     public SettingsRepository Settings { get; }
 
     public SessionWindows Windows { get; }
+
+    public BuiltInVault Vault { get; }
+
+    /// <summary>Windows Hello の代わり (接続のパスワード用)。</summary>
+    public TestKeys Keys { get; }
+
+    /// <summary>Windows Hello の代わり (起動時のロック用。製品でも、パスワードとは別の鍵)。</summary>
+    public IVaultKeyProvider LockKeys => Main.Get<IVaultKeyProvider>("_hostLockKeys");
 
     /// <summary>
     /// howdy-rdp を起動して test を画面のスレッドで動かし、終わったら閉じる。
@@ -93,6 +103,17 @@ internal sealed class Howdy
                         errors.Enqueue(ex);
                     }
 
+                    // 閉じた接続の片付けが終わるまで待つ (製品は片付けを待たずにプロセスを終えるが、ここでは次のテストが続くため)
+                    TestLog.Write($"{name}: 片付けを待つ (残り {RdpTeardown.Current.Held})");
+                    try
+                    {
+                        await Until(() => RdpTeardown.Current.Held == 0, "閉じた接続が片付いた状態", 30);
+                    }
+                    catch (TimeoutException ex)
+                    {
+                        errors.Enqueue(ex);
+                    }
+
                     TestLog.Write($"{name}: 終わり");
                     context.ExitThread();
                 }
@@ -117,6 +138,31 @@ internal sealed class Howdy
         }
     }
 
+    /// <summary>
+    /// 製品と同じ終わり方 (<see cref="MainContext"/>) で動かす。終わるとこのプロセスも終わるので、別のプロセスから呼ぶ (<see cref="QuitProgram"/>)。
+    /// </summary>
+    public static void RunUntilQuit(TempDir dir, Func<Howdy, Task> test, Action<HostRepository> seed, IReadOnlyDictionary<Guid, string> passwords)
+    {
+        Initialize();
+        var app = Create(dir, seed, Task.Run(() => CreateVaultAsync(dir, passwords)).GetAwaiter().GetResult());
+        app.Main.Shown += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(300);
+                await test(app);
+            }
+            catch (Exception ex)
+            {
+                TestLog.Write($"終了のテスト: 失敗 {ex.Message}");
+                Desktop.Shot("失敗-終了");
+                Console.Error.WriteLine(ex);
+                Environment.Exit(2);
+            }
+        };
+        Application.Run(new MainContext(app.Main));
+    }
+
     private static void Initialize()
     {
         lock (InitLock)
@@ -134,24 +180,43 @@ internal sealed class Howdy
         }
     }
 
-    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
+    /// <summary>パスワードを入れた内蔵の保存先を作る。</summary>
+    private static async Task<(BuiltInVault Vault, TestKeys Keys)> CreateVaultAsync(TempDir dir, IReadOnlyDictionary<Guid, string>? passwords)
     {
-        var settings = new SettingsRepository(dir.Paths);
-        var hosts = new HostRepository(dir.Paths);
-        seed?.Invoke(hosts);
-        var keys = new FakeKeyProvider();
+        var keys = new TestKeys();
         var vault = new BuiltInVault(dir.Paths, keys);
         foreach (var (id, password) in passwords ?? new Dictionary<Guid, string>())
         {
             await vault.SetPasswordAsync(id, password);
         }
 
+        return (vault, keys);
+    }
+
+    /// <summary>製品の Main と同じ組み立てで、ホスト一覧を作る (まだ出さない)。</summary>
+    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, (BuiltInVault Vault, TestKeys Keys) stored)
+    {
+        var (vault, keys) = stored;
+        var settings = new SettingsRepository(dir.Paths);
+        var hosts = new HostRepository(dir.Paths);
+        seed?.Invoke(hosts);
         var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource()]);
         var log = new ConnectionLog(dir.Paths, settings.Current.Log, Ui.BuildVersion);
-        var main = new MainForm(hosts, settings, vault, sources, log, new FakeKeyProvider());
+        var main = new MainForm(hosts, settings, vault, sources, log, new TestKeys());
+        return new Howdy(main, hosts, settings, vault, keys);
+    }
+
+    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
+    {
+        var app = Create(dir, seed, await CreateVaultAsync(dir, passwords));
+        var main = app.Main;
         main.Show();
+        if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))
+        {
+            Assert.Equal(scale * 96 / 100, main.DeviceDpi); // 拡大率を変えて試しているつもりが、変わっていないことのないように
+        }
+
         await Task.Delay(300);
-        var app = new Howdy(main, hosts, settings);
         await test(app);
 
         // 最後まで動いたら、製品と同じ閉じ方で閉じる (確認の画面が出ないよう、セッションは先に閉じる)
@@ -162,18 +227,8 @@ internal sealed class Howdy
     }
 
     /// <summary>失敗したときも、出たままの確認の画面や窓を残さない (残すと、次のテストのじゃまになる)。</summary>
-    /// <remarks>
-    /// 先に howdy-rdp の窓を前に出す。リモートのアプリの窓が前にあるまま、確認の画面を通さずに閉じると、
-    /// RDP コントロールの片付けが戻ってこない (使う人は「切断」や確認の OK を押すので、いつも howdy-rdp が前にある)。
-    /// </remarks>
     private static async Task CloseEverythingAsync()
     {
-        if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is { } main)
-        {
-            await Desktop.FrontAsync(main);
-            await Task.Delay(300);
-        }
-
         for (var i = 0; i < 20 && (Desktop.Dialogs().Count > 0 || Application.OpenForms.Count > 0); i++)
         {
             foreach (var dialog in Desktop.Dialogs())
@@ -240,13 +295,21 @@ internal sealed class Howdy
     }
 
     /// <summary>確認の画面 (OK / キャンセル) を待って、文字を読み、ボタンを押す。</summary>
-    public static async Task<string> Answer(bool ok, int seconds = 10)
+    /// <param name="check">ボタンを押す前に、文字を確かめる (押すとプロセスが終わるとき)。</param>
+    public static async Task<string> Answer(bool ok, int seconds = 10, Action<string>? check = null)
     {
         await Until(() => Desktop.Dialogs().Count > 0, "確認の画面が出た状態", seconds);
         await Task.Delay(200);
         var dialog = Desktop.Dialogs()[0];
         var text = Desktop.TextOf(dialog);
-        Desktop.Press(dialog, ok ? 1 : 2);
+        check?.Invoke(text);
+
+        // OK だけの画面では、OK の番号がキャンセルと同じ 2 になるので、ボタンの文字で押す
+        if (!Desktop.PressButton(dialog, ok ? ["OK"] : ["Cancel", "キャンセル"]))
+        {
+            Desktop.Press(dialog, ok ? 1 : 2);
+        }
+
         await Until(() => !Desktop.Exists(dialog), "確認の画面が閉じた状態");
         return text;
     }
@@ -270,6 +333,27 @@ internal sealed class Howdy
         await Until(() => list.SelectedHost?.Id == host.Id, $"一覧で {host.Title} が選ばれた状態");
     }
 
+    /// <summary>ホスト一覧で、そのホストの行を右クリックする。</summary>
+    public async Task RightClickInListAsync(HostEntry host)
+    {
+        var list = Main.All<HostListBox>().Single();
+        var index = Enumerable.Range(0, list.Items.Count).Single(i => list.Items[i] is HostItemRow row && row.Host.Id == host.Id);
+        var rect = list.GetItemRectangle(index);
+        await Desktop.ClickAsync(list, new Point(rect.Left + 40, rect.Top + (rect.Height / 2)), button: MouseButtons.Right);
+    }
+
+    // ---- コマンド入力欄 ----
+
+    /// <summary>出ているコマンド入力欄。出ていなければ null。</summary>
+    public CommandBarForm? CommandBar => Main.Get<CommandBarForm?>("_commandBar") is { IsDisposed: false, Visible: true } bar ? bar : null;
+
+    /// <summary>コマンド入力欄が出て、キーを受け取れるようになるのを待つ。</summary>
+    public async Task<CommandBarForm> CommandBarAsync()
+    {
+        await Until(() => CommandBar is { } bar && Desktop.IsFront(bar), "コマンド入力欄が前に出た状態");
+        return CommandBar!;
+    }
+
     // ---- セッションのウィンドウ ----
 
     public static IReadOnlyList<SessionForm> SessionForms => Application.OpenForms.OfType<SessionForm>().Where(f => f.Visible).ToList();
@@ -283,6 +367,31 @@ internal sealed class Howdy
 
     public RdpSessionControl? SessionOf(HostEntry host, bool appOnly = false) => Windows.FindSession(host.Id, appOnly);
 
+    /// <summary>接続先の確認の画面 (証明書を自分で作ったものなので出る) が出ていたら、使う人と同じように「はい」を押す。</summary>
+    private static void AnswerServerWarning(HashSet<IntPtr> answered)
+    {
+        // 出た直後でボタンがまだないこともあるので、押せるまで見に行く
+        foreach (var dialog in Desktop.Dialogs().Where(d => !answered.Contains(d)))
+        {
+            if (Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)"))
+            {
+                answered.Add(dialog);
+                TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → はい");
+            }
+        }
+    }
+
+    /// <summary>接続先に届くのを待つ (ログオンはまだのことが多い)。</summary>
+    public async Task ReachedAsync(RdpSessionControl session)
+    {
+        var answered = new HashSet<IntPtr>();
+        await Until(() =>
+        {
+            AnswerServerWarning(answered);
+            return session.Get<bool>("_reached");
+        }, $"{session.Host.Title} に届いた状態", 60);
+    }
+
     /// <summary>ログオンまで終わるのを待つ。つながらずに終わったら、その理由で失敗にする。</summary>
     public async Task<RdpSessionControl> ConnectedAsync(HostEntry host, bool appOnly = false)
     {
@@ -292,16 +401,7 @@ internal sealed class Howdy
         {
             session = SessionOf(host, appOnly);
 
-            // 接続先の確認の画面 (証明書を自分で作ったものなので出る)。使う人と同じように「はい」を押す
-            // 出た直後でボタンがまだないこともあるので、押せるまで見に行く
-            foreach (var dialog in Desktop.Dialogs().Where(d => !answered.Contains(d)))
-            {
-                if (Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)"))
-                {
-                    answered.Add(dialog);
-                    TestLog.Write($"[確認の画面] {Desktop.Title(dialog)} → はい");
-                }
-            }
+            AnswerServerWarning(answered);
 
             if (session is { IsActive: false, LastDisconnectReason: not 0 })
             {

@@ -263,7 +263,125 @@ public class DesktopConnectionTests
         }, new Dictionary<Guid, string> { [inherits.Id] = Target.Password, [second.Id] = Target.Password });
     }
 
-    private static Point Center(Rectangle r) => new(r.Left + (r.Width / 2), r.Top + (r.Height / 2));
+    /// <summary>右クリックの「切断」は確かめてから切断して、タブを閉じる。ツリーでもホスト一覧でも同じ。</summary>
+    [RdpFact]
+    public void RightClickDisconnect_AsksFirst_ThenClosesTheTab()
+    {
+        var host = Target.Host(1);
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var form = await app.OpenEmptyAsync();
+            var tree = new TreeDriver(form);
+            await tree.DoubleClickAsync(host);
+            await app.ConnectedAsync(host);
+
+            // ツリーから。キャンセルなら何も変わらない
+            await tree.RightClickAsync(host);
+            await ChooseAsync("切断");
+            Assert.Contains($"「{host.Title}」を切断してタブを閉じますか?", await Howdy.Answer(ok: false));
+            await Task.Delay(500);
+            Assert.True(app.SessionOf(host) is { IsConnected: true });
+            await tree.RightClickAsync(host);
+            await ChooseAsync("切断");
+            await Howdy.Answer(ok: true);
+            await Howdy.Until(() => app.SessionOf(host) is null, "タブが閉じた状態");
+            await Howdy.Until(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, "接続先で切断された状態", 20);
+
+            // つながっていないときは選べない (灰色)
+            await tree.RightClickAsync(host);
+            await Howdy.Until(() => AppOnlyConnectionTests.OpenMenu("切断") is not null, "メニューが出た状態");
+            var menu = AppOnlyConnectionTests.OpenMenu("切断")!;
+            Assert.False(menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "切断").Enabled);
+            await Keyboard.PressAsync(Keys.Escape);
+
+            // ホスト一覧から
+            await tree.DoubleClickAsync(host);
+            await app.ConnectedAsync(host);
+            await app.SelectInListAsync(host);
+            await app.RightClickInListAsync(host);
+            await ChooseAsync("切断");
+            await Howdy.Answer(ok: true);
+            await Howdy.Until(() => app.SessionOf(host) is null, "タブが閉じた状態");
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password });
+    }
+
+    /// <summary>
+    /// リモートの画面を触っているとき (キーの入力先がリモート) に、ショートカットで入力欄が出るか。
+    /// 接続の設定の「Windows のキーの組み合わせ」で決まる。使い方の表と同じ。
+    /// </summary>
+    [RdpTheory]
+    [InlineData(RdpKeyboardMode.ThisComputer)]
+    [InlineData(RdpKeyboardMode.FullScreenOnly)]
+    [InlineData(RdpKeyboardMode.RemoteComputer)]
+    public void Shortcut_WhileTheRemoteScreenHasFocus(RdpKeyboardMode mode)
+    {
+        var host = Target.Host(1);
+        host.Rdp = new RdpOptions { DesktopWidth = 1280, DesktopHeight = 720, KeyboardMode = mode };
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var form = await app.OpenEmptyAsync();
+            await new TreeDriver(form).DoubleClickAsync(host);
+            var session = await app.ConnectedAsync(host);
+            await Task.Delay(3000);
+
+            async Task<bool> OpensAsync(params Keys[] keys)
+            {
+                // リモートの画面の真ん中を押して、キーの入力先をリモートにする
+                await Desktop.FrontAsync(form);
+                var screen = session.RectangleToScreen(session.ClientRectangle);
+                await Desktop.ClickScreenAsync(Center(screen));
+                await Howdy.Until(() => session.ContainsFocus, "キーの入力先がリモートの画面になった状態");
+                await Keyboard.PressAsync(keys);
+                await Task.Delay(1000);
+                var opened = app.CommandBar is not null;
+                TestLog.Write($"[ショートカット] {mode}: {string.Join("+", keys)} → {(opened ? "手元に出た" : "出ない")}");
+                if (opened)
+                {
+                    await Keyboard.PressAsync(Keys.Escape);
+                    await Howdy.Until(() => app.CommandBar is null, "入力欄が閉じた状態");
+                }
+
+                return opened;
+            }
+
+            var letters = await OpensAsync(Keys.ControlKey, Keys.Menu, Keys.G);
+            var settings = app.Settings.Current;
+            settings.CommandKeyInUse = "Win+Ctrl+J";
+            app.Settings.Save(settings);
+            app.Main.GetType().GetMethod("RegisterCommandKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(app.Main, null);
+            var win = await OpensAsync(Keys.LWin, Keys.ControlKey, Keys.J);
+            if (mode != RdpKeyboardMode.RemoteComputer)
+            {
+                Assert.True(letters, "Ctrl+Alt+G が手元に届いていません。");
+                Assert.True(win, "Win+Ctrl+J が手元に届いていません。");
+            }
+            else
+            {
+                // 「リモート コンピューター」では接続先に届くので、手元に出なくてよい (GitHub の Windows では、どちらも出なかった)。
+                // 使い方に書いたとおり、ほかのウィンドウを押してからなら出る
+                using var other = new OtherApp();
+                await other.FrontAsync();
+                await Keyboard.PressAsync(Keys.LWin, Keys.ControlKey, Keys.J);
+                await app.CommandBarAsync();
+                await Keyboard.PressAsync(Keys.Escape);
+            }
+
+            Assert.True(session.IsConnected);
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, name: $"Shortcut-{mode}");
+    }
+
+    /// <summary>出ている右クリックのメニューから選ぶ。</summary>
+    private static async Task ChooseAsync(string text)
+    {
+        await Howdy.Until(() => AppOnlyConnectionTests.OpenMenu(text) is not null, $"「{text}」のあるメニューが出た状態");
+        await Desktop.ClickAsync(AppOnlyConnectionTests.OpenMenu(text)!.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == text));
+    }
+
+    internal static Point Center(Rectangle r) => new(r.Left + (r.Width / 2), r.Top + (r.Height / 2));
 
     /// <summary>マウスをツリーから外す (乗っている行の色で、印の色が変わらないように)。</summary>
     private static async Task Park(Form form)
@@ -285,22 +403,9 @@ public class DesktopConnectionTests
     }
 
     /// <summary>上のつまみの ▾ でバーを出し、タブの中ボタンのクリックで閉じる。</summary>
-    private static async Task CloseTabAsync(SessionForm form, int index, bool confirm)
+    internal static async Task CloseTabAsync(SessionForm form, int index, bool confirm)
     {
-        var overlay = form.Get<SessionOverlay>("_overlay");
-        var handle = overlay.Get<ChipBar>("_handleChips");
-        if (!overlay.BarShown)
-        {
-            // たたまれていたら、乗せて開く
-            Cursor.Position = handle.PointToScreen(new Point(handle.Width / 2, 3));
-            await Howdy.Until(() => handle.Chips.Any(c => c.Id == "open"), "つまみが開いた状態");
-            await Task.Delay(200);
-            await Desktop.ClickAsync(handle, Center(handle.Chips.Single(c => c.Id == "open").Bounds));
-            await Howdy.Until(() => overlay.BarShown, "バーが出た状態");
-        }
-
-        var bar = overlay.Get<ChipBar>("_barChips");
-        await Task.Delay(200);
+        var bar = await OpenBarAsync(form);
         await Desktop.ClickAsync(bar, Center(bar.Chips.Single(c => c.Id == "tab" && c.Index == index).Bounds), button: MouseButtons.Middle);
         if (confirm)
         {
@@ -308,5 +413,30 @@ public class DesktopConnectionTests
         }
 
         await Task.Delay(500);
+    }
+
+    /// <summary>つまみの ▾ でバーを出す (たたまれていたら、マウスを乗せて開いてから)。</summary>
+    internal static async Task<ChipBar> OpenBarAsync(SessionForm form)
+    {
+        var overlay = form.Get<SessionOverlay>("_overlay");
+        if (!overlay.BarShown)
+        {
+            await ClickHandleAsync(form, "open");
+            await Howdy.Until(() => overlay.BarShown, "バーが出た状態");
+        }
+
+        await Task.Delay(200);
+        return overlay.Get<ChipBar>("_barChips");
+    }
+
+    /// <summary>つまみのボタン (keys・pin・open) を押す。</summary>
+    internal static async Task ClickHandleAsync(SessionForm form, string id)
+    {
+        await Desktop.FrontAsync(form);
+        var handle = form.Get<SessionOverlay>("_overlay").Get<ChipBar>("_handleChips");
+        Cursor.Position = handle.PointToScreen(new Point(handle.Width / 2, 3));
+        await Howdy.Until(() => handle.Chips.Any(c => c.Id == id), "つまみが開いた状態");
+        await Task.Delay(200);
+        await Desktop.ClickAsync(handle, Center(handle.Chips.Single(c => c.Id == id).Bounds));
     }
 }
