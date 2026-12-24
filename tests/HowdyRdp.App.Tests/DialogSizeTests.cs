@@ -148,7 +148,8 @@ public class DialogSizeTests
 
         foreach (var scroll in form.All<ScrollableControl>().Where(s => s.Visible && s.HorizontalScroll.Visible))
         {
-            yield return $"{scroll.GetType().Name} に横のスクロール バーが出ています";
+            var widest = scroll.Controls.Cast<Control>().Where(c => c.Visible).MaxBy(c => c.Right + c.Margin.Right);
+            yield return $"{scroll.GetType().Name} に横のスクロール バーが出ています (幅 {scroll.ClientSize.Width}。いちばん右は {widest?.GetType().Name}「{widest?.Text}」の {widest?.Right})";
         }
 
         // 表の見出しが、列の幅に入っている
