@@ -128,6 +128,7 @@ public class BackupKindTests
     [InlineData("\"Bands\"", GlassMode.Bands)]
     [InlineData("null", GlassMode.Bands)]
     [InlineData("7", GlassMode.Bands)]
+    [InlineData("{ \"a\": [1] }", GlassMode.Bands)]
     public void Glass_UnknownLookInTheSettingsFile_OpensAsBands(string written, GlassMode expected)
     {
         using var dir = new TempDir();
