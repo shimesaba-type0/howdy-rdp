@@ -35,6 +35,9 @@ public sealed class BackupSettings
     /// <summary>ロックの画面で Windows Hello を優先するか。</summary>
     public bool PreferHelloAtUnlock { get; set; }
 
+    /// <summary>コマンド入力欄を出すショートカット。空なら使わない。項目のない古いバックアップなら null (今のまま)。</summary>
+    public string? CommandKey { get; set; }
+
     /// <summary>
     /// バックアップを取ったときの起動時のロックの種類 (知らせるためだけ。戻さない)。
     /// ロックはマスターパスワードやその PC の Hello の鍵がないとかけられないので、戻したあとに設定からかけ直す。
@@ -47,6 +50,7 @@ public sealed class BackupSettings
         DefaultRdp = settings.DefaultRdp.Clone(),
         Log = settings.Log.Clone(),
         PreferHelloAtUnlock = settings.PreferHelloAtUnlock,
+        CommandKey = settings.CommandKey,
         StartupLock = startupLock,
     };
 
@@ -84,6 +88,7 @@ public sealed class BackupSettings
         target.DefaultRdp = (DefaultRdp ?? new RdpOptions()).Clone();
         target.Log = log;
         target.PreferHelloAtUnlock = PreferHelloAtUnlock;
+        target.CommandKey = CommandKey ?? target.CommandKey;
         target.Normalize();
     }
 
