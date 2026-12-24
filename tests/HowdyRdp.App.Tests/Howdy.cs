@@ -93,13 +93,19 @@ internal sealed class Howdy
                         errors.Enqueue(ex);
                     }
 
-                    // 製品の終わり方と同じ: 切断が終わるのを待ってから、画面のスレッドを終える
-                    TestLog.Write($"{name}: 終わり (切断を待っている数 {RdpTeardown.Current.Count})");
-                    RdpTeardown.Current.WhenDone(context.ExitThread, giveUp: () =>
+                    // 閉じた接続の片付けが終わるまで待つ (製品は待たずにプロセスを終えるが、ここでは次のテストが続くため)
+                    TestLog.Write($"{name}: 片付けを待つ (残り {RdpTeardown.Current.Held})");
+                    try
                     {
-                        errors.Enqueue(new TimeoutException("閉じた接続の切断が終わりませんでした。"));
-                        context.ExitThread();
-                    });
+                        await Until(() => RdpTeardown.Current.Held == 0, "閉じた接続が片付いた状態", 30);
+                    }
+                    catch (TimeoutException ex)
+                    {
+                        errors.Enqueue(ex);
+                    }
+
+                    TestLog.Write($"{name}: 終わり");
+                    context.ExitThread();
                 }
             }, null);
             Application.Run(context);
@@ -122,6 +128,31 @@ internal sealed class Howdy
         }
     }
 
+    /// <summary>
+    /// 製品と同じ終わり方 (<see cref="MainContext"/>) で動かす。終わるとこのプロセスも終わるので、別のプロセスから呼ぶ (<see cref="QuitProgram"/>)。
+    /// </summary>
+    public static void RunUntilQuit(TempDir dir, Func<Howdy, Task> test, Action<HostRepository> seed, IReadOnlyDictionary<Guid, string> passwords)
+    {
+        Initialize();
+        var app = Create(dir, seed, Task.Run(() => CreateVaultAsync(dir, passwords)).GetAwaiter().GetResult());
+        app.Main.Shown += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(300);
+                await test(app);
+            }
+            catch (Exception ex)
+            {
+                TestLog.Write($"終了のテスト: 失敗 {ex.Message}");
+                Desktop.Shot("失敗-終了");
+                Console.Error.WriteLine(ex);
+                Environment.Exit(2);
+            }
+        };
+        Application.Run(new MainContext(app.Main));
+    }
+
     private static void Initialize()
     {
         lock (InitLock)
@@ -139,29 +170,37 @@ internal sealed class Howdy
         }
     }
 
-    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
+    /// <summary>パスワードを入れた内蔵の保存先を作る。</summary>
+    private static async Task<BuiltInVault> CreateVaultAsync(TempDir dir, IReadOnlyDictionary<Guid, string>? passwords)
     {
-        var settings = new SettingsRepository(dir.Paths);
-        var hosts = new HostRepository(dir.Paths);
-        seed?.Invoke(hosts);
-        var keys = new FakeKeyProvider();
-        var vault = new BuiltInVault(dir.Paths, keys);
+        var vault = new BuiltInVault(dir.Paths, new FakeKeyProvider());
         foreach (var (id, password) in passwords ?? new Dictionary<Guid, string>())
         {
             await vault.SetPasswordAsync(id, password);
         }
 
+        return vault;
+    }
+
+    /// <summary>製品の Main と同じ組み立てで、ホスト一覧を作る (まだ出さない)。</summary>
+    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, BuiltInVault vault)
+    {
+        var settings = new SettingsRepository(dir.Paths);
+        var hosts = new HostRepository(dir.Paths);
+        seed?.Invoke(hosts);
         var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource()]);
         var log = new ConnectionLog(dir.Paths, settings.Current.Log, Ui.BuildVersion);
         var main = new MainForm(hosts, settings, vault, sources, log, new FakeKeyProvider());
+        return new Howdy(main, hosts, settings);
+    }
+
+    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
+    {
+        var app = Create(dir, seed, await CreateVaultAsync(dir, passwords));
+        var main = app.Main;
         main.Show();
         await Task.Delay(300);
-        var app = new Howdy(main, hosts, settings);
         await test(app);
-        if (main.IsDisposed)
-        {
-            return; // テストの中で終了した
-        }
 
         // 最後まで動いたら、製品と同じ閉じ方で閉じる (確認の画面が出ないよう、セッションは先に閉じる)
         await Desktop.FrontAsync(main);

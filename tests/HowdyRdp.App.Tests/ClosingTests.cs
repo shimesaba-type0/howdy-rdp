@@ -76,7 +76,7 @@ public class ClosingTests(ITestOutputHelper output)
                 await Howdy.Until(() => app.SessionOf(host, appOnly) is null, "タブが閉じた状態");
 
                 // 頼んだ切断が、裏でちゃんと終わる。確認の画面も残らない
-                await Howdy.Until(() => RdpTeardown.Current.Count == 0, "切断が終わった状態", 15);
+                await Howdy.Until(() => RdpTeardown.Current.Disconnecting == 0, "切断が終わった状態", 15);
                 await Task.Delay(300);
                 Assert.Empty(Desktop.Dialogs());
                 Assert.Empty(RemoteAppWindows.Find());
@@ -89,38 +89,32 @@ public class ClosingTests(ITestOutputHelper output)
         RemoteSide.SignOut(host.UserName);
     }
 
-    /// <summary>接続したまま howdy-rdp を終了しても、固まらずに終わる。</summary>
+    /// <summary>接続したまま howdy-rdp を終了すると、固まらずにプロセスが終わる。</summary>
     [RdpTheory]
     [InlineData("QuitDesktop")]
     [InlineData("QuitApps")]
-    public void QuittingWhileConnected_Ends(string way)
+    public void QuittingWhileConnected_EndsTheProcess(string way)
     {
-        var appOnly = way == "QuitApps";
         var host = Target.Host(1);
-        RemoteSide.SignOut(host.UserName);
-        using var dir = new TempDir();
-        using var watch = new FreezeWatch();
-        Howdy.Run(dir, async app =>
+        for (var i = 0; i < Times; i++)
         {
-            watch.Start();
-            if (appOnly)
+            RemoteSide.SignOut(host.UserName);
+            using var process = Process.Start(new ProcessStartInfo(QuitProgram.Exe, way) { UseShellExecute = false })!;
+            var ended = process.WaitForExit(90000);
+            if (!ended)
             {
-                await AppOnlyConnectionTests.OpenAppAsync(app, host);
-            }
-            else
-            {
-                await new TreeDriver(await app.OpenEmptyAsync()).DoubleClickAsync(host);
-                await app.ConnectedAsync(host);
+                TestLog.Write($"[固まった] {way}");
+                process.Kill();
             }
 
-            watch.Mark($"{way} 1 回目 (待ち 0 ms、ログオン 済み)");
-            app.Main.BeginInvoke(app.Main.Close);
-            Assert.Contains("すべて切断して終了しますか?", await Howdy.Answer(ok: true));
-            await Howdy.Until(() => app.Main.IsDisposed, "ホスト一覧が閉じた状態");
-        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password }, timeoutSeconds: 120);
-        watch.Dispose();
-        TestLog.Write($"[閉じる] {way}: 画面が止まった時間の最長 {watch.Longest.TotalMilliseconds:0} ms");
-        Assert.Empty(RemoteAppWindows.Find());
+            Assert.True(ended, $"{i + 1} 回目: 終了を選んでも、howdy-rdp のプロセスが終わりませんでした。");
+            Assert.Equal(0, process.ExitCode);
+            Assert.Empty(RemoteAppWindows.Find());
+
+            // 接続先では、サインアウトではなく切断になっている
+            Assert.True(SpinWait.SpinUntil(() => RemoteSide.Find(host.UserName) is { Disconnected: true }, 20000), $"接続先が切断になっていません: {string.Join("、", RemoteSide.All())}");
+        }
+
         RemoteSide.SignOut(host.UserName);
     }
 

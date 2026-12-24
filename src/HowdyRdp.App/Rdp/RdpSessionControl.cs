@@ -794,57 +794,16 @@ internal sealed class RdpSessionControl : UserControl
     }
 
     /// <summary>
-    /// RDP コントロールを切断して破棄する。先に _rdp を外すので、このあと届くイベントは無視される。
-    /// つながっている (つなぎかけの) ものは、切断が終わるまで <see cref="RdpTeardown"/> が預かる
-    /// (終わる前に破棄すると、howdy-rdp が固まることがある)。
+    /// RDP コントロールを切断して手放す。先に _rdp を外すので、このあと届くイベントは無視される。
+    /// すぐに破棄すると howdy-rdp が固まることがあるので、破棄は <see cref="RdpTeardown"/> に任せる。
     /// </summary>
     private void DisposeRdp()
     {
         StopWarningFocus();
-        if (_rdp is null)
+        if (_rdp is { } rdp)
         {
-            return;
-        }
-
-        var rdp = _rdp;
-        _rdp = null;
-        if (Environment.GetEnvironmentVariable("HOWDY_OLD_CLOSE") == "1")
-        {
-            try
-            {
-                if (!rdp.IsDisposed && rdp.Connected != 0)
-                {
-                    rdp.Disconnect();
-                }
-            }
-            catch (Exception ex) when (IsComFailure(ex))
-            {
-            }
-
-            RdpTeardown.Release(rdp);
-            return;
-        }
-
-        if (!rdp.IsDisposed && IsInUse(rdp))
-        {
-            RdpTeardown.Current.DisconnectThenDispose(rdp);
-        }
-        else
-        {
-            RdpTeardown.Release(rdp);
-        }
-    }
-
-    /// <summary>つながっているか、つなぎかけか。</summary>
-    private static bool IsInUse(AxMsRdpClient9NotSafeForScripting rdp)
-    {
-        try
-        {
-            return rdp.Connected != 0;
-        }
-        catch (Exception ex) when (IsComFailure(ex))
-        {
-            return false;
+            _rdp = null;
+            RdpTeardown.Current.Take(rdp);
         }
     }
 #endif

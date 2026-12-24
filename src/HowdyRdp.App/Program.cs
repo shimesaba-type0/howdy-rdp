@@ -53,13 +53,6 @@ internal static class Program
         }
     }
 
-    /// <summary>ホスト一覧を閉じても、接続の切断が終わるまでは終わらない (途中で終わると、片付けで固まることがある)。</summary>
-    private sealed class MainContext(MainForm main) : ApplicationContext(main)
-    {
-        protected override void OnMainFormClosed(object? sender, EventArgs e) =>
-            RdpTeardown.Current.WhenDone(ExitThreadCore, giveUp: () => Environment.Exit(0));
-    }
-
     /// <summary>ホスト一覧を開く。起動時のロックがあれば、Hello かマスターパスワードで開く。開かずにやめたら null。</summary>
     private static HostRepository? OpenHosts(AppPaths paths, SettingsRepository settings, WindowsHelloKeyProvider hostLockKeys)
     {
