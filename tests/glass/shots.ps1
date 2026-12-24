@@ -68,12 +68,57 @@ function Report([string]$name) {
   "$name search dark $([int]$dark) light $([int]$light)"
   $b.Dispose()
 }
+
+$fail = @()
+function Check([bool]$ok, [string]$what) { "$(if ($ok) { 'ok  ' } else { 'NG  ' }) $what"; if (-not $ok) { $script:fail += $what } }
+function Names($type) {
+  $c = New-Object System.Windows.Automation.PropertyCondition $ae::ControlTypeProperty, $type
+  $root.FindAll('Descendants', $c) | Where-Object { $_.Current.BoundingRectangle.Width -gt 0 -and -not $_.Current.IsOffscreen }
+}
+# 帯の部品ごとに、文字の画素 (地の色より十分暗い点) の数と左右の端を測る
+function Ink($b, $r) {
+  $left = 9999; $right = -1; $n = 0
+  $base = $b.GetPixel([int]$r.X + 3, [int]$r.Y + 3).GetBrightness()
+  for ($x = [int]$r.X + 3; $x -lt $r.Right - 3; $x++) { for ($y = [int]$r.Y + 3; $y -lt $r.Bottom - 3; $y++) {
+    if ($base - $b.GetPixel($x, $y).GetBrightness() -gt 0.35) { $n++; if ($x -lt $left) { $left = $x }; if ($x -gt $right) { $right = $x } } } }
+  , @($n, ($left - $r.X), ($r.Right - $right))
+}
+$items = @(Names ([System.Windows.Automation.ControlType]::Button)) + @(Names ([System.Windows.Automation.ControlType]::MenuItem)) + @(Names ([System.Windows.Automation.ControlType]::Text)) |
+  Where-Object { $_.Current.Name -and (($_.Current.BoundingRectangle.Y -ge 90 -and $_.Current.BoundingRectangle.Bottom -le 126) -or $_.Current.BoundingRectangle.Y -ge $st.Y) } |
+  ForEach-Object { [pscustomobject]@{ Name = $_.Current.Name; R = $_.Current.BoundingRectangle } }
+"items: $($items.Count)"
+
 Report '1-active'
+$b1 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '1-active.png'))
+$title = $b1.GetPixel(700, 68); $tool = $b1.GetPixel(720, [int]($sr.Y - 2)); $stat = $b1.GetPixel(800, [int]$st.Y + 1)
+Check ($title -eq $tool -and $title -eq $stat) 'タイトル バー・ツールバー・下の帯が、同じ素材の色になっている'
+Check ($b1.GetPixel(300, 400).ToArgb() -eq [System.Drawing.Color]::White.ToArgb()) '一覧は白いまま'
+
+# ほかの窓を前に出す (howdy-rdp は見えるように、いちばん手前に固定してから)
+[void][W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x13)
 Front $back.Handle
-[void][W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 0, 0, 0x13)
-Wait 800; Report '2-inactive'
+Report '2-inactive'
+[void][W]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13)
 Front $h
 (Find $ae::NameProperty 'すりガラス').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 800
 Report '3-off'
+$b3 = [System.Drawing.Bitmap]::FromFile((Join-Path $Out '3-off.png'))
+foreach ($i in $items) {
+  $a = Ink $b1 $i.R; $c = Ink $b3 $i.R
+  Check ($a[0] -gt 5 -and [Math]::Abs($a[1] - $c[1]) -le 6 -and [Math]::Abs($a[2] - $c[2]) -le 6) "文字: $($i.Name)  ガラス $($a -join '/')  いつも $($c -join '/')"
+}
+
+# もう一度ガラスにして、いちばん小さい幅と、検索の欄を見る
+(Find $ae::NameProperty 'すりガラス').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 500
+[void][W]::SetWindowPos($h, [IntPtr]::Zero, 20, 60, 720, 420, 0); Wait 1000
+$sr = $search.Current.BoundingRectangle; $st = $status.Current.BoundingRectangle
+"narrow search: $sr status: $st"
+$b4 = Shot '4-narrow'
+Check ($b4.GetPixel(400, 68) -eq $b4.GetPixel(400, [int]$st.Y + 1)) '幅を変えたあとも、下の帯がガラス'
+Check ($b4.GetPixel(300, 300).ToArgb() -eq [System.Drawing.Color]::White.ToArgb()) '幅を変えたあとも、一覧は白いまま'
+$more = $root.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Y -ge 90 -and $_.Current.BoundingRectangle.Bottom -le 126 } | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName):$($_.Current.Name):$($_.Current.BoundingRectangle)" }
+$more
+Check (-not $p.HasExited) 'アプリは動いたまま'
 Stop-Process $p.Id
 $back.Close()
+if ($fail.Count) { throw "$($fail.Count) 件が合いませんでした" }
