@@ -159,15 +159,24 @@ jobs:
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
   # (名前を挙げて分けた 3 つを、app-only で除く。それ以外の新しいテストは windows か app-only に入る)。
-  stress:
-    name: stress (${{ matrix.glass }} ${{ matrix.n }})
+  ui-tests:
+    name: ui-tests (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        glass: ['Full', 'Off']
-        n: [1, 2, 3, 4]
+        include:
+          - part: windows
+            filter: FullyQualifiedName!~AppOnlyConnectionTests
+          - part: frame
+            filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
+          - part: resume
+            filter: FullyQualifiedName~Disconnect_ThenConnectWithoutAnApp
+          - part: idle
+            filter: FullyQualifiedName~ConnectWithoutAnApp_WhenNothingIsOpen
+          - part: app-only
+            filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
     steps:
       - uses: actions/checkout@v5
         with:
@@ -190,28 +199,31 @@ jobs:
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
 
-      - name: Stress
+      - name: Test (windows and real RDP)
         env:
-          HOWDY_GLASS: ${{ matrix.glass }}
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
+        run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: What happened
+        if: always()
         shell: pwsh
         run: |
-          dotnet tool install -g dotnet-stack | Out-Null
-          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
-          $ok = 0; $ng = 0
-          foreach ($i in 1..7) {
-            $p = Start-Process dotnet -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\o$i.txt" -ArgumentList 'test','tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll','--filter','FullyQualifiedName~GroupScreenSize'
-            if (-not $p.WaitForExit(55000)) {
-              $h = Get-Process testhost -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($h) { "HANG at $i"; dotnet-stack report -p $h.Id | Select-String -Context 0,45 'Thread' | Out-String -Width 220 | Select-String -Pattern 'HowdyRdp|Dispose|Disconnect|Invoke|Paint|SendMessage|Thread' | Select-Object -First 90 }
-              $p.WaitForExit(60000) | Out-Null
-            }
-            $t = Get-Content "$env:RUNNER_TEMP\o$i.txt" -Raw
-            if ($t -match 'Passed!') { $ok++ } else { $ng++; "NG $i"; ($t -split "`n" | Select-String 'Exception|秒' | Select-Object -First 3) }
-            Get-Process testhost -ErrorAction SilentlyContinue | Stop-Process -Force
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-Content "$env:RUNNER_TEMP\howdy-test.log" -Encoding utf8 -ErrorAction SilentlyContinue
+          foreach ($log in 'LocalSessionManager', 'RemoteConnectionManager') {
+            Get-WinEvent -LogName "Microsoft-Windows-TerminalServices-$log/Operational" -MaxEvents 60 -ErrorAction SilentlyContinue |
+              Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $log $($_.Id) $(($_.Message -split "`r?`n" | Where-Object { $_ }) -join ' / ')" }
           }
-          "RESULT ${{ matrix.glass }} ok $ok ng $ng"
+
+      # テスト中の画面の写真 (失敗したときに見る)。
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-test-shots-${{ matrix.part }}
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # タグ (v1.0.0 など) のときだけ、GitHub のリリースを作り、zip とチェックサムを Assets に置く。
   # 書き込み権限はこのジョブだけ。リリースは、ランナーにある gh で作る。
