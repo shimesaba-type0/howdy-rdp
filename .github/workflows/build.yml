@@ -145,17 +145,17 @@ jobs:
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
-  # (名前を挙げて分けた 3 つを app-only で、閉じるテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
+  # (名前を挙げて分けた 3 つを app-only で、閉じるテストと Windows 11 のテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
   ui-tests:
     name: ui-tests (${{ matrix.part }})
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os || 'windows-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests
+            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume
@@ -166,6 +166,10 @@ jobs:
             filter: FullyQualifiedName~ClosingTests
           - part: app-only
             filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+          # windows-latest の中身は Windows Server なので、Windows 11 が接続先のときだけは、Windows 11 のランナー (ARM 版しかない) で試す。
+          - part: windows-11
+            os: windows-11-arm
+            filter: FullyQualifiedName~Windows11TargetTests
     steps:
       - uses: actions/checkout@v5
         with:
@@ -174,6 +178,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+          architecture: x64 # ARM 版の Windows でも、製品と同じ x64 で動かす
 
       - name: Build
         shell: pwsh
@@ -188,10 +193,18 @@ jobs:
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/setup-loopback-rdp.ps1
 
+      # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
+      # (サインアウトではないので、このジョブは動き続ける)。
+      - name: Disconnect the console (Windows 11)
+        if: matrix.part == 'windows-11'
+        shell: pwsh
+        run: tests/HowdyRdp.App.Tests/disconnect-console.ps1
+
       - name: Test (windows and real RDP)
         env:
           HOWDY_RDP_TEST_SHOTS: ${{ runner.temp }}\shots
           HOWDY_RDP_TEST_LOG: ${{ runner.temp }}\howdy-test.log
+          HOWDY_RDP_TEST_WIN11: ${{ matrix.part == 'windows-11' && '1' || '' }}
         run: dotnet test tests/HowdyRdp.App.Tests/bin/Release/net10.0-windows10.0.19041.0/HowdyRdp.App.Tests.dll --filter "${{ matrix.filter }}" --logger "console;verbosity=detailed" -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: What happened
