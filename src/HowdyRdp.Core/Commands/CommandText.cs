@@ -47,7 +47,8 @@ internal static class CommandText
                 return tokens;
             }
 
-            tokens.Add(ReadToken(text, ref i));
+            // コマンドの後の「disconnect ,web01」は、コマンドの続きにしない
+            tokens.Add(ReadToken(text, ref i, joinComma: tokens.Count > 0));
             if (i >= text.Length)
             {
                 return tokens;
@@ -55,13 +56,13 @@ internal static class CommandText
         }
     }
 
-    /// <summary>名前を、1 語として打てる形にする (空白や記号があれば囲む)。</summary>
+    /// <summary>名前を、1 語として打てる形にする (空白や記号があれば囲む。中の " は 2 つ重ねる)。</summary>
     public static string Quote(string name) =>
-        name.Length == 0 || name.Any(c => char.IsWhiteSpace(c) || IsComma(c) || Narrow(c) is '*' or '?')
-            ? $"\"{name}\""
+        name.Length == 0 || name.Any(c => char.IsWhiteSpace(c) || IsComma(c) || Narrow(c) is '*' or '?' or '"')
+            ? $"\"{name.Replace("\"", "\"\"", StringComparison.Ordinal)}\""
             : name;
 
-    private static CommandToken ReadToken(string text, ref int i)
+    private static CommandToken ReadToken(string text, ref int i, bool joinComma)
     {
         var parts = new List<CommandPart>();
         var current = new StringBuilder();
@@ -71,7 +72,12 @@ internal static class CommandText
         for (; i < text.Length; i++)
         {
             var c = text[i];
-            if (c == '"')
+            if (inQuote && c == '"' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                current.Append(c);
+                i++;
+            }
+            else if (c == '"')
             {
                 inQuote = !inQuote;
                 quoted = true;
@@ -103,7 +109,7 @@ internal static class CommandText
                     next++;
                 }
 
-                if (next >= text.Length || !IsComma(text[next]))
+                if (!joinComma || next >= text.Length || !IsComma(text[next]))
                 {
                     break;
                 }

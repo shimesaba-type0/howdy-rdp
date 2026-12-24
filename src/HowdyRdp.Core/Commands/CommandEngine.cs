@@ -58,8 +58,9 @@ public static class CommandEngine
     public static string SignOutQuestion(CommandAction action, CommandContext context)
     {
         var names = action.Targets
-            .Select(t => context.Hosts.FirstOrDefault(h => h.Host.Id == t.HostId))
-            .OfType<CommandHost>()
+            .Select(t => context.Sessions.FirstOrDefault(s => s.Target == t))
+            .OfType<CommandSession>()
+            .Select(s => HostOf(s, context))
             .Select(h => IsTwin(h.Host, context) && h.Host.UserName.Length > 0 ? $"{h.Host.Title} ({h.Host.UserName})" : h.Host.Title);
         return $"{string.Join("、", names)} からサインアウトしますか? そのユーザーが接続先で開いているアプリは全部閉じます。保存していない内容は消えることがあります。";
     }
@@ -161,11 +162,7 @@ public static class CommandEngine
         var rows = new List<CommandRow>();
         foreach (var tab in context.Sessions)
         {
-            if (context.Hosts.FirstOrDefault(h => h.Host.Id == tab.Target.HostId) is not { } host)
-            {
-                continue;
-            }
-
+            var host = HostOf(tab, context);
             var since = !tab.Active ? "切断"
                 : tab.Since is { } at ? $"{at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)} から"
                 : "接続しています";
@@ -232,12 +229,22 @@ public static class CommandEngine
             var found = Match(part, pool);
             if (tokens.Count == 3)
             {
-                found = FilterUser(found, tokens[2]);
+                found = NarrowUser(FilterUser(found, tokens[2]), tokens[2], out var unclear);
+                if (unclear is not null)
+                {
+                    problem ??= $"「{unclear}」に当てはまるユーザーが 2 つ以上あります。ユーザー名を続けて打ってください";
+                }
             }
 
             if (!part.IsWildcard)
             {
-                var exact = found.Where(c => IsExact(part, c)).ToList();
+                // 名前がそのまま同じものがあれば、接続先だけが同じものは入れない
+                var exact = found.Where(c => Same(c.Host.Host.Title, part.Text)).ToList();
+                if (exact.Count == 0)
+                {
+                    exact = found.Where(c => Same(c.Host.Host.HostName, part.Text)).ToList();
+                }
+
                 if (exact.Count > 0)
                 {
                     found = exact;
@@ -318,7 +325,8 @@ public static class CommandEngine
             CommandKind.Connect => $"{count} 台に順番に接続 (Windows Hello は{hello})",
             CommandKind.Disconnect => $"{count} 件を切断",
             CommandKind.SignOut => $"{count} 件のサインアウトを確かめる",
-            CommandKind.PopOut => $"{count} 件を別のウィンドウに出す",
+            // 1 つのウィンドウのタブを全部選ぶと最後の 1 つは残るので、数は言わない
+            CommandKind.PopOut => "それぞれ別のウィンドウに出す",
             _ => $"{count} 件をメインのウィンドウに戻す",
         } + (rows.Count > 1 ? "　↑↓ と Del で外す" : "");
     }
@@ -375,9 +383,16 @@ public static class CommandEngine
     private static List<Candidate> Pool(CommandKind kind, CommandContext context) =>
         kind == CommandKind.Connect
             ? Desktops(context)
-            : context.Hosts.SelectMany(h => context.Sessions
-                .Where(s => s.Target.HostId == h.Host.Id && InPool(kind, s))
-                .Select(s => new Candidate(h, s.Target, s))).ToList();
+            : context.Sessions
+                .Where(s => InPool(kind, s))
+                .Select(s => new Candidate(HostOf(s, context), s.Target, s))
+                .OrderBy(c => c.Host.Host.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(c => c.Host.Host.UserName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+    /// <summary>タブのホスト。今の一覧から引き、もう消してあれば、つないだときのもの。</summary>
+    private static CommandHost HostOf(CommandSession session, CommandContext context) =>
+        context.Hosts.FirstOrDefault(h => h.Host.Id == session.Target.HostId) ?? new CommandHost(session.Host, null);
 
     private static bool InPool(CommandKind kind, CommandSession session) => kind switch
     {
@@ -396,8 +411,6 @@ public static class CommandEngine
     /// <summary>同じ名前のホストがほかにもある (ユーザー名を添えて見分ける)。</summary>
     private static bool IsTwin(HostEntry host, CommandContext context) =>
         context.Hosts.Any(o => o.Host.Id != host.Id && Same(o.Host.Title, host.Title));
-
-    private static bool IsExact(CommandPart part, Candidate c) => Same(c.Host.Host.Title, part.Text) || Same(c.Host.Host.HostName, part.Text);
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -449,8 +462,40 @@ public static class CommandEngine
             : hosts
                 .Where(c => c.Host.Host.UserName.StartsWith(user, StringComparison.OrdinalIgnoreCase)
                     || c.Host.Host.SplitUserName().User.StartsWith(user, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(c => Same(c.Host.Host.UserName, user) || Same(c.Host.Host.SplitUserName().User, user) ? 0 : 1)
+                .OrderBy(c => IsUser(c, user) ? 0 : 1)
                 .ToList();
+    }
+
+    private static bool IsUser(Candidate c, string user) =>
+        Same(c.Host.Host.UserName, user) || Same(c.Host.Host.SplitUserName().User, user);
+
+    /// <summary>
+    /// まとめて選ぶとき、同じ名前のホストからは 1 つに決まるようにする。ユーザー名がそのまま同じものがあれば、それだけ。
+    /// 打ちかけで 2 つ以上に当たるなら、その名前を unclear に入れる。
+    /// </summary>
+    private static IReadOnlyList<Candidate> NarrowUser(IReadOnlyList<Candidate> hosts, CommandToken token, out string? unclear)
+    {
+        unclear = null;
+        if (token.IsEmpty)
+        {
+            return hosts;
+        }
+
+        var user = token.Parts[0].Text;
+        var result = new List<Candidate>();
+        foreach (var same in hosts.GroupBy(c => c.Host.Host.Title, StringComparer.OrdinalIgnoreCase))
+        {
+            var exact = same.Where(c => IsUser(c, user)).ToList();
+            var chosen = exact.Count > 0 ? exact : same.ToList();
+            if (chosen.Select(c => c.Target.HostId).Distinct().Count() > 1)
+            {
+                unclear ??= token.Parts[0].Text;
+            }
+
+            result.AddRange(chosen);
+        }
+
+        return result;
     }
 
     private sealed record Verb(CommandKind Kind, string Name, string Description);

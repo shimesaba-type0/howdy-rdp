@@ -44,6 +44,9 @@ internal sealed class CommandBarForm : Form
     private int _top;
     private int _hover = -1;
 
+    /// <summary>マウスのボタンを押した行。放すまでに行がずれたら、違うホストに効かないように何もしない。</summary>
+    private CommandRow? _pressed;
+
     /// <summary>サインアウトの確かめを出しているとき、その中身。</summary>
     private CommandAction? _ask;
     private string _question = "";
@@ -301,7 +304,12 @@ internal sealed class CommandBarForm : Form
             case Keys.Shift | Keys.Tab:
                 return true;
             case Keys.Delete when _view.Multi && _input.SelectionLength == 0 && _input.SelectionStart == _input.TextLength:
-                ToggleExcluded(_selected);
+                // 押しっぱなしで、外したり戻したりを繰り返さない
+                if (!repeated)
+                {
+                    ToggleExcluded(_selected);
+                }
+
                 return true;
         }
 
@@ -373,6 +381,12 @@ internal sealed class CommandBarForm : Form
         _message = _source.Run(action);
         if (_message is null)
         {
+            // 切断とサインアウトのあとは、出す前に使っていたウィンドウに戻る (ほかは、相手のウィンドウが前に出ている)
+            if (action.Kind is CommandKind.Disconnect or CommandKind.SignOut)
+            {
+                ForegroundWindow.Restore(_previous);
+            }
+
             CloseBar();
             return;
         }
@@ -435,9 +449,18 @@ internal sealed class CommandBarForm : Form
         Invalidate();
     }
 
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        var index = RowAt(e.Location);
+        _pressed = index >= 0 ? _view.Rows[index] : null;
+    }
+
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        var pressed = _pressed;
+        _pressed = null;
         if (_ask is { } ask && _askButton.Contains(e.Location))
         {
             if (e.Button == MouseButtons.Left)
@@ -449,7 +472,7 @@ internal sealed class CommandBarForm : Form
         }
 
         var index = RowAt(e.Location);
-        if (index < 0)
+        if (index < 0 || pressed is null || !_view.Rows[index].IsSameRow(pressed))
         {
             return;
         }
@@ -515,6 +538,7 @@ internal sealed class CommandBarForm : Form
             DrawRow(g, _top + i, new Rectangle(S(6), RowsTop + (i * RowHeight), Width - S(12), RowHeight));
         }
 
+        DrawScrollMark(g);
         if (_ask is not null)
         {
             DrawAsk(g);
@@ -523,6 +547,22 @@ internal sealed class CommandBarForm : Form
         DrawFooter(g);
         using var border = new Pen(Color.FromArgb(0x9A, 0xA7, 0xB8));
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+    }
+
+    /// <summary>出しきれない行があるとき、右端に今の位置を出す (まとめて選んだ相手が、ほかにもあると分かるように)。</summary>
+    private void DrawScrollMark(Graphics g)
+    {
+        var count = _view.Rows.Count;
+        if (count <= MaxVisibleRows)
+        {
+            return;
+        }
+
+        var track = VisibleRows * RowHeight;
+        var mark = Math.Max(S(20), track * MaxVisibleRows / count);
+        var top = RowsTop + ((track - mark) * _top / (count - MaxVisibleRows));
+        var color = Color.FromArgb(0xB4, 0xBB, 0xC4);
+        HostListBox.FillRound(g, new Rectangle(Width - S(6), top, S(4), mark), S(2), color, color, dashed: false);
     }
 
     private void DrawRow(Graphics g, int index, Rectangle r)

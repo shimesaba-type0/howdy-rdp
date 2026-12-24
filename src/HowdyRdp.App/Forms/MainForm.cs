@@ -1202,7 +1202,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             .ToList(),
         _windows.Sessions
             .Where(s => !s.IsDisposed)
-            .Select(s => new CommandSession(new CommandTarget(s.Host.Id, s.IsAppOnly), s.IsActive, s.IsConnected, _windows.IsDetached(s), SessionWindows.CanDetach(s), s.LoggedInAt))
+            .Select(s => new CommandSession(new CommandTarget(s.Host.Id, s.IsAppOnly), s.Host, s.IsActive, s.IsConnected, _windows.IsDetached(s), SessionWindows.CanDetach(s), s.LoggedInAt))
             .ToList(),
         _settings.Current.HelloSkipMinutes);
 

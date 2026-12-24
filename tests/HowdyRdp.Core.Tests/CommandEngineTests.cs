@@ -120,7 +120,48 @@ public class CommandEngineTests
         Assert.Null(View("disconnect web01,nothing").Action);
         Assert.Null(View("disconnect ,").Action);
         Assert.NotNull(View("disconnect web01,").Action);
+        Assert.Single(View("disconnect ,web01").Action!.Targets);
         Assert.Null(View("disconnect web01,branch-fs branch-pc x").Action);
+    }
+
+    /// <summary>まとめて選ぶときも、ユーザー名がそのまま同じものだけ。打ちかけなら実行しない。</summary>
+    [Fact]
+    public void Comma_WithUser_PicksOnePerName()
+    {
+        Add("dc02", "admin", null);
+        Add("dc02", "administrator", null);
+        var view = View("connect dc02,web01 admin");
+        Assert.Equal(["admin", "admin"], view.Rows.Select(r => r.User));
+        Assert.Equal(2, view.Action!.Targets.Count);
+        Assert.Null(View("connect dc02,web01 adm").Action);
+    }
+
+    /// <summary>名前が同じホストがあれば、接続先だけが同じ別のホストは入れない。</summary>
+    [Fact]
+    public void Comma_PrefersNameOverAddress()
+    {
+        Add("old-web", "admin", null, "web01");
+        Assert.Equal([Id("web01"), Id("branch-pc")], View("connect web01,branch-pc").Action!.Targets.Select(t => t.HostId));
+    }
+
+    /// <summary>接続したまま一覧から消したホストのタブも、一覧に出て、切断できる。</summary>
+    [Fact]
+    public void DeletedHost_StillListsItsTab()
+    {
+        Open("web01");
+        _hosts.RemoveAll(h => h.Host.Title == "web01");
+        Assert.Equal(["web01"], Texts("list session"));
+        Assert.Equal(["web01"], Texts("disconnect web01"));
+        Assert.Equal(["web011"], Texts("connect web01"));
+    }
+
+    [Fact]
+    public void QuoteInName_RoundTrips()
+    {
+        Add("lab \"A\"", "test", null);
+        var fill = Assert.Single(View("connect lab").Rows).Fill;
+        Assert.Equal("connect \"lab \"\"A\"\"\"", fill);
+        Assert.Equal(Id("lab \"A\""), Assert.Single(Assert.Single(View(fill).Rows).Action!.Targets).HostId);
     }
 
     [Fact]
@@ -222,7 +263,7 @@ public class CommandEngineTests
     private Guid Id(string name) => _hosts.First(h => h.Host.Title == name).Host.Id;
 
     private void Open(string name, bool appOnly = false, bool active = true, bool signedIn = true, bool detached = false, bool canPopOut = false) =>
-        _sessions.Add(new CommandSession(new CommandTarget(Id(name), appOnly), active, signedIn, detached, canPopOut, DateTimeOffset.Now));
+        _sessions.Add(new CommandSession(new CommandTarget(Id(name), appOnly), _hosts.First(h => h.Host.Title == name).Host, active, signedIn, detached, canPopOut, DateTimeOffset.Now));
 
     private CommandContext Context() => new(_hosts, _sessions, _helloSkip);
 

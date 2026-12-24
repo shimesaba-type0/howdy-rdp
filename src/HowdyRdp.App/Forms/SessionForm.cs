@@ -418,6 +418,9 @@ internal sealed class SessionForm : Form
             UpdateTitle();
             UpdateOverlay();
         }
+
+        // 切断してあったタブを閉じたときは知らせが出ないので、ツリーの「セッション一覧」の数をここで合わせる
+        _windows.RefreshTrees();
     }
 }
 

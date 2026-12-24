@@ -35,12 +35,13 @@ public sealed record CommandAction(CommandKind Kind, IReadOnlyList<CommandTarget
 public sealed record CommandHost(HostEntry Host, string? Group);
 
 /// <summary>開いているタブ。</summary>
+/// <param name="Host">つないだときのホスト。一覧から消したホストのタブも、これで名前を出せる。</param>
 /// <param name="Active">接続中 (接続を始めてから切断するまで)。false なら、切断したまま開いている。</param>
 /// <param name="SignedIn">接続先にサインインまで終わっている。</param>
 /// <param name="Detached">メインではないウィンドウにある。</param>
 /// <param name="CanPopOut">別のウィンドウに出せる (同じウィンドウに、ほかのタブもある)。</param>
 /// <param name="Since">サインインした時刻。</param>
-public sealed record CommandSession(CommandTarget Target, bool Active, bool SignedIn, bool Detached, bool CanPopOut, DateTimeOffset? Since = null);
+public sealed record CommandSession(CommandTarget Target, HostEntry Host, bool Active, bool SignedIn, bool Detached, bool CanPopOut, DateTimeOffset? Since = null);
 
 /// <summary>コマンド入力欄が見る、今の状態。</summary>
 /// <param name="Hosts">すべてのホスト (出す順)。</param>
