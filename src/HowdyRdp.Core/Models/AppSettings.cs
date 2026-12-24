@@ -29,8 +29,13 @@ public sealed class AppSettings
     /// <summary>接続中のウィンドウの左のツリーを開いているかと、その幅。ウィンドウごとではなく全体で 1 つ。</summary>
     public SessionTreeLayout SessionTree { get; set; } = new();
 
+    /// <summary>コマンド入力欄を出すショートカット (<see cref="HotKey"/> の形)。空なら使わない。</summary>
+    public string CommandKey { get; set; } = HotKey.DefaultText;
+
     public AppSettings Normalize()
     {
+        // 空は「使わない」。読めないものは最初のキーに戻す
+        CommandKey = CommandKey is "" ? "" : HotKey.TryParse(CommandKey, out var key) ? key.ToString() : HotKey.DefaultText;
         MainList = (MainList ?? new ListLayout()).Normalize();
         SessionTree = (SessionTree ?? new SessionTreeLayout()).Normalize();
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();

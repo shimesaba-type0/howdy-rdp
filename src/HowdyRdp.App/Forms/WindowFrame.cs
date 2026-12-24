@@ -12,6 +12,8 @@ internal static class WindowFrame
     private const int DwmwaBorderColor = 34;
     private const int DwmwaCaptionColor = 35;
     private const int DwmwaTextColor = 36;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const uint DwmwcpRound = 2;
     private const uint DwmwaColorDefault = 0xFFFFFFFF;
 
     [DllImport("dwmapi.dll")]
@@ -46,6 +48,25 @@ internal static class WindowFrame
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
             // 色が付かないだけ
+        }
+    }
+
+    /// <summary>枠のないウィンドウの角を、ほかのウィンドウと同じように丸くする。</summary>
+    public static void RoundCorners(Form form)
+    {
+        if (!form.IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            return;
+        }
+
+        var round = DwmwcpRound;
+        try
+        {
+            DwmSetWindowAttribute(form.Handle, DwmwaWindowCornerPreference, ref round, sizeof(uint));
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // 角が四角いだけ
         }
     }
 

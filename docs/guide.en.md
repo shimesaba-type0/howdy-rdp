@@ -21,6 +21,7 @@ This guide follows the screens of the 1.1.0 development builds. The pictures are
 - [Connecting](#connecting)
 - [App-only connections](#app-only-connections)
 - [The session window](#the-session-window)
+- [The command box](#the-command-box)
 - [Startup lock](#startup-lock)
 - [Backup and import](#backup-and-import)
 - [Connection log and log viewer](#connection-log-and-log-viewer)
@@ -39,6 +40,7 @@ This guide follows the screens of the 1.1.0 development builds. The pictures are
 - **Backup:** three kinds (everything, hosts only, settings only), optionally encrypted with a passphrase or Hello.
 - **Connection log:** records when and where you connected and disconnected. The log viewer lets you search it.
 - **App-only connections:** opens just an app on the remote PC as a normal window on your desktop (needs one setting on the remote PC, once).
+- **Command box:** press a shortcut and type, for example, `connect jump01` to connect, disconnect and more.
 
 ## What it cannot do yet
 
@@ -94,6 +96,7 @@ Toolbar buttons:
 | 「＋ 追加」 (Add) | Adds a host. If a group is selected, the new host goes into it |
 | 「編集 (F2)」 (Edit) | Edits the selected host. Also 「編集…」 on the right-click menu |
 | 「セッションのウィンドウ」 (Session window) | Opens a session window without connecting. Connect from its tree on the left ([The session window](#the-session-window)) |
+| 「コマンド」 (Command) | Opens the [command box](#the-command-box) (Ctrl + Shift + Space opens it from any app) |
 | 「グループ…」 (Groups) | Add, rename, recolor, re-parent, delete and reorder groups |
 | 「タグの色…」 (Tag colors) | Gives tags a color (see [Tags and groups](#tags-and-groups)) |
 | 「バックアップ」 (Backup) → 「エクスポート…」 (Export) / 「インポート…」 (Import) | Make or restore a backup |
@@ -127,6 +130,7 @@ The menu is the same in the host list and in the tree on the left of the session
 | 「切断」 (Disconnect) | Available while connected. Asks first, then disconnects and closes the tab. Apps stay open on the remote PC. If both the desktop and an app-only connection are open, you choose which one |
 | 「サインアウト…」 (Sign out) | Available for app-only connections. Asks first, then signs out on the remote PC, closing every open app there. It is not available for desktop connections; sign out from the remote Start menu instead |
 | 「お気に入りに入れる」 / 「お気に入りから外す」 (Add to / remove from favorites) | Adds or removes the star. In the tree, favorites are also gathered at the top |
+| 「セッション一覧…」 (Session list) | Shows the open sessions (same as `list session` in the [command box](#the-command-box)) |
 
 Items you cannot use stay in the menu, in gray.
 
@@ -318,6 +322,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
   - **Double-click** a host (or press Enter) to connect. If it is already connected, its tab is shown.
   - Right-click to disconnect, add to favorites and more ([Right-clicking a host](#right-clicking-a-host)).
   - Favorite hosts are also gathered under 「お気に入り」 (Favorites) at the top. They stay in their own group too, with a star.
+  - 「セッション一覧」 (Session list) at the top, with the number of open tabs, shows the open sessions. Choose one to switch to its tab.
   - Click a group band to collapse it (click again to expand).
   - `«` at the top right folds the tree into a thin strip, and `»` opens it again. The strip shows the colors of the connected hosts; click one to switch to its tab. Drag the right edge of the tree to change its width (double-click it to go back to the default). Whether it is open and its width are the same in every window, and are kept for the next start.
   - The tree sits beside the remote screen, so opening, folding or resizing it also changes the remote screen's resolution (the same as resizing the window).
@@ -326,6 +331,32 @@ The top of the window is kept thin so the remote screen gets more room. Details 
 ![A session window opened without connecting: the connection tree on the left and the hint to choose a host on the right](images/session-empty.svg)
 
 ![The tree folded: a thin strip on the left with » and the colors of the connected hosts](images/session-folded.svg)
+
+## The command box
+
+![The command box: typing connect br lists the matching hosts. Below: choosing several hosts, and the session list](images/command-bar.svg)
+
+Press **Ctrl + Shift + Space** to open a box near the top of the screen, from any app. Candidates narrow as you type. `Tab` completes, `Enter` runs, `Esc` closes. The 「コマンド」 (Command) button in the host list opens it too.
+
+The word order is `command host[,host…] [user]`.
+
+| Command | What it does |
+| --- | --- |
+| `connect` | Connects through Windows Hello. If the host is already connected, switches to its tab |
+| `disconnect` | Disconnects and closes the tab. It does not ask, because the targets are already on screen. Apps stay open on the remote PC |
+| `logout` | Signs out on the remote PC, closing every open app there. It always asks; confirm with `Ctrl + Enter` or the button. Only for app-only connections |
+| `popout` | Moves a tab to a separate window |
+| `popin` | Moves a tab in a separate window back to the main window |
+| `list session` | Shows the open sessions. Choose one to switch to its tab |
+
+- **You can start with the host name.** Typing `jump` lists connecting, disconnecting and so on for the matching hosts.
+- **Any part of the name matches,** and so does the target (host name or IP address).
+- **Several hosts:** separate them with commas (`connect web01,dc01`) or use `*` (any characters) and `?` (one character), as in `connect branch-*`. The targets are listed before anything runs; remove one with `↑` `↓` and `Delete`, or by clicking it. Hosts are connected one at a time, and cancelling Windows Hello stops the rest.
+- **User:** usually not needed. When two or more hosts have the same name, choose with `connect dc01 admin`.
+- **Names with spaces** need quotes, as in `"Test PC"` (`Tab` adds them for you).
+- Right-click a host row to connect, disconnect, add to favorites and so on, as when [right-clicking a host](#right-clicking-a-host).
+
+Change the shortcut in 「設定」 (Settings) → 「コマンド」 (Command). Keys that another app uses cannot be chosen. If the connection setting for Windows key combinations is 「リモート コンピューター」 (remote computer), the shortcut may go to the remote PC while you are using the remote screen.
 
 ## Startup lock
 
@@ -405,6 +436,7 @@ howdy-rdp records when and where you connected and disconnected. Passwords are n
 | --- | --- |
 | 「全般」 (General) | Startup lock; Hello (every connection / skip N minutes); built-in storage (number of stored passwords, 「鍵を作り直す…」 recreate key) |
 | 「接続」 (Connection) | Default connection settings (screen size, audio, clipboard, connection speed and so on). Groups and hosts can have their own ([Inheriting connection settings](#inheriting-connection-settings)) |
+| 「コマンド」 (Command) | The shortcut that opens the [command box](#the-command-box) |
 | 「ログ」 (Log) | Whether to log, the folder, the file name pattern |
 
 「鍵を作り直す…」 (Recreate key) is for when the Hello key is gone after reinstalling Windows or resetting Hello or the PIN. All stored passwords are deleted and must be entered again.

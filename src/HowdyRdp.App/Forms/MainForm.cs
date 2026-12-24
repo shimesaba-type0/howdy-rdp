@@ -1,4 +1,5 @@
 using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.Commands;
 using HowdyRdp.Core.Connecting;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
@@ -41,6 +42,9 @@ internal sealed class MainForm : Form, IConnectPrompts
     private bool _ungroupedCollapsed;
     private bool _busy;
 
+    /// <summary>コマンド入力欄。出していないときは null。</summary>
+    private CommandBarForm? _commandBar;
+
     public MainForm(HostRepository hosts, SettingsRepository settings, BuiltInVault vault, CredentialSourceRegistry sources, ConnectionLog log, IVaultKeyProvider hostLockKeys)
     {
         _log = log;
@@ -60,6 +64,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             ColorOfGroup = g => _hosts.ColorOfGroup(g),
             Connect = (h, app, appOnly) => ConnectAsync(h, existing: null, app, appOnly),
             SetFavorite = SetFavorite,
+            ShowSessions = () => OpenCommandBar(CommandEngine.ListSessions),
             Layout = () => _settings.Current.SessionTree,
             SaveLayout = layout =>
             {
@@ -127,6 +132,29 @@ internal sealed class MainForm : Form, IConnectPrompts
         Margin = new Padding(2, 3, 2, 2),
         Padding = new Padding(4, 0, 4, 0),
     };
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        RegisterCommandKey();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        GlobalHotKey.Unregister(Handle);
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (GlobalHotKey.IsPressed(m))
+        {
+            ToggleCommandBar();
+            return;
+        }
+
+        base.WndProc(ref m);
+    }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -226,6 +254,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         {
             ToolTipText = "接続せずに、セッションのウィンドウだけを開きます。左のツリーから接続できます。",
         });
+        var command = new ToolStripButton("コマンド", null, (_, _) => OpenCommandBar(""));
+        command.MouseEnter += (_, _) => command.ToolTipText = _settings.Current.CommandKey is { Length: > 0 } key
+            ? $"接続や切断をキーボードで行う入力欄を出します ({key})。"
+            : "接続や切断をキーボードで行う入力欄を出します。";
+        tools.Items.Add(command);
         tools.Items.Add(new ToolStripSeparator());
         tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
         tools.Items.Add(new ToolStripButton("タグの色…", null, (_, _) => OpenTagColors()));
@@ -356,8 +389,9 @@ internal sealed class MainForm : Form, IConnectPrompts
         _list.SetRows(rows, selectedKey);
         ShowSelectedDetail();
 
-        // 接続中のウィンドウの左のツリーも、ホスト・グループ・接続中に合わせる
+        // 接続中のウィンドウの左のツリーと、出していればコマンド入力欄も、ホスト・グループ・接続中に合わせる
         _windows.RefreshTrees();
+        _commandBar?.Reload();
     }
 
     private GroupListRow GroupRowOf(HostGroup group, int count, bool collapsed) => new()
@@ -470,6 +504,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         menu.Items.Add(new ToolStripMenuItem("編集…", null, async (_, _) => await EditSelectedAsync()) { ShortcutKeyDisplayString = "F2" });
         menu.Items.Add(_moveMenu);
         menu.Items.Add(new ToolStripMenuItem("削除…", null, (_, _) => DeleteSelected(confirm: true)) { ShortcutKeyDisplayString = "Del" });
+        HostMenu.AddSessionsItem(menu.Items, _windows, () => OpenCommandBar(CommandEngine.ListSessions));
     }
 
     /// <summary>お気に入りに入れる・外す。一覧の星と、接続中のウィンドウのツリーを合わせ直す。</summary>
@@ -666,17 +701,28 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private async Task OpenSettingsAsync()
     {
-        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.DefaultDirectory, _hosts.Lock);
+        // 設定の画面でショートカットを押して選べるように、開いている間は外しておく
+        GlobalHotKey.Unregister(Handle);
+        using var form = new SettingsForm(_settings.Current, _vault.Count, _log.DefaultDirectory, _hosts.Lock, key => GlobalHotKey.CanRegister(Handle, key));
         if (form.ShowDialog(this) != DialogResult.OK)
         {
+            RegisterCommandKey();
             return;
         }
 
         var settings = _settings.Current;
+        settings.CommandKey = form.CommandKey;
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
         settings.Log = form.Log;
-        _settings.Save(settings);
+        try
+        {
+            _settings.Save(settings);
+        }
+        finally
+        {
+            RegisterCommandKey();
+        }
 
         // 詳細の「接続の設定」は全体の既定値を使っていることがあるので、出し直す
         ShowSelectedDetail();
@@ -976,6 +1022,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         RefreshList();
         _windows.RefreshAppearance();
         UpdateStatus();
+        RegisterCommandKey();
         Ui.Info(this, message);
     }
 
@@ -1018,11 +1065,12 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// app を渡すと、アプリだけ接続でそのアプリを開く (アプリだけ接続のタブがつながっていれば、そこで開くだけ)。
     /// appOnly だけなら、アプリを選ばずにアプリだけ接続でつなぐ (接続先で開いたままのアプリの窓が戻る)。
     /// </summary>
-    private async Task ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null, bool appOnly = false)
+    /// <returns>接続を始めたか、つながっているタブに切り替えたら true。途中でやめたら false。</returns>
+    private async Task<bool> ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null, bool appOnly = false)
     {
         if (_busy)
         {
-            return;
+            return false;
         }
 
         appOnly = appOnly || app is not null || existing is { IsAppOnly: true };
@@ -1038,12 +1086,12 @@ internal sealed class MainForm : Form, IConnectPrompts
                 {
                     open.OpenApp(app);
                     UpdateStatus($"{host.Title}: {app.Title} を開いています…");
-                    return;
+                    return true;
                 }
 
                 _windows.Activate(open);
                 UpdateStatus($"{host.Title} は接続中です。そのタブに切り替えました (もう 1 本はつなぎません)。");
-                return;
+                return true;
             }
 
             existing = open;
@@ -1054,7 +1102,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             ? $"{host.Title} はデスクトップで接続中です。\nWindows 11 は同じユーザーで 1 つしか接続できないので、アプリだけ接続を始めると、デスクトップの接続が切れることがあります。続けますか?"
             : $"{host.Title} はアプリだけで接続中です。\nWindows 11 は同じユーザーで 1 つしか接続できないので、デスクトップで接続すると、アプリだけ接続が切れることがあります。続けますか?"))
         {
-            return;
+            return false;
         }
 
         _busy = true;
@@ -1073,19 +1121,203 @@ internal sealed class MainForm : Form, IConnectPrompts
             if (!prep.IsReady)
             {
                 UpdateStatus(prep.StatusText);
-                return;
+                return false;
             }
 
             OpenSession(prep.Host, prep.Password!, existing, appOnly, app);
             _connect.MarkConnecting(prep.Host);
             RefreshList();
             UpdateStatus(app is null ? $"{prep.Host.Title} に接続しています…" : $"{prep.Host.Title} に接続して、{app.Title} を開きます…");
+            return true;
         }
         finally
         {
             prep?.ForgetPassword();
             _busy = false;
         }
+    }
+
+    /// <summary>コマンド入力欄のショートカットを、今の設定で登録する。ほかのアプリが使っていたら知らせる。</summary>
+    private void RegisterCommandKey()
+    {
+        if (!HotKey.TryParse(_settings.Current.CommandKey, out var key))
+        {
+            GlobalHotKey.Unregister(Handle);
+        }
+        else if (!GlobalHotKey.Register(Handle, key))
+        {
+            UpdateStatus($"ショートカット {key} はほかのアプリが使っています。設定の「コマンド」で選び直してください。");
+        }
+    }
+
+    /// <summary>ショートカットを押すたびに、コマンド入力欄を出す・閉じる。</summary>
+    private void ToggleCommandBar()
+    {
+        if (_commandBar is { IsDisposed: false } bar)
+        {
+            bar.Cancel();
+        }
+        else
+        {
+            OpenCommandBar("");
+        }
+    }
+
+    /// <summary>コマンド入力欄を出す。text は最初に入れておく文字 (「セッション一覧」のボタンなら list session)。</summary>
+    private void OpenCommandBar(string text)
+    {
+        // 確かめの画面や設定を開いている間は出さない (開いている画面の下で状態を変えないため)
+        if (!ForegroundWindow.CanUse(this))
+        {
+            return;
+        }
+
+        _commandBar?.Close();
+        var bar = new CommandBarForm(
+            new CommandBarSource
+            {
+                Context = CommandContextNow,
+                LineColorOf = h => _hosts.LineColorOf(h),
+                Run = RunCommand,
+                ShowHostMenu = ShowCommandHostMenu,
+            },
+            text);
+        bar.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_commandBar, bar))
+            {
+                _commandBar = null;
+            }
+        };
+        _commandBar = bar;
+        bar.Show();
+        bar.Activate();
+    }
+
+    private CommandContext CommandContextNow() => new(
+        _hosts.All
+            .OrderBy(h => h.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(h => h.UserName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(h => new CommandHost(h, _hosts.GroupOf(h) is { } group ? _hosts.PathOf(group) : null))
+            .ToList(),
+        _windows.Sessions
+            .Where(s => !s.IsDisposed)
+            .Select(s => new CommandSession(new CommandTarget(s.Host.Id, s.IsAppOnly), s.Host, s.IsActive, s.IsConnected, _windows.IsDetached(s), SessionWindows.CanDetach(s), s.LoggedInAt))
+            .ToList(),
+        _settings.Current.HelloSkipMinutes);
+
+    /// <summary>コマンド入力欄で決めたことを実行する。今はできないなら、そのわけを返す。</summary>
+    private string? RunCommand(CommandAction action)
+    {
+        if (action.Kind == CommandKind.Connect)
+        {
+            if (_busy)
+            {
+                return "ほかの接続の確認が終わってから、もう一度押してください。";
+            }
+
+            // Windows Hello の画面が後ろに隠れないよう、入力欄を閉じる前にこのアプリのウィンドウを前に出しておく
+            BringForward();
+            BeginInvoke(async () => await ConnectInOrderAsync(action.Targets));
+            return null;
+        }
+
+        foreach (var target in action.Targets)
+        {
+            // 入力欄を出している間に閉じていることがあるので、ここで探し直す
+            if (_windows.FindSession(target.HostId, target.AppOnly) is not { } session)
+            {
+                continue;
+            }
+
+            switch (action.Kind)
+            {
+                case CommandKind.Switch:
+                    _windows.Activate(session);
+                    break;
+                case CommandKind.Disconnect:
+                    _windows.Close(session, ask: false);
+                    break;
+                case CommandKind.SignOut:
+                    session.SignOut(ask: false);
+                    break;
+                case CommandKind.PopOut when SessionWindows.CanDetach(session):
+                    _windows.Detach(session);
+                    break;
+                case CommandKind.PopIn:
+                    _windows.MoveToPrimary(session);
+                    break;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>1 台ずつ順番に接続する。Windows Hello などを途中でやめたら、残りはつながない。</summary>
+    private async Task ConnectInOrderAsync(IReadOnlyList<CommandTarget> targets)
+    {
+        for (var i = 0; i < targets.Count; i++)
+        {
+            if (_hosts.Find(targets[i].HostId) is not { } host)
+            {
+                continue;
+            }
+
+            if (!await ConnectAsync(host, existing: null))
+            {
+                if (i < targets.Count - 1)
+                {
+                    UpdateStatus($"{host.Title} でやめたので、残りの {targets.Count - 1 - i} 台はつないでいません。");
+                }
+
+                return;
+            }
+        }
+    }
+
+    /// <summary>接続するタブが入るウィンドウ (なければホスト一覧) を前に出す。</summary>
+    private void BringForward()
+    {
+        if (_windows.Primary is { } primary)
+        {
+            primary.ShowAndActivate();
+            return;
+        }
+
+        if (WindowState == FormWindowState.Minimized)
+        {
+            WindowState = FormWindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    /// <summary>コマンド入力欄の行を右クリックしたときのメニュー (ツリーと同じ)。</summary>
+    private void ShowCommandHostMenu(HostEntry host, Point screen)
+    {
+        // もう一覧から消したホスト (つないだまま消した) には、接続やお気に入りを出さない
+        if (_hosts.Find(host.Id) is null)
+        {
+            return;
+        }
+
+        var menu = new ContextMenuStrip();
+        var bold = new Font(menu.Font, FontStyle.Bold);
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Disposed += (_, _) => bold.Dispose();
+        HostMenu.AddItems(
+            menu.Items,
+            host,
+            _windows,
+            bold,
+            async (app, appOnly) =>
+            {
+                BringForward();
+                await ConnectAsync(host, existing: null, app, appOnly);
+            },
+            favorite => SetFavorite(host, favorite),
+            action => BeginInvoke(action));
+        menu.Show(screen);
     }
 
     PasswordAnswer? IConnectPrompts.AskPassword(HostEntry host)
