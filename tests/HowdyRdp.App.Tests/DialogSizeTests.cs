@@ -106,7 +106,7 @@ public class DialogSizeTests
         }
     }
 
-    private static void SetScale(int percent)
+    internal static void SetScale(int percent)
     {
         var script = Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")!, "tests", "HowdyRdp.App.Tests", "set-scale.ps1");
         using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pwsh", ["-NoProfile", "-File", script, "-Percent", $"{percent}", "-ForNow"]) { UseShellExecute = false })!;

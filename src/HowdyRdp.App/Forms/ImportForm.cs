@@ -89,7 +89,7 @@ internal sealed class ImportForm : Form
                 stack.Controls.Add(_settings);
             }
 
-            var notes = new List<string> { "Hello の確認の省略、接続の既定の設定、接続ログ、ロックの画面の設定を、ファイルの内容にします。ホスト一覧のウィンドウの位置と大きさは今のままです。" };
+            var notes = new List<string> { "Hello の確認の省略、接続の既定の設定、見た目、接続ログ、ロックの画面の設定を、ファイルの内容にします。ホスト一覧のウィンドウの位置と大きさは今のままです。" };
             notes.AddRange(settingsNotes ?? []);
             stack.Controls.Add(Ui.Note(string.Join("\n", notes), 440));
         }

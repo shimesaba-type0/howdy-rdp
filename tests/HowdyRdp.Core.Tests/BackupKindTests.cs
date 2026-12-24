@@ -18,6 +18,7 @@ public class BackupKindTests
         Log = new LogSettings { Enabled = true, Directory = @"D:\example-logs", FileNameFormat = "&h-%Y-%m.jsonl" },
         PreferHelloAtUnlock = true,
         CommandHotKey = "Ctrl+Alt+K",
+        MainGlass = GlassMode.Off,
         MainWindow = new WindowPlacement { X = 10, Y = 20, Width = 800, Height = 600 },
     };
 
@@ -116,7 +117,58 @@ public class BackupKindTests
         Assert.Equal("&h-%Y-%m.jsonl", target.Log.FileNameFormat);
         Assert.True(target.PreferHelloAtUnlock);
         Assert.Equal("Ctrl+Alt+K", target.CommandKeyInUse);
+        Assert.Equal(GlassMode.Off, target.MainGlass);
         Assert.Equal(1, target.MainWindow!.X); // ウィンドウの位置はこの PC のまま
+    }
+
+    /// <summary>試しに作った版が書いた「全面」は、読めないことにせず帯だけにする。ほかの設定もそのまま読める。</summary>
+    [Theory]
+    [InlineData("\"Full\"", GlassMode.Bands)]
+    [InlineData("\"Off\"", GlassMode.Off)]
+    [InlineData("\"Bands\"", GlassMode.Bands)]
+    [InlineData("null", GlassMode.Bands)]
+    [InlineData("7", GlassMode.Bands)]
+    [InlineData("{ \"a\": [1] }", GlassMode.Bands)]
+    public void Glass_UnknownLookInTheSettingsFile_OpensAsBands(string written, GlassMode expected)
+    {
+        using var dir = new TempDir();
+        Directory.CreateDirectory(Path.GetDirectoryName(dir.Paths.SettingsFile)!);
+        File.WriteAllText(dir.Paths.SettingsFile, $$"""{ "HelloSkipMinutes": 5, "MainGlass": {{written}} }""");
+        var repo = new SettingsRepository(dir.Paths);
+        Assert.Equal(5, repo.Current.HelloSkipMinutes);
+        Assert.Equal(expected, repo.Current.MainGlass);
+
+        repo.Save(repo.Current);
+        Assert.Contains($"\"MainGlass\": \"{expected}\"", File.ReadAllText(dir.Paths.SettingsFile));
+        Assert.Equal(expected, new SettingsRepository(dir.Paths).Current.MainGlass);
+    }
+
+    [Fact]
+    public void Glass_UnknownLookInABackup_RestoresAsBands()
+    {
+        using var dir = new TempDir();
+        var doc = HostImporter.CreateBackup(BackupKind.Settings, Seed(dir), null, BackupSettings.From(SampleSettings(), HostListLockKind.None), null);
+        var json = Encoding.UTF8.GetString(HostExportFile.Serialize(doc));
+        Assert.Contains("\"MainGlass\": \"Off\"", json);
+        var path = Path.Combine(dir.Path, "full.json");
+        File.WriteAllText(path, json.Replace("\"MainGlass\": \"Off\"", "\"MainGlass\": \"Full\""));
+
+        var target = new AppSettings { MainGlass = GlassMode.Off };
+        HostExportFile.Read(path).Document!.Settings!.ApplyTo(target, _ => true);
+        Assert.Equal(GlassMode.Bands, target.MainGlass);
+        Assert.Equal(5, target.HelloSkipMinutes);
+    }
+
+    /// <summary>すりガラスの項目がない古いバックアップでは、今の見た目のまま。設定ファイルに項目がなければ、帯だけ。</summary>
+    [Fact]
+    public void OldFilesWithoutGlass_KeepTheCurrentLook_OrUseTheBands()
+    {
+        var target = new AppSettings { MainGlass = GlassMode.Off };
+        new BackupSettings().ApplyTo(target, _ => true);
+        Assert.Equal(GlassMode.Off, target.MainGlass);
+
+        Assert.Equal(GlassMode.Bands, new AppSettings().MainGlass);
+        Assert.Equal(GlassMode.Bands, new AppSettings { MainGlass = (GlassMode)99 }.Normalize().MainGlass);
     }
 
     /// <summary>ショートカットの項目がない古いバックアップでは、今のキーのままにする。</summary>

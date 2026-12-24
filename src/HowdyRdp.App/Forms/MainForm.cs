@@ -37,9 +37,11 @@ internal sealed class MainForm : Form, IConnectPrompts
     private readonly ToolStripStatusLabel _vaultChip = Chip();
     private readonly ToolStripStatusLabel _connectedChip = Chip();
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleRight };
-    private readonly StatusStrip _statusStrip = new() { SizingGrip = true };
     private readonly SessionWindows _windows;
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 30_000 };
+    private readonly GlassToolStrip _tools = new() { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
+    private readonly GlassStatusStrip _statusStrip = new() { SizingGrip = true };
+    private readonly GlassBands _glass;
     private bool _ungroupedCollapsed;
     private bool _busy;
 
@@ -109,6 +111,8 @@ internal sealed class MainForm : Form, IConnectPrompts
         _statusStrip.Items.Add(_connectedChip);
         _statusStrip.Items.Add(_status);
         Controls.Add(_statusStrip);
+
+        _glass = new GlassBands(this, _tools, _statusStrip, _search.TextBox) { Mode = _settings.Current.MainGlass };
 
         RefreshList();
         UpdateStatus();
@@ -204,6 +208,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         _clock.Dispose();
+        _glass.Dispose();
         SavePlacement();
         _windows.CloseAll();
 
@@ -275,7 +280,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         };
         _list.ContextMenuStrip = menu;
 
-        var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4) };
+        var tools = _tools;
         tools.Items.Add(new ToolStripButton("＋ 追加", null, async (_, _) => await AddHostAsync()));
         tools.Items.Add(new ToolStripButton("編集 (F2)", null, async (_, _) => await EditSelectedAsync()));
         tools.Items.Add(new ToolStripButton("セッションのウィンドウ", null, (_, _) => OpenEmptySession())
@@ -743,6 +748,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
         settings.Log = form.Log;
+        settings.MainGlass = form.MainGlass;
         try
         {
             _settings.Save(settings);
@@ -754,6 +760,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         // 詳細の「接続の設定」は全体の既定値を使っていることがあるので、出し直す
         ShowSelectedDetail();
+        _glass.Mode = _settings.Current.MainGlass;
         _log.Configure(_settings.Current.Log);
         _vault.SkipDuration = TimeSpan.FromMinutes(_settings.Current.HelloSkipMinutes);
         _vault.ClearCache();
@@ -1049,6 +1056,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         RefreshList();
         _windows.RefreshAppearance();
+        _glass.Mode = _settings.Current.MainGlass;
         UpdateStatus();
         RegisterCommandKey();
         Ui.Info(this, message);

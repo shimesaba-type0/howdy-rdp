@@ -175,7 +175,7 @@ jobs:
       matrix:
         include:
           - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~SessionWindowTests
+            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~GlassTests&FullyQualifiedName!~SessionWindowTests
           - part: screens
             filter: FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~DialogSizeTests
           - part: session-window
@@ -184,6 +184,12 @@ jobs:
           - part: scale-150
             scale: 150
             filter: FullyQualifiedName~DialogSizeTests|FullyQualifiedName~App.Tests.WindowTests|FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~Handle_
+          # ホスト一覧のすりガラス。途中で拡大率を変えるので、ほかのテストと分ける
+          - part: glass
+            filter: FullyQualifiedName~GlassTests
+          - part: glass-150
+            scale: 150
+            filter: FullyQualifiedName~GlassTests
           - part: frame
             filter: FullyQualifiedName~ColorFrame_FollowsTheWindow
           - part: resume
