@@ -84,10 +84,13 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             var window = RemoteAppWindows.Find()[0];
             var frames = app.Windows.Get<Dictionary<IntPtr, AppWindowFrame>>("_appFrames");
             await Howdy.Until(() => frames.ContainsKey(window), "色の枠が付いた状態");
+
+            // howdy-rdp の窓に隠れていると色を見られないので、アプリの窓を前に出してから
+            Desktop.Front(window);
             await Task.Delay(1000);
             var frame = frames[window].Handle;
             Assert.Equal(Desktop.BoundsOf(window), Desktop.RawBoundsOf(frame));
-            AssertColored(Desktop.BoundsOf(window));
+            await AssertColoredAsync(window);
 
             // 窓の位置と枠の位置を、別のスレッドで細かく測りながら、タイトル バーをマウスで引く
             var start = Desktop.BoundsOf(window);
@@ -108,7 +111,7 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
             Assert.True(end.X - start.X > 200, $"窓が動いていません ({start} → {end})。");
             Assert.True(moves >= 10, $"窓が動いた回数が少なすぎて、測れていません ({moves} 回)。");
             Assert.Equal(end, Desktop.RawBoundsOf(frame));
-            AssertColored(end);
+            await AssertColoredAsync(window);
 
             // 直す前は 200 ms おきに合わせていた。その半分より短ければ、動きの知らせで合わせている
             Assert.True(longest < TimeSpan.FromMilliseconds(100), $"枠が最長 {longest.TotalMilliseconds:0} ms 遅れました。");
@@ -193,30 +196,24 @@ public class AppOnlyConnectionTests(ITestOutputHelper output)
         return await Howdy.Answer(ok);
     }
 
-    /// <summary>窓の四辺に、ホストの色の線が画面に出ているか。</summary>
-    private static void AssertColored(Rectangle window)
+    /// <summary>窓の四辺に、ホストの色の線が画面に出ているか (描き終わるまで少し待つ)。</summary>
+    private static async Task AssertColoredAsync(IntPtr window)
     {
-        var color = ColorTranslator.FromHtml("#C0392B");
-        using var shot = Desktop.Capture(window);
-        var (w, h) = (shot.Width, shot.Height);
-        foreach (var blt in new[] { false, true })
+        var state = "";
+        await Howdy.Until(() =>
         {
-            using var b = new Bitmap(w, h);
-            using (var g = Graphics.FromImage(b))
-            {
-                g.CopyFromScreen(window.Location, Point.Empty, window.Size, blt ? CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt : CopyPixelOperation.SourceCopy);
-            }
-
-            TestLog.Write($"DIAG blt={blt} 上から {string.Join(" ", Enumerable.Range(0, 8).Select(y => $"{b.GetPixel(w / 2, y).ToArgb():X8}"))} 左から {string.Join(" ", Enumerable.Range(0, 8).Select(x => $"{b.GetPixel(x, h / 2).ToArgb():X8}"))} 下から {string.Join(" ", Enumerable.Range(1, 8).Select(y => $"{b.GetPixel(w / 2, h - y).ToArgb():X8}"))} 右から {string.Join(" ", Enumerable.Range(1, 8).Select(x => $"{b.GetPixel(w - x, h / 2).ToArgb():X8}"))}");
-            TestLog.Write("DIAG 数 " + string.Join(" ", Enumerable.Range(0, 5).Select(y => $"上{y}:{Desktop.Count(b, new Rectangle(0, y, w, 1), color)}/{w}")));
-        }
-
-        TestLog.Write("DIAG 前から " + string.Join(" > ", Desktop.Windows().Select(x => $"{Desktop.Describe(x)}{Desktop.RawBoundsOf(x)}")));
-        Assert.True(Desktop.Count(shot, new Rectangle(0, 0, w, 1), color) > w * 0.9, "上の枠の色が出ていません。");
-        Assert.True(Desktop.Count(shot, new Rectangle(0, h - 1, w, 1), color) > w * 0.9, "下の枠の色が出ていません。");
-        Assert.True(Desktop.Count(shot, new Rectangle(0, 0, 1, h), color) > h * 0.9, "左の枠の色が出ていません。");
-        Assert.True(Desktop.Count(shot, new Rectangle(w - 1, 0, 1, h), color) > h * 0.9, "右の枠の色が出ていません。");
-        Assert.Equal(0, Desktop.Count(shot, new Rectangle(w / 4, h / 4, w / 2, h / 2), color));
+            var color = ColorTranslator.FromHtml("#C0392B");
+            using var shot = Desktop.Capture(Desktop.BoundsOf(window));
+            var (w, h) = (shot.Width, shot.Height);
+            var top = Desktop.Count(shot, new Rectangle(0, 0, w, 1), color);
+            var bottom = Desktop.Count(shot, new Rectangle(0, h - 1, w, 1), color);
+            var left = Desktop.Count(shot, new Rectangle(0, 0, 1, h), color);
+            var right = Desktop.Count(shot, new Rectangle(w - 1, 0, 1, h), color);
+            var inside = Desktop.Count(shot, new Rectangle(w / 4, h / 4, w / 2, h / 2), color);
+            state = $"上 {top}/{w}、下 {bottom}/{w}、左 {left}/{h}、右 {right}/{h}、中 {inside}";
+            return top > w * 0.9 && bottom > w * 0.9 && left > h * 0.9 && right > h * 0.9 && inside == 0;
+        }, () => $"四辺にホストの色が出ている状態 ({state})", 5);
+        TestLog.Write($"[枠の色] {state}");
     }
 
     /// <summary>今出ている右クリックのメニュー。</summary>
