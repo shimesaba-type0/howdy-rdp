@@ -132,7 +132,7 @@ flowchart LR
 
 ![コマンド入力欄。うった 字に あう ホストが ならぶ](images/command-bar.svg)
 
-1. Ctrl と Shift と Space を いっしょに おします。字を うつ ところが 出ます。
+1. Ctrl と Alt と G を いっしょに おします。字を うつ ところが 出ます。
 2. `connect` と、ホストの 名前を うちます (例: `connect web01`)。名前の はじめだけでも、下に ホストが ならびます。
 3. Enter を おします。Windows Hello で たしかめると、つながります。
 

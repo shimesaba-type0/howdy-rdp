@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HowdyRdp.Core.Models;
 
 public sealed class AppSettings
@@ -29,13 +31,37 @@ public sealed class AppSettings
     /// <summary>接続中のウィンドウの左のツリーを開いているかと、その幅。ウィンドウごとではなく全体で 1 つ。</summary>
     public SessionTreeLayout SessionTree { get; set; } = new();
 
-    /// <summary>コマンド入力欄を出すショートカット (<see cref="HotKey"/> の形)。空なら使わない。</summary>
-    public string CommandKey { get; set; } = HotKey.DefaultText;
+    /// <summary>
+    /// 選んだ、コマンド入力欄を出すショートカット (<see cref="HotKey"/> の形)。空なら使わない。null なら既定のまま
+    /// (既定のキーは書き残さないので、あとで既定を変えても、選んだ人のキーだけが残る)。
+    /// </summary>
+    public string? CommandHotKey { get; set; }
+
+    /// <summary>
+    /// 1.1.0-dev.127 が書いたショートカット。設定を保存するたびに既定のキーも書いていたので、そのときの既定
+    /// (<see cref="HotKey.FirstDefaultText"/>) なら選んだものとは見なさない。読むだけで、もう書かない。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CommandKey { get; set; }
+
+    /// <summary>今使うショートカット。空なら使わない。</summary>
+    [JsonIgnore]
+    public string CommandKeyInUse
+    {
+        get => CommandHotKey ?? HotKey.DefaultText;
+        set => CommandHotKey = value == HotKey.DefaultText ? null : value;
+    }
 
     public AppSettings Normalize()
     {
-        // 空は「使わない」。読めないものは最初のキーに戻す
-        CommandKey = CommandKey is "" ? "" : HotKey.TryParse(CommandKey, out var key) ? key.ToString() : HotKey.DefaultText;
+        CommandHotKey ??= HotKey.ChosenInFirstBuild(CommandKey);
+        CommandKey = null;
+
+        // 空は「使わない」。読めないものは既定のキーに戻す
+        if (CommandHotKey is not (null or ""))
+        {
+            CommandKeyInUse = HotKey.TryParse(CommandHotKey, out var key) ? key.ToString() : HotKey.DefaultText;
+        }
         MainList = (MainList ?? new ListLayout()).Normalize();
         SessionTree = (SessionTree ?? new SessionTreeLayout()).Normalize();
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();

@@ -190,22 +190,38 @@ internal sealed class SettingsForm : Form
 
     private TabPage CommandPage(AppSettings current)
     {
-        _commandKeyOn.Checked = HotKey.TryParse(current.CommandKey, out var key);
+        _commandKeyOn.Checked = HotKey.TryParse(current.CommandKeyInUse, out var key);
         if (key is not null)
         {
             _commandKey.Value = key;
         }
 
-        _commandKey.Enabled = _commandKeyOn.Checked;
-        _commandKeyOn.CheckedChanged += (_, _) => _commandKey.Enabled = _commandKeyOn.Checked;
+        // 日本語と英語のどちらのキーボードでも同じ場所にあるキーを、押さなくても選べるようにしておく
+        var row = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        row.Controls.Add(_commandKey);
+        foreach (var text in new[] { HotKey.DefaultText, "Win+Shift+I" })
+        {
+            var button = new Button { Text = text, AutoSize = true };
+            button.Click += (_, _) =>
+            {
+                if (HotKey.TryParse(text, out var preset))
+                {
+                    _commandKey.Value = preset;
+                }
+            };
+            row.Controls.Add(button);
+        }
+
+        row.Enabled = _commandKeyOn.Checked;
+        _commandKeyOn.CheckedChanged += (_, _) => row.Enabled = _commandKeyOn.Checked;
 
         return Ui.Page("コマンド",
             _commandKeyOn,
             Ui.Note("接続や切断を、キーボードだけで行う入力欄です。ほかのアプリを使っているときにも出せます。オフにしても、ホスト一覧の「コマンド」のボタンから出せます。", 440),
             Ui.Caption("ショートカット (欄を押してから、使いたいキーを押す)"),
-            _commandKey,
-            Ui.Note("文字と数字は、Ctrl・Alt・Shift のうち 2 つ以上と組み合わせます (Ctrl か Alt を含める)。Space と F1〜F24 は、Ctrl か Alt だけでも使えます。", 440),
-            Ui.Note("接続の設定の「キーの組み合わせ」を「リモート コンピューター」にしていると、リモートの画面を触っている間はショートカットが接続先に届いて、入力欄が出ないことがあります。", 440));
+            row,
+            Ui.Note("文字と数字は、Ctrl・Alt・Shift のうち 2 つ以上と組み合わせます (Ctrl か Alt を含める)。Space と F1〜F24 (F12 を除く) は、Ctrl か Alt だけでも使えます。Win キーは、Ctrl・Alt・Shift のどれかと文字との組み合わせで使えます (Win+Shift+S など、Windows が使っているものは選べません)。", 440),
+            Ui.Note("接続の設定の「キーの組み合わせ」を「リモート コンピューター」にしていると、リモートの画面を触っている間はショートカットが接続先に届いて、入力欄が出ないことがあります。Win キーを使うものは、とくにそうです。ほかの 2 つの設定なら、手元に届きます。", 440));
     }
 
     private TabPage LogPage()
