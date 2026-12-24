@@ -127,8 +127,8 @@ public class ClosingTests(ITestOutputHelper output)
     /// WindowsShutdown は接続したまま Windows の終了の知らせを受けたとき (確認の画面を出して Windows の終了を止めないことも見る)。
     /// </summary>
     [RdpTheory]
-    [InlineData(QuitProgram.Desktop)]
-    [InlineData(QuitProgram.Apps)]
+    [InlineData(QuitProgram.DesktopOpen)]
+    [InlineData(QuitProgram.AppsOpen)]
     [InlineData(QuitProgram.AfterClosing)]
     [InlineData(QuitProgram.WindowsShutdown)]
     public void Quitting_EndsTheProcess(string way)

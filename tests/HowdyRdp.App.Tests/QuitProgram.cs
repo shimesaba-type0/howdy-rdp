@@ -13,8 +13,8 @@ namespace HowdyRdp.App.Tests;
 /// </summary>
 internal static class QuitProgram
 {
-    public const string Desktop = "QuitDesktop";
-    public const string Apps = "QuitApps";
+    public const string DesktopOpen = "QuitDesktop";
+    public const string AppsOpen = "QuitApps";
     public const string AfterClosing = "QuitAfterClosing";
     public const string WindowsShutdown = "WindowsShutdown";
 
@@ -37,7 +37,7 @@ internal static class QuitProgram
         Howdy.RunUntilQuit(dir, async app =>
         {
             RdpSessionControl session;
-            if (way == Apps)
+            if (way == AppsOpen)
             {
                 session = await AppOnlyConnectionTests.OpenAppAsync(app, host);
             }
@@ -50,7 +50,7 @@ internal static class QuitProgram
             TestLog.Write($"{way}: 終了する");
             switch (way)
             {
-                case Desktop or Apps:
+                case DesktopOpen or AppsOpen:
                     app.Main.BeginInvoke(app.Main.Close);
                     await Howdy.Answer(ok: true, check: text =>
                     {
@@ -96,7 +96,7 @@ internal static class QuitProgram
         {
             if (IsWindow(hwnd) && SendMessage(hwnd, wmQueryEndSession, IntPtr.Zero, IntPtr.Zero) == IntPtr.Zero)
             {
-                TestLog.Write($"終わってよいかに、いいえと答えた窓: {global::HowdyRdp.App.Tests.Desktop.Describe(hwnd)}");
+                TestLog.Write($"終わってよいかに、いいえと答えた窓: {Desktop.Describe(hwnd)}");
                 Environment.Exit(3);
             }
         }
