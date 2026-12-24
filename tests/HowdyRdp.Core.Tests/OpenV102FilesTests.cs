@@ -5,7 +5,7 @@ using HowdyRdp.Core.Storage;
 namespace HowdyRdp.Core.Tests;
 
 /// <summary>
-/// v1.0.2 が書いた hosts.json と settings.json を、そのまま開けること。
+/// v1.0.2 の形の hosts.json と settings.json を、そのまま開けること。
 /// 書いてあった値が、開いて保存し直しても 1 つも変わらないことを見る (項目が増えるのはよい)。
 /// </summary>
 public class OpenV102FilesTests
@@ -83,7 +83,7 @@ public class OpenV102FilesTests
             "BitmapCache": false,
             "AutoReconnect": false
           },
-          "Log": { "Enabled": false, "Directory": "", "FileNameFormat": "log-%Y-%m.jsonl" },
+          "Log": { "Enabled": false, "Directory": "D:\\logs", "FileNameFormat": "log-%Y-%m.jsonl" },
           "PreferHelloAtUnlock": true,
           "MainWindow": { "X": 10, "Y": 20, "Width": 1200, "Height": 700, "Maximized": true },
           "MainList": { "NameWidth": 210, "TagsWidth": 170, "AddressWidth": 180, "DetailWidth": 400 }
