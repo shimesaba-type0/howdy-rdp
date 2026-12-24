@@ -107,6 +107,23 @@ public class HostListTests
         });
     }
 
+    /// <summary>下の帯の知らせの文字が、右下の (大きさを変える) つまみに押し出されずに出る。拡大率 150% で起動すると、出なかった。</summary>
+    [UiFact]
+    public void StatusMessage_HasItsPlaceInTheBottomBand()
+    {
+        using var dir = new TempDir();
+        Howdy.Run(dir, app =>
+        {
+            var status = app.Main.Get<ToolStripStatusLabel>("_status");
+            var strip = (StatusStrip)status.Owner!;
+            var where = $"{status.Placement} {status.Bounds}。下の帯は {strip.ClientSize}、つまみは {strip.SizeGripBounds}";
+            Assert.True(status.Placement == ToolStripItemPlacement.Main, $"知らせの欄が出ていません: {where}");
+            Assert.False(status.Bounds.IntersectsWith(strip.SizeGripBounds), $"知らせの欄がつまみに重なっています: {where}");
+            Assert.True(status.Width >= TextRenderer.MeasureText("web01 に接続しています…", status.Font).Width, $"知らせの欄が狭すぎます: {where}");
+            return Task.CompletedTask;
+        }, Seed);
+    }
+
     [UiFact]
     public void Search_FindsByNameAddressTagAndId_EvenInACollapsedGroup()
     {
