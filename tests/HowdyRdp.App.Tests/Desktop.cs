@@ -184,6 +184,23 @@ internal static class Desktop
         return text.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
+    /// <summary>ダイアログの中の、その文字のボタンを押す (「&amp;」の印は無視)。なければ false。</summary>
+    public static bool PressButton(IntPtr dialog, params string[] texts)
+    {
+        var found = IntPtr.Zero;
+        EnumChildWindows(dialog, (child, _) =>
+        {
+            if (ClassOf(child) == "Button" && texts.Contains(Title(child).Replace("&", "", StringComparison.Ordinal)))
+            {
+                found = child;
+                return false;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        return found != IntPtr.Zero && PostMessage(found, 0x00F5, 0, IntPtr.Zero); // BM_CLICK
+    }
+
     /// <summary>確認の画面のボタンを押す (OK は 1、キャンセルは 2)。</summary>
     public static void Press(IntPtr dialog, int buttonId) => PostMessage(dialog, 0x0111, buttonId, IntPtr.Zero);
 

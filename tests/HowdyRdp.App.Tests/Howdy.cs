@@ -250,9 +250,18 @@ internal sealed class Howdy
     public async Task<RdpSessionControl> ConnectedAsync(HostEntry host, bool appOnly = false)
     {
         RdpSessionControl? session = null;
+        var answered = new HashSet<IntPtr>();
         await Until(() =>
         {
             session = SessionOf(host, appOnly);
+
+            // 接続先の確認の画面 (証明書を自分で作ったものなので出る)。使う人と同じように「はい」を押す
+            foreach (var dialog in Desktop.Dialogs().Where(answered.Add))
+            {
+                var pressed = Desktop.PressButton(dialog, "Yes", "はい", "はい(Y)", "Connect", "接続");
+                Console.WriteLine($"[確認の画面] {Desktop.TextOf(dialog).Replace('\n', '/')} → {(pressed ? "はい" : "押すボタンがない")}");
+            }
+
             if (session is { IsActive: false, LastDisconnectReason: not 0 })
             {
                 var overlay = session.Get<Label>("_overlay").Text;
