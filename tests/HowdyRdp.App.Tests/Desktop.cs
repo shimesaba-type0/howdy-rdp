@@ -105,6 +105,9 @@ internal static class Desktop
         await Task.Delay(150);
     }
 
+    /// <summary>いま前にいる窓 (ほかのアプリのものも)。</summary>
+    public static IntPtr Foreground => GetForegroundWindow();
+
     public static bool IsFront(Form form) => GetForegroundWindow() == form.Handle;
 
     /// <summary>画面に見えているとおりに、部品のところを写す。</summary>
