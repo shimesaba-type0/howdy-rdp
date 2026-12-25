@@ -45,11 +45,11 @@
 <text class="t" x="34" y="446.7" font-size="12" fill="#6D6D6D">Hello の確認の省略、接続の既定の設定、見た目、接続ログ、ロックの画面の設定</text>
 <text class="t" x="34" y="463.7" font-size="12" fill="#6D6D6D">を、ファイルの内容にします。ホスト一覧のウィンドウの位置と大きさは今のま</text>
 <text class="t" x="34" y="480.7" font-size="12" fill="#6D6D6D">まです。</text>
-<rect x="402.26" y="501.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="405.76" y1="523.5" x2="475.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="440.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="308.26" y="501.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="311.76" y1="523.5" x2="391.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="351.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">戻す</text>
+<rect x="392.26" y="501.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="395.76" y1="523.5" x2="475.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="435.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">戻す</text>
+<rect x="298.26" y="501.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="301.76" y1="523.5" x2="381.76" y2="523.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="341.76" y="516.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
 <rect x="18" y="18" width="469.76" height="514" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

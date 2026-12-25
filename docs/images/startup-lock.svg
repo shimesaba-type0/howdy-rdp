@@ -137,11 +137,11 @@
 <text class="t" x="34" y="668.7" font-size="12" fill="#6D6D6D">作り直す」をしても、ホスト一覧は開けます)。ロック中の接続ログには、接続先 (ホ</text>
 <text class="t" x="34" y="685.7" font-size="12" fill="#6D6D6D">スト名・アドレス・ユーザー名) を書かず、ホスト ID だけを残します。ロックする</text>
 <text class="t" x="34" y="702.7" font-size="12" fill="#6D6D6D">前に書いたログはそのまま残ります。</text>
-<rect x="522.54" y="723.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="526.04" y1="745.5" x2="596.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="561.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="428.54" y="723.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="432.04" y1="745.5" x2="512.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="472.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="512.54" y="723.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="516.04" y1="745.5" x2="596.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="556.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="418.54" y="723.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="422.04" y1="745.5" x2="502.04" y2="745.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="462.04" y="738.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
 <rect x="18" y="18" width="590.04" height="736" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

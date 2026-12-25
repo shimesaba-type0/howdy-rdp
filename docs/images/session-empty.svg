@@ -43,7 +43,7 @@
 <line x1="35.5" y1="198" x2="46.5" y2="198" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="52.5" y="193" width="10" height="10" rx="2" fill="#E48E8B"/>
 <text class="t" x="68.5" y="202.2" font-size="12" fill="#202124">web01</text>
-<text class="t" x="68.5" y="215.675" font-size="10.5" fill="#6B7280">CORP\tanaka.hirosh…min-tokyo-01</text>
+<text class="t" x="68.5" y="215.675" font-size="10.5" fill="#6B7280">EXAMPLE\admin</text>
 <path d="M35.5,222 V229.0 Q35.5,234.0 40.5,234.0 H46.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="51" y="223.5" width="201.5" height="21" rx="5" fill="#DFEBFB" stroke="#BEC8D5" stroke-width="1"/>
 <text class="t" x="59.5" y="237.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
@@ -52,6 +52,7 @@
 <path d="M53.5,246 V253 Q53.5,258 58.5,258 H64.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="70.5" y="253" width="10" height="10" rx="2" fill="#E4DB8B"/>
 <text class="t" x="86.5" y="262.2" font-size="12" fill="#202124">test-win11</text>
+<text class="t" x="86.5" y="275.675" font-size="10.5" fill="#6B7280">tester</text>
 <rect x="27.5" y="283.5" width="225" height="21" rx="5" fill="#C5F7D1" stroke="#A7D2B2" stroke-width="1"/>
 <text class="t" x="36" y="297.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
 <text class="t" x="46" y="298.2" font-size="12" fill="#202124" font-weight="bold">支店</text>
@@ -60,7 +61,7 @@
 <line x1="35.5" y1="318" x2="46.5" y2="318" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="52.5" y="313" width="10" height="10" rx="2" fill="#E48E8B"/>
 <text class="t" x="68.5" y="322.2" font-size="12" fill="#202124">branch-fs</text>
-<text class="t" x="68.5" y="335.675" font-size="10.5" fill="#6B7280">branch-admin</text>
+<text class="t" x="68.5" y="335.675" font-size="10.5" fill="#6B7280">EXAMPLE\branch-fil…er-admin-01</text>
 <line x1="35.5" y1="342" x2="35.5" y2="378" stroke="#A3A3A3" stroke-width="1.2"/>
 <line x1="35.5" y1="354" x2="46.5" y2="354" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="53" y="349.5" width="9" height="9" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
@@ -68,7 +69,7 @@
 <path d="M35.5,378 V385 Q35.5,390 40.5,390 H46.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
 <rect x="52.5" y="385" width="10" height="10" rx="2" fill="#E48E8B"/>
 <text class="t" x="68.5" y="394.2" font-size="12" fill="#202124">jump01</text>
-<text class="t" x="68.5" y="407.675" font-size="10.5" fill="#6B7280">jumpuser</text>
+<text class="t" x="68.5" y="407.675" font-size="10.5" fill="#6B7280">EXAMPLE\ops</text>
 <rect x="27.5" y="415.5" width="225" height="21" rx="5" fill="#ECECEA" stroke="#C9C9C7" stroke-width="1"/>
 <text class="t" x="36" y="429.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
 <text class="t" x="46" y="430.2" font-size="12" fill="#202124" font-weight="bold">グループなし</text>

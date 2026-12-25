@@ -1,16 +1,25 @@
 """ダイアログの画面イメージ。"""
 
-from svgkit import (C, DARK, GRAY, Flow, blend, button, checkbox, combo, dialog, numeric, radio, swatch, textbox, tw)
+from svgkit import (C, DARK, GRAY, Flow, badge, blend, button, checkbox, combo, dialog, numeric, radio, swatch, textbox,
+                    tw)
 
 HOST_GUID = "3f2a9c41-7b1e-4d5a-9c2f-8e6b1d0a4c77"
 
 
-def host_edit():
+PC_ONLY = ("内蔵の保存はこの PC 専用です。PC が壊れたり替わったりすると取り出せないので、"
+           "元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。")
+
+
+def _host_form(new, marks=None):
+    """ホストの追加・編集の中身。new なら追加 (パスワードを打ったところ)。marks に、番号を付ける場所を入れて返す。"""
+    marks = {} if marks is None else marks
+
     def draw(f: Flow):
         s = f.s
         f.caption("表示名")
         x, y = f.row()
         textbox(s, x, y, 340, "web01")
+        marks["name"] = (x + 340, y)
         # ホスト名とポート
         f.y += 8
         cap = "ホスト名か IP アドレス (「:ポート」をつけるとポートの欄に移します)"
@@ -21,10 +30,12 @@ def host_edit():
         f.y += 18
         x, y = f.row()
         textbox(s, x, y, 250, "192.0.2.10")
+        marks["host"] = (x + 250, y)
         numeric(s, px, y, 80, "3389")
         f.caption("ユーザー名")
         x, y = f.row()
         textbox(s, x, y, 340, "EXAMPLE\\admin")
+        marks["user"] = (x + 340, y)
         f.caption("タグ (本番・開発・AD・監視 など、いくつでも。色はホスト一覧の「タグの色…」で決めます)")
         x, y = f.row()
         textbox(s, x, y, 360, "本番, AD")
@@ -41,9 +52,14 @@ def host_edit():
         combo(s, x, y, 200, "内蔵")
         f.caption("パスワード")
         x, y = f.row()
-        textbox(s, x, y, 340, "", "保存済み (変えるときだけ入力)")
+        if new:
+            textbox(s, x, y, 340, "xxxxxxxxxxxx", password=True)
+        else:
+            textbox(s, x, y, 340, "", "保存済み (変えるときだけ入力)")
+        marks["password"] = (x + 340 + 54, y)
         checkbox(s, x + 350, y + 2, "表示")
-        f.note("入力して「保存」を押すと Windows Hello で確認し、暗号化して保存し直します。空欄なら今のパスワードのままです。", 380)
+        f.note(("「保存」を押すと Windows Hello で確認し、暗号化してから保存します。空欄なら接続するときに聞きます。" if new else
+                "入力して「保存」を押すと Windows Hello で確認し、暗号化して保存し直します。空欄なら今のパスワードのままです。") + "\n" + PC_ONLY, 360)
         f.caption("接続の設定 (画面・ローカル リソース・エクスペリエンス)")
         x, y = f.row(19, 1)
         radio(s, x, y, "親の設定を使う (今はグループ「本社」の設定)", True)
@@ -51,6 +67,10 @@ def host_edit():
         w = radio(s, x, y + 2, "このホストだけの設定を使う", False)
         button(s, x + w + 10, y, "接続の設定…", enabled=False)
         f.note("2560 × 1440、32 ビット", 380)
+        f.caption("アプリだけ接続 (接続先のアプリを、手元のデスクトップに別の窓で開く)")
+        x, y = f.row()
+        w = button(s, x, y, "アプリの一覧…")
+        s.text(x + w + 6, y + 11.5, "登録なし (使わないなら、このままで大丈夫です)", 12, GRAY)
         f.caption("メモ")
         x, y = f.row(72)
         textbox(s, x, y, 360, h=72)
@@ -62,7 +82,25 @@ def host_edit():
         s.text(x + 298, y + 11.5, "短い ID: 3f2a9c41", 12, GRAY)
         button(s, x + 298 + tw("短い ID: 3f2a9c41") + 8, y, "コピー")
 
-    return dialog("host-edit.svg", "ホストの編集", draw)
+    return draw
+
+
+def host_edit():
+    return dialog("host-edit.svg", "ホストの編集", _host_form(new=False))
+
+
+def host_add():
+    """ホストの追加。入れる順に番号を付ける。"""
+    marks = {}
+    form = _host_form(True, marks)
+
+    def draw(f: Flow):
+        form(f)
+        for n, key in enumerate(["name", "host", "user", "password"], 1):
+            x, y = marks[key]
+            badge(f.s, x + 18, y + 11.5, n)
+
+    return dialog("host-add.svg", "ホストの追加", draw, ok_badge=5)
 
 
 def password_prompt():
@@ -243,8 +281,8 @@ def settings():
         radio(s, x, y, "接続のたびに確認する", False)
         x, y = f.row(23, 1)
         w = radio(s, x, y + 2, "一度確認したら", True)
-        numeric(s, x + w + 8, y, 60, "5")
-        s.text(x + w + 76, y + 11.5, "分は省略する", 12, DARK)
+        combo(s, x + w + 8, y, 70, "5")
+        s.text(x + w + 86, y + 11.5, "分は省略する", 12, DARK)
         f.note("省略するのは、接続のためにパスワードを取り出すときだけです。パスワードの保存や変更、エクスポートは毎回 Hello で確認します。省略中でも、ツールを閉じるか PC をロックしたら、次は必ず Hello を出します。", 440)
         f.caption("内蔵の保管先")
         f.label("保存済み 6 件")
@@ -331,4 +369,33 @@ def tag_colors():
     return dialog("tag-colors.svg", "タグの色", draw, buttons=("閉じる",))
 
 
-ALL = [host_edit, password_prompt, unlock, startup_lock, export, import_, settings, groups, tag_colors]
+def apps_list():
+    """ホストの編集 →「アプリの一覧…」。"""
+    def draw(f: Flow):
+        s = f.s
+        f.note("アプリだけ接続では、接続先のアプリが、手元のデスクトップに普通の窓で出ます (リモートのデスクトップは出ません)。ここに登録したアプリは、ホスト一覧の右の詳細と、右クリックの「アプリだけ接続」から開けます。", 440)
+        f.caption("開くアプリ (上から順に並びます。30 個まで)")
+        x, y = f.row(160)
+        s.rect(x + 0.5, y + 0.5, 439, 159, "#FFFFFF", "#8A8A8A")
+        f.note_right(x + 440)
+        for i, (t, command) in enumerate([("イベント ビューアー", "C:\\Windows\\System32\\mmc.exe eventvwr.msc"), ("サービス", "C:\\Windows\\System32\\mmc.exe services.msc")]):
+            if i == 0:
+                s.rect(x + 1, y + 1, 438, 17, "#0078D7")
+            fg = "#FFFFFF" if i == 0 else DARK
+            s.text(x + 4, y + 9.5 + i * 17, t, 12, fg)
+            s.text(x + 4 + tw(t) + 14, y + 9.5 + i * 17, command, 12, fg)
+        x, y = f.row()
+        add = y
+        for t, on in [("追加…", True), ("編集…", True), ("削除", True), (None, False), ("上へ", False), ("下へ", True)]:
+            x += 18 if t is None else button(s, x, y, t, enabled=on) + 6
+        f.caption("接続先の PC に一度だけ入れる設定")
+        f.note("接続先の PC にこの設定が入っていないと、Windows がアプリだけ接続を断ります。", 440)
+        x, y = f.row()
+        w = button(s, x, y, "接続先に入れる設定…")
+        badge(s, x + w + 18, y + 11.5, 1)
+        badge(s, x + 2, add - 2, 2)
+
+    return dialog("apps-list.svg", "アプリだけ接続 - web01", draw, buttons=("OK", "キャンセル"))
+
+
+ALL = [host_edit, host_add, password_prompt, unlock, startup_lock, export, import_, settings, groups, tag_colors, apps_list]

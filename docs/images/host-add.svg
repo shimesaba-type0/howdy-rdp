@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="588.44" height="971" viewBox="0 0 588.44 971" role="img">
+<title>ホストの追加</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="552.44" height="935" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H562.4399999999999 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="570.44" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">ホストの追加</text>
+<line x1="542.44" y1="29" x2="552.44" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="542.44" y1="39" x2="552.44" y2="29" stroke="#404040" stroke-width="1"/>
+<text class="t" x="34" y="82.2" font-size="12" fill="#6D6D6D">表示名</text>
+<rect x="34.5" y="91.5" width="339" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="106.7" font-size="12" fill="#202124">web01</text>
+<text class="t" x="34" y="137.2" font-size="12" fill="#6D6D6D">ホスト名か IP アドレス (「:ポート」をつけるとポートの欄に移します)</text>
+<text class="t" x="431.56" y="137.2" font-size="12" fill="#6D6D6D">ポート</text>
+<rect x="34.5" y="146.5" width="249" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="161.7" font-size="12" fill="#202124">192.0.2.10</text>
+<rect x="432.06" y="146.5" width="79" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="436.56" y="161.7" font-size="12" fill="#202124">3389</text>
+<path d="M498.56000000000006,155 L501.56000000000006,152 L504.56000000000006,155" fill="none" stroke="#444" stroke-width="1"/>
+<path d="M498.56000000000006,160 L501.56000000000006,163 L504.56000000000006,160" fill="none" stroke="#444" stroke-width="1"/>
+<text class="t" x="34" y="192.2" font-size="12" fill="#6D6D6D">ユーザー名</text>
+<rect x="34.5" y="201.5" width="339" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="216.7" font-size="12" fill="#202124">EXAMPLE\admin</text>
+<text class="t" x="34" y="247.2" font-size="12" fill="#6D6D6D">タグ (本番・開発・AD・監視 など、いくつでも。色はホスト一覧の「タグの色…」で決めます)</text>
+<rect x="34.5" y="256.5" width="359" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="271.7" font-size="12" fill="#202124">本番, AD</text>
+<text class="t" x="34" y="298.7" font-size="12" fill="#6D6D6D">色が付くのは 1 ホスト 2 個まで (色つきが先頭に並びます)。ホストの</text>
+<text class="t" x="34" y="315.7" font-size="12" fill="#6D6D6D">線の色は、ホストの色を決めていなければ、色つきタグの 1 個目の色</text>
+<text class="t" x="34" y="332.7" font-size="12" fill="#6D6D6D">です。</text>
+<text class="t" x="34" y="361.2" font-size="12" fill="#6D6D6D">グループとホストの色</text>
+<rect x="34.5" y="370.5" width="239" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="385.7" font-size="12" fill="#202124">本社</text>
+<path d="M257,379.5 L261,383.5 L265,379.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="282.5" y="373.5" width="16" height="16" rx="2" fill="#E48E8B" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="306" y="385.7" font-size="12" fill="#202124">タグ「本番」の色: 赤</text>
+<rect x="430.86" y="370.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="434.36" y1="392.5" x2="501.36" y2="392.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="467.86" y="385.7" font-size="12" fill="#202124" text-anchor="middle">色…</text>
+<text class="t" x="34" y="416.2" font-size="12" fill="#6D6D6D">パスワードの保管先</text>
+<rect x="34.5" y="425.5" width="199" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="440.7" font-size="12" fill="#202124">内蔵</text>
+<path d="M217,434.5 L221,438.5 L225,434.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<text class="t" x="34" y="471.2" font-size="12" fill="#6D6D6D">パスワード</text>
+<rect x="34.5" y="480.5" width="339" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<circle cx="42" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="49" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="56" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="63" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="70" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="77" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="84" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="91" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="98" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="105" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="112" cy="491.5" r="2.4" fill="#333333"/>
+<circle cx="119" cy="491.5" r="2.4" fill="#333333"/>
+<rect x="384.5" y="485" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="404" y="495.7" font-size="12" fill="#202124">表示</text>
+<text class="t" x="34" y="522.7" font-size="12" fill="#6D6D6D">「保存」を押すと Windows Hello で確認し、暗号化してから保存し</text>
+<text class="t" x="34" y="539.7" font-size="12" fill="#6D6D6D">ます。空欄なら接続するときに聞きます。</text>
+<text class="t" x="34" y="556.7" font-size="12" fill="#6D6D6D">内蔵の保存はこの PC 専用です。PC が壊れたり替わったりすると</text>
+<text class="t" x="34" y="573.7" font-size="12" fill="#6D6D6D">取り出せないので、元のパスワードは KeePassXC などのパスワー</text>
+<text class="t" x="34" y="590.7" font-size="12" fill="#6D6D6D">ド マネージャーにも保管してください。</text>
+<text class="t" x="34" y="619.2" font-size="12" fill="#6D6D6D">接続の設定 (画面・ローカル リソース・エクスペリエンス)</text>
+<circle cx="41" cy="635.5" r="6.5" fill="#005FB8"/>
+<circle cx="41" cy="635.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="54" y="639.7" font-size="12" fill="#202124">親の設定を使う (今はグループ「本社」の設定)</text>
+<circle cx="41" cy="658.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="662.7" font-size="12" fill="#202124">このホストだけの設定を使う</text>
+<rect x="220.5" y="647.5" width="83.24" height="22" rx="4" fill="#F5F5F5" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="224" y1="669.5" x2="300.24" y2="669.5" stroke="#DDDDDD" stroke-width="1"/>
+<text class="t" x="262.12" y="662.7" font-size="12" fill="#A0A0A0" text-anchor="middle">接続の設定…</text>
+<text class="t" x="34" y="687.7" font-size="12" fill="#6D6D6D">2560 × 1440、32 ビット</text>
+<text class="t" x="34" y="716.2" font-size="12" fill="#6D6D6D">アプリだけ接続 (接続先のアプリを、手元のデスクトップに別の窓で開く)</text>
+<rect x="34.5" y="725.5" width="95.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="38" y1="747.5" x2="126.24" y2="747.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="82.12" y="740.7" font-size="12" fill="#202124" text-anchor="middle">アプリの一覧…</text>
+<text class="t" x="136.24" y="740.7" font-size="12" fill="#6D6D6D">登録なし (使わないなら、このままで大丈夫です)</text>
+<text class="t" x="34" y="771.2" font-size="12" fill="#6D6D6D">メモ</text>
+<rect x="34.5" y="780.5" width="359" height="71" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="796.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
+<text class="t" x="39" y="812.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
+<text class="t" x="34" y="875.2" font-size="12" fill="#6D6D6D">ホスト ID (接続ログの hostId と同じ。ロック中のログのファイル名には先頭 8 文字が入ります)</text>
+<rect x="34.5" y="884.5" width="289" height="22" rx="2" fill="#F7F7F7" stroke="#8A8A8A" stroke-width="1"/>
+<text class="m" x="39" y="899.7" font-size="12" fill="#202124">3f2a9c41-7b1e-4d5a-9c2f-8e6b1d0a4c77</text>
+<text class="t" x="332" y="899.7" font-size="12" fill="#6D6D6D">短い ID: 3f2a9c41</text>
+<rect x="439.86" y="884.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="443.36" y1="906.5" x2="510.36" y2="906.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="476.86" y="899.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
+<circle cx="392" cy="102.5" r="13" fill="#FFFFFF"/>
+<circle cx="392" cy="102.5" r="11" fill="#C2410C"/>
+<text class="t" x="392" y="107.05" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="302" cy="157.5" r="13" fill="#FFFFFF"/>
+<circle cx="302" cy="157.5" r="11" fill="#C2410C"/>
+<text class="t" x="302" y="162.05" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
+<circle cx="392" cy="212.5" r="13" fill="#FFFFFF"/>
+<circle cx="392" cy="212.5" r="11" fill="#C2410C"/>
+<text class="t" x="392" y="217.05" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">3</text>
+<circle cx="446" cy="491.5" r="13" fill="#FFFFFF"/>
+<circle cx="446" cy="491.5" r="11" fill="#C2410C"/>
+<text class="t" x="446" y="496.05" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">4</text>
+<rect x="474.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="478.44" y1="944.5" x2="558.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="518.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
+<circle cx="558.44" cy="919" r="13" fill="#FFFFFF"/>
+<circle cx="558.44" cy="919" r="11" fill="#C2410C"/>
+<text class="t" x="558.44" y="923.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">5</text>
+<rect x="380.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="384.44" y1="944.5" x2="464.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="424.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="18" y="18" width="552.44" height="935" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

@@ -2,7 +2,7 @@
 
 import math
 
-from svgkit import (C, DARK, GRAY, Svg, blend, button, checkbox, chip, combo, esc, radio, textbox, tw, window, wrap)
+from svgkit import (C, DARK, GRAY, Svg, badge, blend, button, checkbox, chip, combo, esc, radio, textbox, tw, window, wrap)
 
 M = 18  # 影の余白
 GROUPS = {"本社": C["淡い青"], "支店": C["淡い緑"]}
@@ -10,7 +10,7 @@ TAGS = {"本番": C["赤"], "AD": C["淡い紫"], "開発": C["黄"]}
 
 # (種類, ...) の並び。host: name, user chip, tags, address, port, memo, connected
 ROWS = [
-    ("group", "本社", 0, "3 台", None),
+    ("group", "本社", 0, "4 台", None),
     ("host", "web01", None, ["本番", "AD"], "192.0.2.10", 3389, "社内ポータルの Web サーバー。 …", False),
     ("host", "dc01", "admin", ["本番", "AD"], "192.0.2.11", 3389, "ドメイン コントローラー", False),
     ("host", "dc01", "svc-backup", ["バックアップ"], "192.0.2.11", 3389, "バックアップのジョブ用", False),
@@ -148,7 +148,7 @@ def host_list(s: Svg, x, y, w, selected="web01"):
     return y
 
 
-def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
+def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False, apps=()):
     s.rect(x, y, w, h, "#FCFCFB")
     s.line(x + 0.5, y, x + 0.5, y + h, "#E6E6E6")
     if host == "web01":
@@ -211,6 +211,21 @@ def detail_panel(s: Svg, x, y, w, h, host="web01", connected=False):
         s.text(lx + bw / 2, cy + 17, f"▶ {title} に接続", 13.8, "#FFFFFF", bold=True, anchor="middle")
         s.text(lx + bw / 2, cy + 36, f"{user} → {addr}" + ("" if port == 3389 else f":{port}"), 11, "#DCE8F8", mono=True, anchor="middle")
     cy += 62
+    if apps:
+        cap = "アプリだけ接続 (アプリが手元のデスクトップに別の窓で出ます)"
+        while tw(cap) > bw:  # アプリでも、幅に入らなければ「…」で切れる
+            cap = cap.rstrip("…")[:-1] + "…"
+        s.text(lx, cy + 9, cap, 12, "#555555")
+        cy += 22
+        bx = lx
+        for t in [f"▶ {a}" for a in apps] + ["アプリを選ばずに接続"]:
+            aw = tw(t) + 18
+            if bx > lx and bx + aw > lx + bw:
+                bx = lx
+                cy += 31
+            button(s, bx, cy, t, h=25)
+            bx += aw + 6
+        cy += 25 + 16
     rdp = "グループ「本社」の設定 (2560 × 1440)" if host == "web01" else "全体の既定値 (1920 × 1080)"
     for label, val, mono in [("保管先", "内蔵 (Windows Hello で保護)", False), ("接続の設定", rdp, False), ("最終接続", last, False), ("ホスト ID", sid, True)]:
         s.text(lx, cy + 10, label, 12, "#555555")
@@ -241,7 +256,7 @@ def status_strip(s: Svg, x, y, w, fill="#F3F3F3"):
         cx += cw + 6
 
 
-def main():
+def main(marked=False):
     s = Svg()
     W, H = 1100, 690
     x0, y0 = window(s, M, M, W, H, "howdy-rdp 1.1.0 - ホスト一覧", kind="main", body="#FFFFFF", title_fill=glass(s, M, W))
@@ -255,7 +270,17 @@ def main():
     detail_panel(s, x0 + list_w + 5, top, 360 - 1, bottom - top)
     status_strip(s, x0 + 1, bottom, W - 2, "url(#glass)")
     s.add(border)
+    if marked:
+        dx = x0 + list_w + 5
+        for n, x, y in [(1, x0 - 2, y0 + 16), (2, x0 + W - 252, y0 + 16), (3, x0 + 196, top + 41), (4, x0 + 134, top + 72),
+                        (5, dx + 304, top + 134), (6, dx + 42, top + 257), (7, x0 + 560, bottom + 11)]:
+            badge(s, x, y, n)
+        return "main-parts.svg", s.render(W + M * 2, H + M * 2, "howdy-rdp のホスト一覧の画面 (番号つき)")
     return "main.svg", s.render(W + M * 2, H + M * 2, "howdy-rdp のホスト一覧の画面")
+
+
+def main_parts():
+    return main(marked=True)
 
 
 def detail_connected():
@@ -265,6 +290,16 @@ def detail_connected():
     detail_panel(s, M + 1, M + 1, w - 2, h - 2, host="jump01", connected=True)
     s.rect(M, M, w, h, "none", "#C8C8C8", rx=6)
     return "detail-connected.svg", s.render(w + M * 2, h + M * 2, "接続中のホストの詳細")
+
+
+def detail_apps():
+    """アプリを登録したホストの詳細。接続ボタンの下に、アプリのボタンが並ぶ。"""
+    s = Svg()
+    w, h = 362, 640
+    s.rect(M, M, w, h, "#FCFCFB", "#C8C8C8", rx=6, extra=' filter="url(#sh)"')
+    detail_panel(s, M + 1, M + 1, w - 2, h - 2, apps=("イベント ビューアー", "サービス"))
+    s.rect(M, M, w, h, "none", "#C8C8C8", rx=6)
+    return "detail-apps.svg", s.render(w + M * 2, h + M * 2, "アプリだけ接続のアプリを登録したホストの詳細")
 
 
 def remote_desktop(s: Svg, x, y, w, h):
@@ -290,15 +325,15 @@ SESSION_TREE = [
     ("group", "本社", "本社", [
         ("host", "dc01", "本番", False, False, "admin"),
         ("host", "dc01", "本番", False, False, "svc-backup"),
-        ("host", "web01", "本番", True, True, "CORP\\tanaka.hiroshi.admin-tokyo-01"),
+        ("host", "web01", "本番", True, True, "EXAMPLE\\admin"),
         ("group", "検証ラボ", "本社", [
-            ("host", "test-win11", "開発", True, False, None),
+            ("host", "test-win11", "開発", True, False, "tester"),
         ]),
     ]),
     ("group", "支店", "支店", [
-        ("host", "branch-fs", "本番", False, False, "branch-admin"),
+        ("host", "branch-fs", "本番", False, False, "EXAMPLE\\branch-fileserver-admin-01"),
         ("host", "branch-pc", None, False, False, None),
-        ("host", "jump01", "本番", False, False, "jumpuser"),
+        ("host", "jump01", "本番", False, False, "EXAMPLE\\ops"),
     ]),
     ("group", "グループなし", None, [
         ("host", "home-pc", None, True, False, "user01"),
@@ -436,7 +471,7 @@ def tree_pane(s: Svg, x, y, w, h, gap=6, tree=None, favorites=()):
     s.line(x + w - 0.5, y, x + w - 0.5, y + h, "#DDDBD5")
 
 
-def _session(folded=False):
+def _session(folded=False, marked=False):
     s = Svg()
     W, H = 1180, 600
     gcol, hcol = GROUPS["本社"], TAGS["本番"]
@@ -467,7 +502,7 @@ def _session(folded=False):
         s.text(cx + tw_ / 2, cy, t, 12, DARK, bold=sel, anchor="middle")
         cx += tw_ + 6
     rx = x0 + W - 9
-    for t in reversed(["別のウィンドウで開く", "メインのウィンドウに戻す"]):
+    for t in ["別のウィンドウで開く"]:
         bw = tw(t) + 16
         rx -= bw
         s.rect(rx + 0.5, cy - 11.5, bw - 1, 23, "#FFFFFF", "#D0D0D0", rx=4)
@@ -495,6 +530,10 @@ def _session(folded=False):
             s.text(px + pw / 2, hy + 16, t, 12, "#1F1F1F", anchor="middle")
         px += pw + 4
     s.add(border)
+    if marked:
+        for n, x, y in [(1, x0 + 200, y0 - 16), (2, ax + 600, y0 + 2), (3, x0 + 150, area_y + 16), (4, hx - 16, hy + 16), (5, ax + 290, cy)]:
+            badge(s, x, y, n)
+        return "session-parts.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (番号つき)")
     if folded:
         return "session-folded.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (ツリーをたたんだ形)")
     return "session.svg", s.render(W + M * 2, H + M * 2, "接続中のウィンドウ (左にツリー、バーとつまみ)")
@@ -502,6 +541,10 @@ def _session(folded=False):
 
 def session():
     return _session()
+
+
+def session_parts():
+    return _session(marked=True)
 
 
 def session_folded():
@@ -757,4 +800,4 @@ def log_viewer():
     return "log-viewer.svg", s.render(W + M * 2, H + M * 2, "接続ログの画面")
 
 
-ALL = [main, detail_connected, session, session_folded, session_empty, host_menu, command_bar, log_viewer]
+ALL = [main, main_parts, detail_connected, detail_apps, session, session_parts, session_folded, session_empty, host_menu, command_bar, log_viewer]

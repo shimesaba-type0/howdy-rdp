@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1216" height="636" viewBox="0 0 1216 636" role="img">
+<title>接続中のウィンドウ (番号つき)</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="1180" height="600" rx="8" fill="#000000" stroke="#808EA1" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H1190 a8,8 0 0 1 8,8 V50 Z" fill="#C5DAF7"/>
+<line x1="18" y1="50" x2="1198" y2="50" stroke="#ADC0D9" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">[本社] web01 - howdy-rdp</text>
+<line x1="1170" y1="29" x2="1180" y2="39" stroke="#31363E" stroke-width="1"/>
+<line x1="1170" y1="39" x2="1180" y2="29" stroke="#31363E" stroke-width="1"/>
+<rect x="1124" y="29" width="10" height="10" rx="1.5" fill="none" stroke="#31363E" stroke-width="1"/>
+<line x1="1078" y1="34" x2="1088" y2="34" stroke="#31363E" stroke-width="1"/>
+<rect x="19" y="50" width="1178" height="4" fill="#E48E8B"/>
+<rect x="19" y="54" width="240" height="563" fill="#FBFBFA"/>
+<rect x="19" y="54" width="240" height="30" fill="#F3F2EF"/>
+<line x1="19" y1="84" x2="259" y2="84" stroke="#DDDBD5" stroke-width="1"/>
+<rect x="229.5" y="58.5" width="23" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
+<text class="t" x="241" y="73.55" font-size="13" fill="#333" text-anchor="middle">«</text>
+<rect x="25.5" y="58.5" width="108.96" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
+<text class="t" x="79.98" y="73.2" font-size="12" fill="#333" text-anchor="middle">セッション一覧 3</text>
+<rect x="27.5" y="91.5" width="225" height="21" rx="5" fill="#C5DAF7" stroke="#A7B9D2" stroke-width="1"/>
+<text class="t" x="36" y="105.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="46" y="106.2" font-size="12" fill="#202124" font-weight="bold">本社</text>
+<line x1="35.5" y1="112.5" x2="35.5" y2="114" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="114" x2="35.5" y2="150" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="126" x2="46.5" y2="126" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="52.5" y="121" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="68.5" y="130.2" font-size="12" fill="#202124">dc01</text>
+<text class="t" x="68.5" y="143.675" font-size="10.5" fill="#6B7280">admin</text>
+<line x1="35.5" y1="150" x2="35.5" y2="186" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="162" x2="46.5" y2="162" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="52.5" y="157" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="68.5" y="166.2" font-size="12" fill="#202124">dc01</text>
+<text class="t" x="68.5" y="179.675" font-size="10.5" fill="#6B7280">svc-backup</text>
+<line x1="35.5" y1="186" x2="35.5" y2="222" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="198" x2="46.5" y2="198" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="47.5" y="188" width="205.5" height="32" rx="3" fill="#DCE8F8" stroke="#2563A8" stroke-width="1"/>
+<rect x="52.5" y="193" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="68.5" y="202.2" font-size="12" fill="#202124" font-weight="bold">web01</text>
+<text class="t" x="68.5" y="215.675" font-size="10.5" fill="#6B7280">EXAMPLE\admin</text>
+<circle cx="245" cy="198" r="4" fill="#2E8B57"/>
+<path d="M35.5,222 V229.0 Q35.5,234.0 40.5,234.0 H46.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="51" y="223.5" width="201.5" height="21" rx="5" fill="#DFEBFB" stroke="#BEC8D5" stroke-width="1"/>
+<text class="t" x="59.5" y="237.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="69.5" y="238.2" font-size="12" fill="#202124" font-weight="bold">検証ラボ</text>
+<line x1="53.5" y1="244.5" x2="53.5" y2="246" stroke="#A3A3A3" stroke-width="1.2"/>
+<path d="M53.5,246 V253 Q53.5,258 58.5,258 H64.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="70.5" y="253" width="10" height="10" rx="2" fill="#E4DB8B"/>
+<text class="t" x="86.5" y="262.2" font-size="12" fill="#202124">test-win11</text>
+<text class="t" x="86.5" y="275.675" font-size="10.5" fill="#6B7280">tester</text>
+<circle cx="245" cy="258" r="4" fill="#2E8B57"/>
+<rect x="27.5" y="283.5" width="225" height="21" rx="5" fill="#C5F7D1" stroke="#A7D2B2" stroke-width="1"/>
+<text class="t" x="36" y="297.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="46" y="298.2" font-size="12" fill="#202124" font-weight="bold">支店</text>
+<line x1="35.5" y1="304.5" x2="35.5" y2="306" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="306" x2="35.5" y2="342" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="318" x2="46.5" y2="318" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="52.5" y="313" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="68.5" y="322.2" font-size="12" fill="#202124">branch-fs</text>
+<text class="t" x="68.5" y="335.675" font-size="10.5" fill="#6B7280">EXAMPLE\branch-fil…er-admin-01</text>
+<line x1="35.5" y1="342" x2="35.5" y2="378" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="35.5" y1="354" x2="46.5" y2="354" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="53" y="349.5" width="9" height="9" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
+<text class="t" x="68.5" y="358.2" font-size="12" fill="#202124">branch-pc</text>
+<path d="M35.5,378 V385 Q35.5,390 40.5,390 H46.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="52.5" y="385" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="68.5" y="394.2" font-size="12" fill="#202124">jump01</text>
+<text class="t" x="68.5" y="407.675" font-size="10.5" fill="#6B7280">EXAMPLE\ops</text>
+<rect x="27.5" y="415.5" width="225" height="21" rx="5" fill="#ECECEA" stroke="#C9C9C7" stroke-width="1"/>
+<text class="t" x="36" y="429.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="46" y="430.2" font-size="12" fill="#202124" font-weight="bold">グループなし</text>
+<line x1="35.5" y1="436.5" x2="35.5" y2="438" stroke="#A3A3A3" stroke-width="1.2"/>
+<path d="M35.5,438 V445 Q35.5,450 40.5,450 H46.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="53" y="445.5" width="9" height="9" rx="2" fill="#FFFFFF" stroke="#BDBDBD" stroke-width="1"/>
+<text class="t" x="68.5" y="454.2" font-size="12" fill="#202124">home-pc</text>
+<text class="t" x="68.5" y="467.675" font-size="10.5" fill="#6B7280">user01</text>
+<circle cx="245" cy="450" r="4" fill="#2E8B57"/>
+<line x1="19" y1="593" x2="259" y2="593" stroke="#E6E6E6" stroke-width="1"/>
+<text class="t" x="27" y="608.85" font-size="11" fill="#6B7280">ダブルクリックで接続　● 接続中</text>
+<line x1="258.5" y1="54" x2="258.5" y2="617" stroke="#DDDBD5" stroke-width="1"/>
+<rect x="259" y="54" width="938" height="563" fill="#1E3F66"/>
+<path d="M259,617 L774.9000000000001,251.04999999999998 L1197,476.25 L1197,617 Z" fill="#24507F"/>
+<rect x="291" y="124" width="32" height="32" rx="4" fill="#E8EEF5"/>
+<text class="t" x="307" y="171.85" font-size="11" fill="#FFFFFF" text-anchor="middle">ごみ箱</text>
+<rect x="291" y="198" width="32" height="32" rx="4" fill="#E8EEF5"/>
+<text class="t" x="307" y="245.85" font-size="11" fill="#FFFFFF" text-anchor="middle">PC</text>
+<rect x="291" y="272" width="32" height="32" rx="4" fill="#E8EEF5"/>
+<text class="t" x="307" y="319.85" font-size="11" fill="#FFFFFF" text-anchor="middle">メモ.txt</text>
+<text class="t" x="728" y="371.1" font-size="16" fill="#C9D6E6" text-anchor="middle">(接続先のデスクトップ)</text>
+<rect x="259" y="577" width="938" height="40" fill="#E9EDF2"/>
+<rect x="638" y="585" width="24" height="24" rx="5" fill="#3B82F6"/>
+<rect x="676" y="585" width="24" height="24" rx="5" fill="#F59E0B"/>
+<rect x="714" y="585" width="24" height="24" rx="5" fill="#10B981"/>
+<rect x="752" y="585" width="24" height="24" rx="5" fill="#6366F1"/>
+<rect x="790" y="585" width="24" height="24" rx="5" fill="#64748B"/>
+<text class="t" x="1181" y="594.85" font-size="11" fill="#202124" text-anchor="end">13:47</text>
+<text class="t" x="1181" y="608.85" font-size="11" fill="#202124" text-anchor="end">2026/12/14</text>
+<rect x="259" y="54" width="938" height="37" fill="#FFFFFF"/>
+<rect x="259" y="88" width="938" height="3" fill="#E48E8B"/>
+<rect x="267" y="61" width="38" height="20" rx="4" fill="#C5DAF7"/>
+<text class="t" x="286" y="74.85" font-size="11" fill="#202124" text-anchor="middle">本社</text>
+<rect x="311.5" y="60.5" width="58.28" height="21" rx="11" fill="#E48E8B" stroke="#E48E8B" stroke-width="1"/>
+<text class="t" x="340.64" y="75.2" font-size="12" fill="#202124" font-weight="bold" text-anchor="middle">web01</text>
+<rect x="376.78" y="60.5" width="78.8" height="21" rx="11" fill="#FFFFFF" stroke="#E4DB8B" stroke-width="1"/>
+<text class="t" x="416.18" y="75.2" font-size="12" fill="#202124" text-anchor="middle">test-win11</text>
+<rect x="462.58" y="60.5" width="66.44" height="21" rx="11" fill="#FFFFFF" stroke="#C8C8C8" stroke-width="1"/>
+<text class="t" x="495.8" y="75.2" font-size="12" fill="#202124" text-anchor="middle">home-pc</text>
+<rect x="1053.5" y="59.5" width="135" height="23" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
+<text class="t" x="1121" y="75.2" font-size="12" fill="#1F1F1F" text-anchor="middle">別のウィンドウで開く</text>
+<path d="M621.888,91 H834.1120000000001 V115 a8,8 0 0 1 -8,8 H629.888 a8,8 0 0 1 -8,-8 Z" fill="#E48E8B" filter="url(#sh)"/>
+<text class="t" x="639.44" y="111.2" font-size="12" fill="#1F1F1F" font-weight="bold" text-anchor="middle">⋮⋮</text>
+<text class="t" x="658.992" y="111.2" font-size="12" fill="#1F1F1F" font-weight="bold">web01</text>
+<rect x="706.272" y="96" width="49.6" height="22" rx="4" fill="#F4D2D1"/>
+<text class="t" x="731.072" y="111.2" font-size="12" fill="#1F1F1F" text-anchor="middle">キー ▾</text>
+<rect x="760.372" y="96.5" width="39" height="21" rx="4" fill="#FFFFFF" stroke="#888888" stroke-width="1"/>
+<text class="t" x="779.872" y="111.2" font-size="12" fill="#1F1F1F" text-anchor="middle">固定</text>
+<rect x="803.872" y="96" width="22.24" height="22" rx="4" fill="#F4D2D1"/>
+<text class="t" x="814.992" y="111.2" font-size="12" fill="#1F1F1F" text-anchor="middle">▴</text>
+<rect x="18" y="18" width="1180" height="600" rx="8" fill="none" stroke="#808EA1" stroke-width="1"/>
+<circle cx="218" cy="34" r="13" fill="#FFFFFF"/>
+<circle cx="218" cy="34" r="11" fill="#C2410C"/>
+<text class="t" x="218" y="38.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="859" cy="52" r="13" fill="#FFFFFF"/>
+<circle cx="859" cy="52" r="11" fill="#C2410C"/>
+<text class="t" x="859" y="56.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
+<circle cx="168" cy="70" r="13" fill="#FFFFFF"/>
+<circle cx="168" cy="70" r="11" fill="#C2410C"/>
+<text class="t" x="168" y="74.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">3</text>
+<circle cx="605.888" cy="107" r="13" fill="#FFFFFF"/>
+<circle cx="605.888" cy="107" r="11" fill="#C2410C"/>
+<text class="t" x="605.888" y="111.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">4</text>
+<circle cx="549" cy="71" r="13" fill="#FFFFFF"/>
+<circle cx="549" cy="71" r="11" fill="#C2410C"/>
+<text class="t" x="549" y="75.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">5</text>
+</svg>
