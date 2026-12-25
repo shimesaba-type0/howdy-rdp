@@ -17,17 +17,20 @@ internal static class KeePassXcPipe
         // KeePassXC と同じ決め方 (環境変数 USERNAME)
         var user = Environment.GetEnvironmentVariable("USERNAME") ?? Environment.UserName;
 
-        // CurrentUserOnly: パイプの持ち主が自分でなければつながない (ほかのユーザーが同じ名前のパイプを作って待っていても、だまされない)
         // Identification: パイプの相手に、自分の権限を使わせない
         var pipe = new NamedPipeClientStream(
             ".",
             $"org.keepassxc.KeePassXC.BrowserServer_{user}",
             PipeDirection.InOut,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
+            PipeOptions.Asynchronous,
             TokenImpersonationLevel.Identification);
         try
         {
             await pipe.ConnectAsync(ConnectTimeoutMilliseconds, cancellationToken).ConfigureAwait(false);
+            if (!IsOwnedByCurrentUser(pipe))
+            {
+                throw new UnauthorizedAccessException("パイプの持ち主が違います。");
+            }
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -55,6 +58,18 @@ internal static class KeePassXcPipe
         }
 
         return pipe;
+    }
+
+    /// <summary>
+    /// パイプの持ち主が自分か。ほかのユーザーが同じ名前のパイプを作って待っていても、だまされないようにする。
+    /// PipeOptions.CurrentUserOnly は使えない: KeePassXC はパイプの持ち主を「ユーザー」にするが、
+    /// CurrentUserOnly は管理者として実行していると「Administrators」と比べるので、つながらない。
+    /// </summary>
+    private static bool IsOwnedByCurrentUser(NamedPipeClientStream pipe)
+    {
+        using var me = WindowsIdentity.GetCurrent();
+        var owner = pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+        return owner is not null && (owner.Equals(me.User) || owner.Equals(me.Owner));
     }
 
     [DllImport("kernel32.dll", ExactSpelling = true)]

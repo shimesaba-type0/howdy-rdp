@@ -285,7 +285,7 @@ internal sealed class Howdy
         {
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"{seconds} 秒待っても、{what()} になりませんでした。出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}");
+                throw new TimeoutException($"{seconds} 秒待っても、{what()} になりませんでした。出ている窓: {string.Join("、", Desktop.Windows().Select(Desktop.Describe))}{string.Concat(Desktop.Dialogs().Select(d => $"{Environment.NewLine}画面の文: {Desktop.TextOf(d)}"))}");
             }
 
             await Task.Delay(50);
