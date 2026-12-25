@@ -55,7 +55,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
 | `message` | 画面に出した説明。アプリだけ接続の `connecting` の行は「アプリだけ接続」、`app_started` / `app_failed` の行は「アプリ: 名前」(パスは書かない) |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
-| `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`1.0.2+コミット`、開発中のビルドは `1.1.0-dev.90+コミット`) |
+| `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`1.1.0+コミット`、開発中のビルドは `1.2.0-dev.90+コミット`) |
 
 ## 出来事 (`event`)
 

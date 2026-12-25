@@ -7,10 +7,10 @@
     <Company>howdy-rdp</Company>
     <Product>howdy-rdp</Product>
     <!--
-      次に出すリリースの番号。main とプルリクエストのビルドは「この番号-dev.実行番号」(例: 1.1.0-dev.90) になる。
-      手元のビルドは「この番号-dev」。リリースのタグ (v1.1.0) を打ったら、次に出す番号に上げる。
+      次に出すリリースの番号。main とプルリクエストのビルドは「この番号-dev.実行番号」(例: 1.2.0-dev.90) になる。
+      手元のビルドは「この番号-dev」。リリースのタグ (v1.2.0) を打ったら、次に出す番号に上げる。
     -->
-    <VersionPrefix>1.1.0</VersionPrefix>
+    <VersionPrefix>1.2.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
   </PropertyGroup>
 </Project>
