@@ -19,7 +19,7 @@ howdy-rdp を入手してから、接続して、切るまでを順番に説明�
 > [!IMPORTANT]
 > Windows 11 (x64) で、Windows Hello (顔・指紋・PIN のどれか) を使えるようにしておきます。Windows の「設定」→「アカウント」→「サインイン オプション」で設定できます。
 >
-> Windows Hello を使えない PC (Hello を設定していない Windows Server など) では、パスワードは保存できず、接続のたびに入力します (前に保存したパスワードも取り出せません)。入力の画面では、「内蔵に保存する」の印を外してください。
+> Windows Hello を使えない PC (Hello を設定していない Windows Server など) では、パスワードは保存できず、接続のたびに入力します (前に保存したパスワードも取り出せません)。入力の画面では、「内蔵に保存する」の印を外してください。1.2.0 からは、[KeePassXC に入れたパスワード](guide.md#keepassxc-を使う)なら使えます。
 
 1. [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) で最新のリリースを開き、**Assets** の zip (`howdy-rdp-<バージョン>-win-x64.zip`) をダウンロードします。
 2. zip を右クリックして「すべて展開」を選び、好きなフォルダーに出します。インストールは要りません。

@@ -1,5 +1,6 @@
 using HowdyRdp.App.Forms;
 using HowdyRdp.App.Rdp;
+using HowdyRdp.Core.KeePassXc;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.RemoteApps;
 using HowdyRdp.Core.Storage;
@@ -163,8 +164,11 @@ public class DialogSizeTests
         var defaults = new RdpOptions();
         yield return ("ホストの追加", () => new HostEditForm(null, false, defaults, app.Hosts));
         yield return ("ホストの編集", () => new HostEditForm(host, true, defaults, app.Hosts));
-        yield return ("グループ", () => new GroupsForm(app.Hosts, defaults));
-        yield return ("グループの接続の設定", () => new GroupRdpForm(group, RdpSource.Defaults, defaults));
+        yield return ("ホストの編集 (KeePassXC)", () => new HostEditForm(OnKeePassXc(host), true, defaults, app.Hosts));
+        yield return ("KeePassXC を待っている", () => new KeePassXcWaitForm("web01", KeePassXcWait.Associate, () => { }));
+        yield return ("KeePassXC のエントリを選ぶ", () => new KeePassXcChooseForm("web01", [new KeePassXcLogin("web01", "takumi", "", "サーバー", "1"), new KeePassXcLogin("web01 管理者", @"EXAMPLE\admin", "", "サーバー", "2")]));
+        yield return ("グループ", () => new GroupsForm(app.Hosts, defaults, CredentialSourceKind.BuiltIn));
+        yield return ("グループの接続の設定", () => new GroupRdpForm(group, RdpSource.Defaults, defaults, new CredentialSourceChoice(CredentialSourceKind.BuiltIn, RdpSourceKind.Defaults)));
         yield return ("接続の設定", () => new RdpOptionsForm("接続の設定", defaults));
         yield return ("タグの色", () => new TagColorsForm(app.Hosts));
         yield return ("色", () => new ColorPickerForm("色", "#C0392B", "色なし"));
@@ -177,6 +181,14 @@ public class DialogSizeTests
         yield return ("エクスポート", () => new ExportForm(1, 1, 1));
         yield return ("インポート", () => new ImportForm(new ImportPreview(1, 1, 1, 1, BackupKind.All, true, true), DateTimeOffset.Now, true, ["ログの保存先がこの PC にないので、既定の場所にします。"]));
         yield return ("ログ", () => new LogViewerForm(dir.Paths.LogsDirectory));
+    }
+
+    private static HostEntry OnKeePassXc(HostEntry host)
+    {
+        var copy = host.Clone();
+        copy.OwnSource = CredentialSourceKind.KeePassXc;
+        copy.KeePassXcEntry = "1";
+        return copy;
     }
 
     private static IEnumerable<string> Check(Form form)

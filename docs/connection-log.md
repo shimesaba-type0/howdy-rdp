@@ -49,7 +49,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `hostId` | ホスト ID (ホストの編集画面に出ているもの) |
 | `host` / `hostName` / `port` / `userName` | 接続先 (表示名、ホスト名、ポート、ユーザー名)。起動時のロック中は書かない |
 | `targetHidden` | 起動時のロック中で、接続先を伏せた行なら `true` |
-| `source` | パスワードの保管先 (`BuiltIn` / `KeePassXc`) |
+| `source` | 実際に使ったパスワードの保管先 (`BuiltIn`: 内蔵、`KeePassXc`: KeePassXC) |
 | `reason` | RDP コントロールの切断理由のコード。`app_failed` の行では、アプリを開けなかった理由のコード (3: 接続先が受け付けなかった、5: ファイルが見つからない など) |
 | `extendedReason` | RDP コントロールの拡張理由コード (`ExtendedDisconnectReason`)。0 (理由なし) のときは書かない |
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
@@ -71,7 +71,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `closed` | 接続中 (または接続の途中) にタブやウィンドウを閉じた |
 | `app_started` | アプリだけ接続で、接続先がアプリを開いた |
 | `app_failed` | アプリだけ接続で、接続先がアプリを開かなかった |
-| `credential_not_used` | 本人確認のキャンセルなどで、パスワードを取り出さなかった (接続はしていない) |
+| `credential_not_used` | 本人確認のキャンセルや、KeePassXC で許可しなかったときなど、パスワードを取り出さなかった (接続はしていない) |
 | `password_reentered` | ログオンに失敗したあと、セッションの画面の「ホストの設定を編集」からパスワードを変えた (内蔵に保存したかどうかを `message` に書く。パスワードは書かない) |
 
 ## 例

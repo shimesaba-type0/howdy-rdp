@@ -32,7 +32,8 @@ https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
 | [接続中のホストの詳細](docs/images/detail-connected.svg) | 緑の帯に、いつから何分つないでいるかが出ます |
 | [ホスト一覧を開く](docs/images/unlock.svg) | 起動時のロックを使っているときに、起動すると出ます |
 | [起動時のロックの設定](docs/images/startup-lock.svg) | 開け方 (Windows Hello・マスターパスワード) を選びます |
-| [設定](docs/images/settings.svg) | 起動時のロック・本人確認の省略・内蔵の保管先 |
+| [設定](docs/images/settings.svg) | 起動時のロック・本人確認の省略・パスワードの保管先 |
+| [パスワードの保管先](docs/images/settings-connection.svg) | 内蔵 (Windows Hello) か KeePassXC かを選びます |
 | [グループ](docs/images/groups.svg) | グループは 2 段まで。色と接続の設定も決めます |
 | [タグの色](docs/images/tag-colors.svg) | タグごとに色を決めます。色つきは 1 ホスト 2 個まで |
 | [接続せずに開いたセッションのウィンドウ](docs/images/session-empty.svg) | 左のツリーから接続先をダブルクリックして接続します |
@@ -64,7 +65,7 @@ https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
    - 設定とホスト一覧は `%APPDATA%\howdy-rdp\` にあるので、展開先を移しても、新しい版の exe に置き換えても消えません。
 4. 展開したフォルダーの `howdy-rdp.exe` を実行します (.NET ランタイム込みの 1 ファイル)。バージョンはホスト一覧のタイトルにも出ます。どのコミットのビルドかは、exe のプロパティ (詳細) の製品バージョンと接続ログに残ります。
    - 署名していない exe なので、初回は SmartScreen の「Windows によって PC が保護されました」が出ます。「詳細情報」→「実行」で起動します。
-5. 「追加」でホストを登録します。保管先が「内蔵」なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
+5. 「追加」でホストを登録します。保管先が「内蔵」(既定) なら、パスワードを入れて保存すると Windows Hello の確認が出ます。
 
 ## データの置き場所
 
@@ -72,7 +73,7 @@ https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
 
 | ファイル | 中身 |
 | --- | --- |
-| `hosts.json` | ホスト一覧とグループ、タグ、色、メモ、接続の設定、アプリの一覧、お気に入り (パスワードは含まない)。起動時のロックがオンなら、まるごと暗号化してある |
+| `hosts.json` | ホスト一覧とグループ、タグ、色、メモ、接続の設定、アプリの一覧、お気に入り (パスワードは含まない)。KeePassXC を使っていれば、関連付けの鍵 (DPAPI で暗号化)。起動時のロックがオンなら、まるごと暗号化してある |
 | `settings.json` | 設定 (Hello の省略、接続の既定の設定、見た目、ショートカット、ログの設定、ホスト一覧の位置など)。平文。接続先は入らない |
 | `vault.json` | 内蔵の保管庫。ホストごとに AES-256-GCM で暗号化したパスワード (見出しはホスト ID だけ) |
 | `hosts-locked-日付-時刻.json` | 起動時のロックを開けずに「空の一覧で起動」したときに残す、ロックしたホスト一覧 (暗号化のまま) |
@@ -88,6 +89,13 @@ Windows Hello の鍵は `howdy-rdp-vault-v1` という名前で、ユーザー�
 4. 鍵とパスワードはメモリから消す (省略時間を設定したときだけ、その間は鍵をメモリに置く)
 
 Windows 標準の暗号化 (DPAPI) の前に Hello を出すだけの方法は使っていません。同じユーザーで動く別のプログラムなら Hello を通らずに復号できてしまうためです。
+
+## KeePassXC からの取り出しのしくみ
+
+- KeePassXC の「ブラウザー統合」と[同じプロトコル](https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-protocol.md)で、名前付きパイプに直接つなぎます。つなぐ前に、パイプの持ち主が自分のユーザーかを確かめます。
+- 通信は NaCl の crypto_box (X25519・XSalsa20・Poly1305) で暗号化します。.NET にないので、[BouncyCastle.Cryptography](https://www.bouncycastle.org/csharp/) (MIT) を使っています。
+- 取り出したパスワードはファイルに書かず、RDP コントロールに直接わたします。
+- 関連付けの鍵は DPAPI で暗号化して `hosts.json` に置きます。同じユーザーで動く別のプログラムからは守れないので、起動時のロックと一緒に使うのがおすすめです (ホスト一覧と一緒に暗号化します)。
 
 ## 開発
 
@@ -109,6 +117,19 @@ tests/HowdyRdp.Core.Tests
 
 [MIT](LICENSE)
 
+`howdy-rdp.exe` には BouncyCastle.Cryptography が入っています。
+
+<details>
+<summary>BouncyCastle.Cryptography のライセンス (MIT)</summary>
+
+Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sub license, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+</details>
+
 ## 今後の更新案
 
 決まったことと、まだ検討中のことを分けて書いています。
@@ -118,6 +139,7 @@ tests/HowdyRdp.Core.Tests
 v1 に入っている機能です。
 
 - **パスワードの保存と取り出し:** Windows Hello の鍵で暗号化して保存し、接続のたびに Hello で確認して取り出します (「N 分は省略」も選べます)。
+- **KeePassXC から取り出す (1.2.0 から):** 内蔵に保存するかわりに、KeePassXC のエントリ (URL が `rdp://ホスト名`) からパスワードを取り出して接続できます。全体・グループ・ホストで選べます ([使い方](docs/guide.md#keepassxc-を使う))。
 - **ホスト一覧:** 左に一覧、右に選んだホストの詳細と「接続」ボタン。タグ (色付きは 1 ホストに 2 つまで)、グループ (2 階層まで)、色、メモ、検索、お気に入り。右クリックから切断やサインアウト (アプリだけ接続のとき) もできます。列と詳細の幅はドラッグで変えられます。上下の帯はすりガラスです (使わないようにもできます)。
 - **タブで接続:** 別のウィンドウにタブで開きます。タブの切り離し・戻し、接続中のホストを開くと今のタブに切り替え。
 - **接続先のツリー:** 接続したウィンドウの左に、グループとホストを線でつないだツリーを出し、そこからも接続できます。お気に入りはいちばん上にまとまります。接続せずに、先にウィンドウだけを開くこともできます。
@@ -129,10 +151,6 @@ v1 に入っている機能です。
 - **接続ログとログビューアー。**
 
 v1.0.0 から、GitHub の Releases に zip (`howdy-rdp-<バージョン>-win-x64.zip`) で置きます。
-
-### v1 のあと (決まっていること)
-
-- **KeePassXC 連携 (オプション):** KeePassXC からパスワードを取り出す (ブラウザー連携のプロトコルで、`rdp://ホスト名` のエントリを探す)。使わなくても、内蔵の保管庫だけで使えます。
 
 ### 検討中
 

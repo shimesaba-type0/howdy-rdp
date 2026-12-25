@@ -24,6 +24,7 @@ This guide follows the screens of version 1.1.0. The pictures are drawings of th
 - [App-only connections](#app-only-connections)
 - [The session window](#the-session-window)
 - [The command box](#the-command-box)
+- [Using KeePassXC](#using-keepassxc)
 - [Startup lock](#startup-lock)
 - [Backup and import](#backup-and-import)
 - [Connection log and log viewer](#connection-log-and-log-viewer)
@@ -36,6 +37,7 @@ This guide follows the screens of version 1.1.0. The pictures are drawings of th
 
 - **Windows Hello on every connection:** a stored password comes out only after Hello (face, fingerprint or PIN). You can also skip Hello for N minutes.
 - **Password storage:** passwords are encrypted with this PC's Hello key. They are never put in Windows Credential Manager.
+- **Passwords from KeePassXC (since 1.2.0):** instead of storing passwords, howdy-rdp can take them from KeePassXC entries when you connect. Choose for everything, per group or per host.
 - **Host list:** the list on the left, the selected host's details on the right. Add, edit, delete and search hosts; tags (such as production or AD), groups (up to 2 levels), colors and notes. The top and bottom bands are frosted glass, which you can turn off.
 - **Favorites and the right-click menu:** put a star on the hosts you use often. Right-click a host to disconnect, or to sign out of an app-only connection.
 - **Group connection settings:** set the screen size, sound and so on for a group, and the groups and hosts inside it inherit them.
@@ -49,7 +51,7 @@ This guide follows the screens of version 1.1.0. The pictures are drawings of th
 
 ## What it cannot do yet
 
-- Taking passwords from KeePassXC (planned, as an option). Other password managers are not planned.
+- Working with password managers other than KeePassXC (not planned)
 - Split view and screen sharing
 - Network routes (VPN, SSH tunnels) are out of scope. Set them up outside the tool, for example with WireGuard.
 
@@ -59,7 +61,7 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 > [!IMPORTANT]
 > - Windows 11 (x64)
-> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). On a PC where Windows Hello is not available (such as a Windows Server without Hello set up), passwords cannot be stored, and you type the password each time you connect. A password stored earlier cannot be taken out either. When howdy-rdp asks for the password, untick 「内蔵に保存する」 (Save in built-in storage).
+> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). On a PC where Windows Hello is not available (such as a Windows Server without Hello set up), passwords cannot be stored, and you type the password each time you connect. A password stored earlier cannot be taken out either. When howdy-rdp asks for the password, untick 「内蔵に保存する」 (Save in built-in storage). Since 1.2.0, passwords kept in [KeePassXC](#using-keepassxc) work even without Hello.
 
 ### Download and start
 
@@ -190,7 +192,7 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 | 「ユーザー名」 (User name) | `DOMAIN\user` or `user` |
 | 「タグ」 (Tags) | Tags separated by commas, such as `本番, AD`. Colors are set with 「タグの色…」 |
 | 「グループとホストの色」 (Group and host color) | The group, and the host's color (「色…」). Without a host color, the first colored tag's color is used, and then the group color |
-| 「パスワードの保管先」 (Password storage) | Only 「内蔵」 (built-in) for now |
+| 「パスワードの保管先」 (Password storage, since 1.2.0) | 「親の設定を使う」 (use the parent's setting), 「内蔵 (Windows Hello)」 (built-in) or 「KeePassXC」. With KeePassXC, the password field is replaced by the URL to put in the KeePassXC entry. See [Using KeePassXC](#using-keepassxc) |
 | 「パスワード」 (Password) | Enter it and press 「保存」 (Save): Hello confirms, then it is encrypted. Leave it empty to be asked when you connect |
 | 「アプリだけ接続」 (App-only) | 「アプリの一覧…」 (App list) registers the apps to open. See [App-only connections](#app-only-connections) |
 | 「接続の設定」 (Connection settings) | 「親の設定を使う」 (use the parent's settings) or 「このホストだけの設定を使う」 (settings for this host only), edited with 「接続の設定…」: screen size, sound, clipboard, drives and so on. Next to 「親の設定を使う」 you see where the settings come from now (a group, or the defaults) |
@@ -412,6 +414,61 @@ While you are using the remote screen, the connection setting for Windows key co
 
 With 「リモート コンピューター」, click another window first and then press the shortcut, or open the box with 「セッション一覧」 (Session list) above the tree.
 
+## Using KeePassXC
+
+Since 1.2.0, howdy-rdp can take the user name and password from an entry in [KeePassXC](https://keepassxc.org/) instead of storing the password itself. This also works on a PC without Windows Hello. If you change nothing, passwords stay in the built-in storage (Windows Hello) as before.
+
+| | 「内蔵」 (built-in, Windows Hello) | KeePassXC |
+| --- | --- | --- |
+| Where passwords are | On this PC only | In your KeePassXC database, which other PCs can use too |
+| Asked on each connection | Windows Hello | KeePassXC's own prompt (no Windows Hello) |
+| Protected by | The Hello key in the TPM | KeePassXC's lock and prompt |
+
+### Getting ready
+
+1. In KeePassXC, open Tools → Settings → Browser Integration and tick "Enable browser integration". You do not need a browser extension.
+2. Set the entry's URL to `rdp://hostname` (or `rdp://192.0.2.10` if you registered the host by IP address). The host edit dialog in howdy-rdp shows the same value with a 「コピー」 (Copy) button. Fill in the user name and password too.
+3. In howdy-rdp, open 「設定」 (Settings) → 「接続」 (Connection) and choose 「KeePassXC」 under 「パスワードの保管先」 (Password storage).
+
+![The Connection tab of the settings dialog, where you choose built-in storage or KeePassXC](images/settings-connection.svg)
+
+You can also choose per group (「グループ…」 → 「接続の設定…」) or per host (host edit dialog). Anything not set uses its parent's setting, in the same order as [the connection settings](#inheriting-connection-settings).
+
+If the startup lock is off when you choose KeePassXC, howdy-rdp suggests turning it on, once. You can leave it off (see [The association key](#the-association-key)).
+
+### When you connect
+
+![The small window shown while waiting for KeePassXC, with a Stop button](images/keepassxc-wait.svg)
+
+1. If KeePassXC is locked, its unlock window appears. The connection continues once you unlock it.
+2. **The first time**, KeePassXC shows "New key association request". Type a name (such as `howdy-rdp`) and press "Save and allow access". You will not see this again.
+3. KeePassXC asks whether to hand over the entry. When you allow it, howdy-rdp connects with that user name and password. If you tick "Remember" as you allow it, KeePassXC does not ask again for that entry.
+
+While it waits, howdy-rdp shows a small window. Press 「やめる」 (Stop) to give up.
+
+### Which entry is used
+
+- **If the host has a user name**, the entry with the same user name is used (upper and lower case do not matter; if only one side has a domain, as in `EXAMPLE\taro` and `taro`, they count as the same). Another user's entry is never used. If howdy-rdp cannot tell whether it is the same person, as in `CORP\taro` and `taro@example.com`, it asks first.
+- **If the user name is empty**, howdy-rdp connects with the entry's user name.
+- If more than one entry is still left, you choose from a list. Tick 「このホストでは、次からもこのエントリを使う」 (use this entry for this host from now on) to skip the question next time. If that entry can no longer be found, you are asked again. 「選んだエントリを忘れる」 (forget the chosen entry) in the host edit dialog undoes this.
+- An entry with a parent domain in its URL, such as `rdp://example.com`, also matches `web01.example.com` (this is KeePassXC's rule). A URL with a port matches only hosts on that port.
+- The entry's user name is not written to the connection log.
+- Expired entries are used only if KeePassXC's settings allow it.
+
+### What happens to passwords in the built-in storage
+
+- Switching everything, or a group, to KeePassXC keeps the stored passwords. Switch back and they work again.
+- Setting a single host to KeePassXC in the host edit dialog removes that host's stored password (the dialog says so).
+
+### The association key
+
+The key made in the first association is stored in `hosts.json`, encrypted for your Windows user. A program that has this key can ask KeePassXC in the same way as howdy-rdp.
+
+- Encryption for the Windows user does not protect against other programs running as the same user. With the startup lock on, this key is encrypted together with the host list.
+- The key alone cannot unlock KeePassXC, and KeePassXC still shows its prompt (except for entries you allowed with "Remember").
+- To end the association, remove it in KeePassXC under Database → Database Settings → Browser Integration.
+- The key is not in backups. On another PC, associate again.
+
 ## Startup lock
 
 Encrypts the whole host list (host names, IP addresses, user names, notes and so on) and opens it at startup. Off by default. Details (Japanese): [startup-lock.md](startup-lock.md).
@@ -513,7 +570,7 @@ Everything is in `%APPDATA%\howdy-rdp\`.
 
 | File | Contents |
 | --- | --- |
-| `hosts.json` | Host list, groups, tags, colors, notes, connection settings, app lists, favorites (no passwords). Fully encrypted when the startup lock is on |
+| `hosts.json` | Host list, groups, tags, colors, notes, connection settings, app lists, favorites (no passwords), and the encrypted [association key](#the-association-key) if you use KeePassXC. Fully encrypted when the startup lock is on |
 | `settings.json` | Settings. Plain text. No targets |
 | `vault.json` | Stored passwords, encrypted per host |
 | `hosts-locked-<date-time>.json` | The locked host list, kept when you start with an empty list because you could not open the lock |
@@ -555,5 +612,7 @@ flowchart TB
 | Wrong password | 「ホストの設定を編集」 (Edit host settings) on the screen, then 「再接続」 (Reconnect) |
 | howdy-rdp froze, or the app window did not come back, after an app-only reconnection | [Rare problems when you reconnect](#rare-problems-when-you-reconnect) |
 | The Hello key is gone; stored passwords cannot be read | 「設定」 → 「鍵を作り直す…」, then enter the passwords again, or import a passphrase backup |
+| 「KeePassXC につながりません」 (cannot reach KeePassXC) | Is KeePassXC open? Is "Enable browser integration" on? Is only one of the two running as administrator? |
+| 「KeePassXC に、このホストのエントリが見つかりません」 (no entry for this host) | Is the entry's URL the value shown in the host edit dialog? Has the entry expired? Did you deny it with "Remember" ticked (you can clear that under Browser Integration when editing the entry in KeePassXC)? |
 | Forgot the master password | On the lock screen, 「マスターパスワードを忘れたとき」 (forgot the master password) starts with an empty list; then 「インポート…」 a backup |
 | Which host is this log row? | Filter by 「接続先名」 (target name) in the log viewer. The host ID is in the host edit dialog |

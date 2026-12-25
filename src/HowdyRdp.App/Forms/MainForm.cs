@@ -1,3 +1,4 @@
+using HowdyRdp.App.KeePassXc;
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Commands;
 using HowdyRdp.Core.Connecting;
@@ -55,8 +56,14 @@ internal sealed class MainForm : Form, IConnectPrompts
         _hosts = hosts;
         _settings = settings;
         _vault = vault;
-        _connect = new ConnectFlow(hosts, sources, vault, log);
-        _editor = new HostEditor(hosts, vault, log);
+        CredentialSourceKind DefaultSource() => _settings.Current.DefaultSource;
+        _connect = new ConnectFlow(hosts, sources, vault, log, defaultSource: DefaultSource);
+        _editor = new HostEditor(hosts, vault, log, DefaultSource);
+        foreach (var keePassXc in sources.All.OfType<KeePassXcCredentialSource>())
+        {
+            keePassXc.Prompts = new KeePassXcPrompts(this);
+        }
+
         _backup = new BackupFlow(hosts, vault, settings, log, Ui.BuildVersion);
 
         _windows = new SessionWindows((h, session) => ConnectAsync(h, session, app: null), (h, owner) => EditHostAsync(h, owner), message => UpdateStatus(message), log, LookOf);
@@ -294,7 +301,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             : "接続や切断をキーボードで行う入力欄を出します。";
         tools.Items.Add(command);
         tools.Items.Add(new ToolStripSeparator());
-        tools.Items.Add(new ToolStripButton("グループ…", null, (_, _) => OpenGroups()));
+        tools.Items.Add(new ToolStripButton("グループ…", null, async (_, _) => await OpenGroupsAsync()));
         tools.Items.Add(new ToolStripButton("タグの色…", null, (_, _) => OpenTagColors()));
         var backup = new ToolStripDropDownButton("バックアップ");
         backup.DropDownItems.Add("エクスポート…", null, async (_, _) => await ExportAsync());
@@ -484,7 +491,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         var group = _hosts.GroupOf(host);
         var session = _windows.FindSession(host.Id);
         var appSession = _windows.FindSession(host.Id, appOnly: true);
-        var source = CredentialSourceRegistry.DisplayNameOf(host.Source);
+        var source = _hosts.SourceOf(host, _settings.Current.DefaultSource);
         var rdpSource = _hosts.RdpSourceOf(host);
         var rdp = rdpSource.OptionsOr(_settings.Current.DefaultRdp);
         _detail.ShowDetail(new HostDetail(
@@ -496,7 +503,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             HasTwin(host, _hosts.All),
             session is { IsConnected: true } ? session.LoggedInAt ?? DateTimeOffset.Now : null,
             appSession is { IsConnected: true } ? appSession.LoggedInAt ?? DateTimeOffset.Now : null,
-            host.Source == CredentialSourceKind.BuiltIn ? $"{source} (Windows Hello で保護)" : source,
+            source.Kind == CredentialSourceKind.BuiltIn ? "内蔵 (Windows Hello で保護)" : $"{CredentialSourceRegistry.DisplayNameOf(source.Kind)} ({source.Describe()})",
             $"{rdpSource.Describe()} ({rdp.DesktopWidth} × {rdp.DesktopHeight})"));
     }
 
@@ -607,11 +614,15 @@ internal sealed class MainForm : Form, IConnectPrompts
         _windows.OpenEmpty(new Size(rdp.DesktopWidth, rdp.DesktopHeight));
     }
 
-    private void OpenGroups()
+    private async Task OpenGroupsAsync()
     {
-        using var form = new GroupsForm(_hosts, _settings.Current.DefaultRdp);
+        using var form = new GroupsForm(_hosts, _settings.Current.DefaultRdp, _settings.Current.DefaultSource);
         form.ShowDialog(this);
         AfterGroupsChanged();
+        if (form.ChoseKeePassXc)
+        {
+            await AdviseLockAsync();
+        }
     }
 
     /// <summary>グループや色が変わったら、一覧と開いているセッションの色を合わせる。</summary>
@@ -632,7 +643,8 @@ internal sealed class MainForm : Form, IConnectPrompts
     private void UpdateStatus(string? message = null)
     {
         var minutes = _settings.Current.HelloSkipMinutes;
-        var hello = minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
+        var hello = _settings.Current.DefaultSource == CredentialSourceKind.KeePassXc ? "本人確認: KeePassXC"
+            : minutes == 0 ? "本人確認: 接続のたびに" : $"本人確認: {minutes} 分は省略";
         var connected = _windows.Sessions.Count(s => s.IsConnected && !s.IsDisposed);
         var locked = _hosts.Lock switch
         {
@@ -660,7 +672,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
     private async Task AddHostAsync()
     {
-        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp, _hosts, SelectedGroupId());
+        using var form = new HostEditForm(null, hasStoredPassword: false, _settings.Current.DefaultRdp, _hosts, SelectedGroupId(), _settings.Current.DefaultSource);
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -678,6 +690,10 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         RefreshList(form.Host.Id);
         UpdateStatus();
+        if (form.Host.OwnSource == CredentialSourceKind.KeePassXc)
+        {
+            await AdviseLockAsync();
+        }
     }
 
     private async Task EditSelectedAsync()
@@ -697,7 +713,8 @@ internal sealed class MainForm : Form, IConnectPrompts
     private async Task<bool> EditHostAsync(HostEntry host, IWin32Window owner)
     {
         host = _editor.Current(host);
-        using var form = new HostEditForm(host, _editor.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts);
+        var before = host.OwnSource;
+        using var form = new HostEditForm(host, _editor.HasPassword(host.Id), _settings.Current.DefaultRdp, _hosts, defaultSource: _settings.Current.DefaultSource);
         if (form.ShowDialog(owner) != DialogResult.OK)
         {
             return false;
@@ -717,6 +734,11 @@ internal sealed class MainForm : Form, IConnectPrompts
         RefreshList();
         _windows.RefreshAppearance();
         UpdateStatus();
+        if (form.Host.OwnSource == CredentialSourceKind.KeePassXc && before != CredentialSourceKind.KeePassXc)
+        {
+            await AdviseLockAsync();
+        }
+
         return true;
     }
 
@@ -749,6 +771,8 @@ internal sealed class MainForm : Form, IConnectPrompts
         settings.CommandKeyInUse = form.CommandKey;
         settings.HelloSkipMinutes = form.HelloSkipMinutes;
         settings.DefaultRdp = form.DefaultRdp;
+        var choseKeePassXc = form.DefaultSource == CredentialSourceKind.KeePassXc && settings.DefaultSource != form.DefaultSource;
+        settings.DefaultSource = form.DefaultSource;
         settings.Log = form.Log;
         settings.MainGlass = form.MainGlass;
         try
@@ -773,6 +797,37 @@ internal sealed class MainForm : Form, IConnectPrompts
             await ResetVaultAsync();
         }
         else if (form.LockRequested)
+        {
+            await ChangeLockAsync();
+        }
+        else if (choseKeePassXc)
+        {
+            await AdviseLockAsync();
+        }
+    }
+
+    /// <summary>
+    /// KeePassXC を選んだとき、起動時のロックがオフなら、オンにするのをすすめる (1 回だけ。しなくても使える)。
+    /// </summary>
+    private async Task AdviseLockAsync()
+    {
+        var settings = _settings.Current;
+        if (settings.KeePassXcLockAdvised || _hosts.Lock != HostListLockKind.None)
+        {
+            return;
+        }
+
+        settings.KeePassXcLockAdvised = true;
+        _settings.Save(settings);
+        if (MessageBox.Show(
+            this,
+            "KeePassXC を使うなら、起動時のロックをオンにするのがおすすめです。\n\n" +
+            "KeePassXC につなぐための鍵を、この PC に暗号化して保存します。ただ、あなたの Windows のユーザーで動くほかのプログラムからは守れません。\n" +
+            "起動時のロックをオンにすると、この鍵もホスト一覧と一緒に暗号化します。\n\n" +
+            "オフのままでも KeePassXC は使えます。今、起動時のロックを設定しますか?",
+            Ui.AppName,
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Information) == DialogResult.Yes)
         {
             await ChangeLockAsync();
         }
@@ -1175,7 +1230,7 @@ internal sealed class MainForm : Form, IConnectPrompts
                 return false;
             }
 
-            OpenSession(prep.Host, prep.Password!, existing, appOnly, app, admin);
+            OpenSession(prep.SessionHost, prep.Password!, prep.LogonUserName, existing, appOnly, app, admin);
             _connect.MarkConnecting(prep.Host);
             RefreshList();
             UpdateStatus(admin ? $"{prep.Host.Title} の管理用セッションに接続しています…"
@@ -1399,7 +1454,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
     }
 
-    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app, bool admin)
+    private void OpenSession(HostEntry host, string password, string? logonUserName, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app, bool admin)
     {
         var options = _hosts.EffectiveRdpOf(host, _settings.Current.DefaultRdp);
 
@@ -1422,7 +1477,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         try
         {
-            session.Connect(host, password, options, admin);
+            session.Connect(host, password, options, admin, logonUserName);
             if (app is not null)
             {
                 // つながってから開く (接続先に届くまでは待たせておく)

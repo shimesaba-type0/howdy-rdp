@@ -20,9 +20,12 @@ public sealed class HostEditor
     private readonly HostRepository _hosts;
     private readonly BuiltInVault _vault;
     private readonly ConnectionLog _log;
+    private readonly Func<CredentialSourceKind> _defaultSource;
 
-    public HostEditor(HostRepository hosts, BuiltInVault vault, ConnectionLog log)
+    /// <param name="defaultSource">パスワードの保管先の既定 (設定で変わるので、そのつど聞く)。</param>
+    public HostEditor(HostRepository hosts, BuiltInVault vault, ConnectionLog log, Func<CredentialSourceKind>? defaultSource = null)
     {
+        _defaultSource = defaultSource ?? (() => CredentialSourceKind.BuiltIn);
         _hosts = hosts;
         _vault = vault;
         _log = log;
@@ -43,7 +46,8 @@ public sealed class HostEditor
     }
 
     /// <summary>
-    /// 編集したホストを書き込む。保管先を内蔵から変えたら、内蔵の分は消す。
+    /// 編集したホストを書き込む。このホストの保管先を KeePassXC にしたら、内蔵の分は消す
+    /// (全体やグループの設定で KeePassXC になっただけなら、戻せるように残す)。
     /// 新しいパスワードが入っていれば、内蔵に保存する (接続は始めない)。
     /// ログオンに失敗したセッションの画面から開いたときは、入れ直したことをログに書く (パスワードの中身は書かない)。
     /// </summary>
@@ -75,12 +79,12 @@ public sealed class HostEditor
     }
 
     /// <summary>
-    /// 保管先が内蔵で、パスワードが入っているときだけ保存する。
+    /// 使う保管先が内蔵で、パスワードが入っているときだけ保存する。
     /// 保管先が内蔵でないときは、パスワードの欄は隠れているので、入っていても使わない。
     /// </summary>
     private Task<VaultSaveResult?> SavePasswordAsync(HostEntry host, string password, Func<bool> confirmFirstKey)
     {
-        if (host.Source != CredentialSourceKind.BuiltIn || password.Length == 0)
+        if (password.Length == 0 || _hosts.SourceOf(host, _defaultSource()).Kind != CredentialSourceKind.BuiltIn)
         {
             return Task.FromResult<VaultSaveResult?>(null);
         }

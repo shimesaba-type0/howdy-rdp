@@ -14,6 +14,12 @@ public sealed class AppSettings
     /// <summary>RDP の接続設定の既定値。グループやホストごとに上書きできる。</summary>
     public RdpOptions DefaultRdp { get; set; } = new();
 
+    /// <summary>パスワードの保管先の既定。グループやホストごとに上書きできる。</summary>
+    public CredentialSourceKind DefaultSource { get; set; }
+
+    /// <summary>KeePassXC を選んだとき、起動時のロックをすすめたか (すすめるのは 1 回だけ)。</summary>
+    public bool KeePassXcLockAdvised { get; set; }
+
     /// <summary>接続ログの設定。</summary>
     public LogSettings Log { get; set; } = new();
 
@@ -71,6 +77,11 @@ public sealed class AppSettings
         SessionTree = (SessionTree ?? new SessionTreeLayout()).Normalize();
         DefaultRdp = (DefaultRdp ?? new RdpOptions()).Normalize();
         Log = (Log ?? new LogSettings()).Normalize();
+
+        if (!Enum.IsDefined(DefaultSource))
+        {
+            DefaultSource = CredentialSourceKind.BuiltIn;
+        }
 
         if (!Enum.IsDefined(MainGlass))
         {

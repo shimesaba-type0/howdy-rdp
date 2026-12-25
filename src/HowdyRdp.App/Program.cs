@@ -1,5 +1,6 @@
 using HowdyRdp.App.Forms;
 using HowdyRdp.App.Hello;
+using HowdyRdp.App.KeePassXc;
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Storage;
@@ -34,7 +35,7 @@ internal static class Program
         var sources = new CredentialSourceRegistry(
         [
             new BuiltInCredentialSource(vault),
-            new KeePassXcCredentialSource(),
+            new KeePassXcCredentialSource(new KeePassXcLinks(hosts), KeePassXcPipe.OpenAsync),
         ]);
 
         var log = new ConnectionLog(paths, settings.Current.Log, Ui.BuildVersion)

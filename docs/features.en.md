@@ -25,6 +25,8 @@ Passwords are encrypted with this PC's Windows Hello key. Taking one out needs y
 
 Passwords are never put in Windows Credential Manager, so double-clicking an `.rdp` file cannot use them.
 
+Since 1.2.0, howdy-rdp can also connect with passwords kept in KeePassXC, even on a PC without Windows Hello ([Using KeePassXC](guide.en.md#using-keepassxc)).
+
 [More: Connecting](guide.en.md#connecting) ・ [Where data is stored, and how it is encrypted](guide.en.md#where-data-is-stored-and-how-it-is-encrypted)
 
 ## Colors and groups
