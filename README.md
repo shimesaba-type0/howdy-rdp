@@ -8,7 +8,7 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 ## 動画で見る
 
-<!-- 紹介動画の URL をここに入れる -->
+https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
 
 紹介動画 (約 1 分 10 秒、音が出ます) です。
 
