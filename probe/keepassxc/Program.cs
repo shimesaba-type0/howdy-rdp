@@ -87,7 +87,7 @@ await Section("2. 関連付けと、取り出しの確認画面", async () =>
     Console.WriteLine($"  断ったとき: {denied.ToJsonString()}");
     var (remembered, _) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: true);
     Console.WriteLine($"  記憶して許可: {Short(remembered)}");
-    var (after, again) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: false, wait: 4);
+    var (after, again) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: false, wait: 6);
     Console.WriteLine($"  そのあと: 画面が出た={again} {Short(after)}");
     Check("記憶したら、もう聞かれない", !again && Short(after).Contains("pw-web01"));
     var (byUuid, uuidAsked) = await AskWithDialog(k, c, "keepassxc://by-uuid/" + UuidOf("no-url"), "Allow Selected", remember: false, dump: true);
@@ -105,7 +105,7 @@ await Section("3. KeePassXC を開き直したあと、別のつながりから�
     var ok = await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey });
     Console.WriteLine($"  正しい鍵: {ok.ToJsonString()}");
     Check("保存した ID と鍵で通る", (string?)ok["success"] == "true");
-    var (reply, seen) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: false, wait: 4);
+    var (reply, seen) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: false, wait: 6);
     Console.WriteLine($"  記憶したホスト: 画面が出た={seen} {Short(reply)}");
     Check("開き直しても記憶が残る", !seen && Short(reply).Contains("pw-web01"));
 });
@@ -150,10 +150,10 @@ await Section("5. ロック中", async () =>
     Console.WriteLine($"  解除を求めて聞く: {(await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey }, triggerUnlock: true)).ToJsonString()}");
     await Task.Delay(2000);
     Console.WriteLine($"  窓の数 {windows} → {Screen.Windows(k.Process).Length}");
-    var w = await Screen.WaitForAsync(k.Process, "Unlock", 10) ?? throw new InvalidOperationException("解除の画面が出ません");
+    var w = await Screen.WaitForAsync(k.Process, "Unlock", 10, deep: true) ?? throw new InvalidOperationException("解除の画面が出ません");
     Screen.Dump(w, 40);
-    Screen.Type(Screen.Find(w, ControlType.Edit, null)!, Master);
-    Screen.Press(Screen.Find(w, ControlType.Button, "Unlock")!);
+    Screen.Type(Screen.Find(w, ControlType.Edit, null, deep: true)!, Master);
+    Screen.Press(Screen.Find(w, ControlType.Button, "Unlock", deep: true)!);
     var signal = await c.WaitSignalAsync("database-unlocked", 20);
     Console.WriteLine($"  解除の知らせが届いた: {signal}");
     await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey });
@@ -195,7 +195,7 @@ async Task Section(string title, Func<Task> body)
         Console.WriteLine($"  NG: {ex}");
         foreach (var p in Process.GetProcessesByName("KeePassXC"))
         {
-            foreach (var w in Screen.Windows(p))
+            foreach (var w in Screen.Dialogs(p))
             {
                 Console.WriteLine("    そのときの画面:");
                 Screen.Dump(w);
@@ -223,10 +223,19 @@ string Short(JsonObject reply) => reply["entries"] is JsonArray list
 
 async Task<(JsonObject Reply, bool Seen)> AskWithDialog(Keeper k, Client c, string url, string button, bool remember, bool dump = false, int wait = 20)
 {
-    var asking = c.SendAsync(Logins(url));
-    var dialog = await Screen.WaitForAsync(k.Process, button, asking.IsCompleted ? 0 : wait);
+    var asking = c.SendAsync(Logins(url), seconds: 40);
+    var dialog = await Screen.WaitForAsync(k.Process, button, wait, orUntil: asking);
     if (dialog is null)
     {
+        if (!asking.IsCompleted)
+        {
+            Console.WriteLine("    返事も、待っているボタンもない。そのときの画面:");
+            foreach (var w in Screen.Dialogs(k.Process))
+            {
+                Screen.Dump(w);
+            }
+        }
+
         return (await asking, false);
     }
 
