@@ -64,7 +64,7 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 ### Download and start
 
 1. On GitHub, open [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases), open the latest release (from v1.0.0), and download the zip under **Assets** (`howdy-rdp-<version>-win-x64.zip`, for example `howdy-rdp-1.0.0-win-x64.zip`). It contains `howdy-rdp.exe`, `LICENSE` and `README.md`.
-   - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-<next version>-dev.<number>-win-x64`, for example `howdy-rdp-1.1.0-dev.90-win-x64`). They need a GitHub sign-in and expire after a while.
+   - Development builds (before a release) are under **Actions** → **build** → a run → **Artifacts** (`howdy-rdp-<next version>-dev.<number>-win-x64`, for example `howdy-rdp-1.2.0-dev.90-win-x64`). They need a GitHub sign-in and expire after a while.
 2. **(Optional) Check the file:** you can check that the downloaded zip is the same file that is published on GitHub. Open PowerShell in the download folder and use either way. Change the file name in the commands (`howdy-rdp-1.0.0-win-x64.zip`) to the one you downloaded.
    - **By eye:** copy the 64 characters that this line prints, open the release page on GitHub, and paste them into the browser's search (Ctrl+F). If it finds the value under "SHA256 (howdy-rdp-1.0.0-win-x64.zip)", it is the same file (browser search ignores upper and lower case).
 
