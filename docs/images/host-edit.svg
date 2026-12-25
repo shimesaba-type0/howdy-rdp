@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="588.44" height="865" viewBox="0 0 588.44 865" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="588.44" height="971" viewBox="0 0 588.44 971" role="img">
 <title>ホストの編集</title>
 <defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
 <style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
-<rect x="18" y="18" width="552.44" height="829" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<rect x="18" y="18" width="552.44" height="935" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
 <path d="M18,50 V26 a8,8 0 0 1 8,-8 H562.4399999999999 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
 <line x1="18" y1="50" x2="570.44" y2="50" stroke="#E0E0E0" stroke-width="1"/>
 <rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
@@ -53,34 +53,42 @@
 <text class="t" x="39" y="495.7" font-size="12" fill="#8E8E8E">保存済み (変えるときだけ入力)</text>
 <rect x="384.5" y="485" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
 <text class="t" x="404" y="495.7" font-size="12" fill="#202124">表示</text>
-<text class="t" x="34" y="522.7" font-size="12" fill="#6D6D6D">入力して「保存」を押すと Windows Hello で確認し、暗号化して保存</text>
-<text class="t" x="34" y="539.7" font-size="12" fill="#6D6D6D">し直します。空欄なら今のパスワードのままです。</text>
-<text class="t" x="34" y="568.2" font-size="12" fill="#6D6D6D">接続の設定 (画面・ローカル リソース・エクスペリエンス)</text>
-<circle cx="41" cy="584.5" r="6.5" fill="#005FB8"/>
-<circle cx="41" cy="584.5" r="3" fill="#FFFFFF"/>
-<text class="t" x="54" y="588.7" font-size="12" fill="#202124">親の設定を使う (今はグループ「本社」の設定)</text>
-<circle cx="41" cy="607.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
-<text class="t" x="54" y="611.7" font-size="12" fill="#202124">このホストだけの設定を使う</text>
-<rect x="220.5" y="596.5" width="83.24" height="22" rx="4" fill="#F5F5F5" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="224" y1="618.5" x2="300.24" y2="618.5" stroke="#DDDDDD" stroke-width="1"/>
-<text class="t" x="262.12" y="611.7" font-size="12" fill="#A0A0A0" text-anchor="middle">接続の設定…</text>
-<text class="t" x="34" y="636.7" font-size="12" fill="#6D6D6D">2560 × 1440、32 ビット</text>
-<text class="t" x="34" y="665.2" font-size="12" fill="#6D6D6D">メモ</text>
-<rect x="34.5" y="674.5" width="359" height="71" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
-<text class="t" x="39" y="690.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
-<text class="t" x="39" y="706.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
-<text class="t" x="34" y="769.2" font-size="12" fill="#6D6D6D">ホスト ID (接続ログの hostId と同じ。ロック中のログのファイル名には先頭 8 文字が入ります)</text>
-<rect x="34.5" y="778.5" width="289" height="22" rx="2" fill="#F7F7F7" stroke="#8A8A8A" stroke-width="1"/>
-<text class="m" x="39" y="793.7" font-size="12" fill="#202124">3f2a9c41-7b1e-4d5a-9c2f-8e6b1d0a4c77</text>
-<text class="t" x="332" y="793.7" font-size="12" fill="#6D6D6D">短い ID: 3f2a9c41</text>
-<rect x="439.86" y="778.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="443.36" y1="800.5" x2="510.36" y2="800.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="476.86" y="793.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
-<rect x="484.94" y="816.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="488.44" y1="838.5" x2="558.44" y2="838.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="523.44" y="831.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="390.94" y="816.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="394.44" y1="838.5" x2="474.44" y2="838.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="434.44" y="831.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
-<rect x="18" y="18" width="552.44" height="829" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+<text class="t" x="34" y="522.7" font-size="12" fill="#6D6D6D">入力して「保存」を押すと Windows Hello で確認し、暗号化して保</text>
+<text class="t" x="34" y="539.7" font-size="12" fill="#6D6D6D">存し直します。空欄なら今のパスワードのままです。</text>
+<text class="t" x="34" y="556.7" font-size="12" fill="#6D6D6D">内蔵の保存はこの PC 専用です。PC が壊れたり替わったりすると</text>
+<text class="t" x="34" y="573.7" font-size="12" fill="#6D6D6D">取り出せないので、元のパスワードは KeePassXC などのパスワー</text>
+<text class="t" x="34" y="590.7" font-size="12" fill="#6D6D6D">ド マネージャーにも保管してください。</text>
+<text class="t" x="34" y="619.2" font-size="12" fill="#6D6D6D">接続の設定 (画面・ローカル リソース・エクスペリエンス)</text>
+<circle cx="41" cy="635.5" r="6.5" fill="#005FB8"/>
+<circle cx="41" cy="635.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="54" y="639.7" font-size="12" fill="#202124">親の設定を使う (今はグループ「本社」の設定)</text>
+<circle cx="41" cy="658.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="54" y="662.7" font-size="12" fill="#202124">このホストだけの設定を使う</text>
+<rect x="220.5" y="647.5" width="83.24" height="22" rx="4" fill="#F5F5F5" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="224" y1="669.5" x2="300.24" y2="669.5" stroke="#DDDDDD" stroke-width="1"/>
+<text class="t" x="262.12" y="662.7" font-size="12" fill="#A0A0A0" text-anchor="middle">接続の設定…</text>
+<text class="t" x="34" y="687.7" font-size="12" fill="#6D6D6D">2560 × 1440、32 ビット</text>
+<text class="t" x="34" y="716.2" font-size="12" fill="#6D6D6D">アプリだけ接続 (接続先のアプリを、手元のデスクトップに別の窓で開く)</text>
+<rect x="34.5" y="725.5" width="95.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="38" y1="747.5" x2="126.24" y2="747.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="82.12" y="740.7" font-size="12" fill="#202124" text-anchor="middle">アプリの一覧…</text>
+<text class="t" x="136.24" y="740.7" font-size="12" fill="#6D6D6D">登録なし (使わないなら、このままで大丈夫です)</text>
+<text class="t" x="34" y="771.2" font-size="12" fill="#6D6D6D">メモ</text>
+<rect x="34.5" y="780.5" width="359" height="71" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="796.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
+<text class="t" x="39" y="812.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
+<text class="t" x="34" y="875.2" font-size="12" fill="#6D6D6D">ホスト ID (接続ログの hostId と同じ。ロック中のログのファイル名には先頭 8 文字が入ります)</text>
+<rect x="34.5" y="884.5" width="289" height="22" rx="2" fill="#F7F7F7" stroke="#8A8A8A" stroke-width="1"/>
+<text class="m" x="39" y="899.7" font-size="12" fill="#202124">3f2a9c41-7b1e-4d5a-9c2f-8e6b1d0a4c77</text>
+<text class="t" x="332" y="899.7" font-size="12" fill="#6D6D6D">短い ID: 3f2a9c41</text>
+<rect x="439.86" y="884.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="443.36" y1="906.5" x2="510.36" y2="906.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="476.86" y="899.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
+<rect x="484.94" y="922.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="488.44" y1="944.5" x2="558.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="523.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="390.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="394.44" y1="944.5" x2="474.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="434.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
+<rect x="18" y="18" width="552.44" height="935" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

@@ -40,11 +40,10 @@
 <circle cx="51" cy="246.5" r="6.5" fill="#005FB8"/>
 <circle cx="51" cy="246.5" r="3" fill="#FFFFFF"/>
 <text class="t" x="64" y="250.7" font-size="12" fill="#202124">一度確認したら</text>
-<rect x="156.5" y="235.5" width="59" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="156.5" y="235.5" width="69" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
 <text class="t" x="161" y="250.7" font-size="12" fill="#202124">5</text>
-<path d="M203.0,244 L206.0,241 L209.0,244" fill="none" stroke="#444" stroke-width="1"/>
-<path d="M203.0,249 L206.0,252 L209.0,249" fill="none" stroke="#444" stroke-width="1"/>
-<text class="t" x="224" y="250.7" font-size="12" fill="#202124">分は省略する</text>
+<path d="M209.0,244.5 L213.0,248.5 L217.0,244.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<text class="t" x="234" y="250.7" font-size="12" fill="#202124">分は省略する</text>
 <text class="t" x="44" y="275.7" font-size="12" fill="#6D6D6D">省略するのは、接続のためにパスワードを取り出すときだけです。パスワードの</text>
 <text class="t" x="44" y="292.7" font-size="12" fill="#6D6D6D">保存や変更、エクスポートは毎回 Hello で確認します。省略中でも、ツールを閉</text>
 <text class="t" x="44" y="309.7" font-size="12" fill="#6D6D6D">じるか PC をロックしたら、次は必ず Hello を出します。</text>

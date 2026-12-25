@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1216" height="676" viewBox="0 0 1216 676" role="img">
+<title>アプリだけ接続。接続先のアプリの窓が、手元のデスクトップに普通の窓で出る</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="1180" height="640" rx="8" fill="#4B5E73"/>
+<path d="M18,658 V348 C318,198 638,538 1198,258 V658 Z" fill="#566B82"/>
+<text class="t" x="1174" y="47.25" font-size="15" fill="#FFFFFF" font-weight="bold" text-anchor="end">手元のデスクトップ</text>
+<rect x="18" y="614" width="1180" height="44" fill="#E9EDF2"/>
+<rect x="532" y="624" width="24" height="24" rx="5" fill="#3B82F6"/>
+<rect x="572" y="624" width="24" height="24" rx="5" fill="#64748B"/>
+<rect x="612" y="624" width="24" height="24" rx="5" fill="#2563A8"/>
+<rect x="618" y="651" width="12" height="3" rx="1.5" fill="#2563A8"/>
+<rect x="652" y="624" width="24" height="24" rx="5" fill="#E0A100"/>
+<rect x="658" y="651" width="12" height="3" rx="1.5" fill="#2563A8"/>
+<rect x="48" y="58" width="802" height="378" rx="8" fill="#202024" stroke="#808EA1" stroke-width="1" filter="url(#sh)"/>
+<path d="M48,90 V66 a8,8 0 0 1 8,-8 H842 a8,8 0 0 1 8,8 V90 Z" fill="#C5DAF7"/>
+<line x1="48" y1="90" x2="850" y2="90" stroke="#ADC0D9" stroke-width="1"/>
+<rect x="61" y="67.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="62" y="69.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="65" y="71" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="66" y="73" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="70" cy="76.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="70" cy="76.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="70" cy="76.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="86" y="78.2" font-size="12" fill="#202124">[本社] web01 (アプリ) - howdy-rdp</text>
+<line x1="822" y1="69" x2="832" y2="79" stroke="#31363E" stroke-width="1"/>
+<line x1="822" y1="79" x2="832" y2="69" stroke="#31363E" stroke-width="1"/>
+<rect x="776" y="69" width="10" height="10" rx="1.5" fill="none" stroke="#31363E" stroke-width="1"/>
+<line x1="730" y1="74" x2="740" y2="74" stroke="#31363E" stroke-width="1"/>
+<rect x="49" y="90" width="800" height="4" fill="#E48E8B"/>
+<rect x="49" y="94" width="240" height="341" fill="#FBFBFA"/>
+<rect x="49" y="94" width="240" height="30" fill="#F3F2EF"/>
+<line x1="49" y1="124" x2="289" y2="124" stroke="#DDDBD5" stroke-width="1"/>
+<rect x="259.5" y="98.5" width="23" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
+<text class="t" x="271" y="113.55" font-size="13" fill="#333" text-anchor="middle">«</text>
+<rect x="55.5" y="98.5" width="108.96" height="21" rx="4" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="1"/>
+<text class="t" x="109.98" y="113.2" font-size="12" fill="#333" text-anchor="middle">セッション一覧 1</text>
+<rect x="57.5" y="131.5" width="225" height="21" rx="5" fill="#C5DAF7" stroke="#A7B9D2" stroke-width="1"/>
+<text class="t" x="66" y="145.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="76" y="146.2" font-size="12" fill="#202124" font-weight="bold">本社</text>
+<line x1="65.5" y1="152.5" x2="65.5" y2="154" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="65.5" y1="154" x2="65.5" y2="190" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="65.5" y1="166" x2="76.5" y2="166" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="82.5" y="161" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="98.5" y="170.2" font-size="12" fill="#202124">dc01</text>
+<text class="t" x="98.5" y="183.675" font-size="10.5" fill="#6B7280">admin</text>
+<line x1="65.5" y1="190" x2="65.5" y2="226" stroke="#A3A3A3" stroke-width="1.2"/>
+<line x1="65.5" y1="202" x2="76.5" y2="202" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="77.5" y="192" width="205.5" height="32" rx="3" fill="#DCE8F8" stroke="#2563A8" stroke-width="1"/>
+<rect x="82.5" y="197" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="98.5" y="206.2" font-size="12" fill="#202124" font-weight="bold">web01</text>
+<text class="t" x="98.5" y="219.675" font-size="10.5" fill="#6B7280">EXAMPLE\admin</text>
+<circle cx="275" cy="202" r="4" fill="#2E8B57"/>
+<path d="M65.5,226 V233.0 Q65.5,238.0 70.5,238.0 H76.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="81" y="227.5" width="201.5" height="21" rx="5" fill="#DFEBFB" stroke="#BEC8D5" stroke-width="1"/>
+<text class="t" x="89.5" y="241.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="99.5" y="242.2" font-size="12" fill="#202124" font-weight="bold">検証ラボ</text>
+<line x1="83.5" y1="248.5" x2="83.5" y2="250" stroke="#A3A3A3" stroke-width="1.2"/>
+<path d="M83.5,250 V257 Q83.5,262 88.5,262 H94.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="100.5" y="257" width="10" height="10" rx="2" fill="#E4DB8B"/>
+<text class="t" x="116.5" y="266.2" font-size="12" fill="#202124">test-win11</text>
+<text class="t" x="116.5" y="279.675" font-size="10.5" fill="#6B7280">tester</text>
+<rect x="57.5" y="287.5" width="225" height="21" rx="5" fill="#C5F7D1" stroke="#A7D2B2" stroke-width="1"/>
+<text class="t" x="66" y="301.5" font-size="10" fill="#444" text-anchor="middle">▾</text>
+<text class="t" x="76" y="302.2" font-size="12" fill="#202124" font-weight="bold">支店</text>
+<line x1="65.5" y1="308.5" x2="65.5" y2="310" stroke="#A3A3A3" stroke-width="1.2"/>
+<path d="M65.5,310 V317 Q65.5,322 70.5,322 H76.5" fill="none" stroke="#A3A3A3" stroke-width="1.2"/>
+<rect x="82.5" y="317" width="10" height="10" rx="2" fill="#E48E8B"/>
+<text class="t" x="98.5" y="326.2" font-size="12" fill="#202124">jump01</text>
+<text class="t" x="98.5" y="339.675" font-size="10.5" fill="#6B7280">EXAMPLE\ops</text>
+<line x1="49" y1="411" x2="289" y2="411" stroke="#E6E6E6" stroke-width="1"/>
+<text class="t" x="57" y="426.85" font-size="11" fill="#6B7280">ダブルクリックで接続　● 接続中</text>
+<line x1="288.5" y1="94" x2="288.5" y2="435" stroke="#DDDBD5" stroke-width="1"/>
+<rect x="509" y="94" width="120" height="7" rx="3" fill="#E48E8B"/>
+<text class="t" x="309" y="131.88" font-size="16.8" fill="#FFFFFF" font-weight="bold">アプリだけ接続</text>
+<text class="t" x="309" y="158.7" font-size="12" fill="#FFFFFF">接続中です。アプリは手元のデスクトップに、別の窓で出ます。</text>
+<text class="t" x="309" y="175.7" font-size="12" fill="#FFFFFF">「切断」かタブを閉じると切断します。切断してもアプリは接続先で開いたまま残り、次に接</text>
+<text class="t" x="309" y="192.7" font-size="12" fill="#FFFFFF">続したときに戻ってきます。アプリも全部閉じて終わるときは、「アプリを開く」のメニュー</text>
+<text class="t" x="309" y="209.7" font-size="12" fill="#FFFFFF">の「サインアウト」を使います。</text>
+<text class="t" x="309" y="236.7" font-size="12" fill="#B8BCC4">この接続で開いたアプリ: イベント ビューアー</text>
+<text class="t" x="309" y="257.7" font-size="12" fill="#B8BCC4">手元に出ているアプリの窓: 1 個</text>
+<text class="t" x="309" y="284.7" font-size="12" fill="#FFFFFF">イベント ビューアー を開きました。手元のデスクトップに窓が出ます。</text>
+<rect x="309.5" y="305.5" width="98.6" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="313" y1="327.5" x2="404.6" y2="327.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="358.8" y="320.7" font-size="12" fill="#202124" text-anchor="middle">アプリを開く ▾</text>
+<rect x="417.1" y="305.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="420.6" y1="327.5" x2="487.6" y2="327.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="454.1" y="320.7" font-size="12" fill="#202124" text-anchor="middle">切断</text>
+<rect x="48" y="58" width="802" height="378" rx="8" fill="none" stroke="#808EA1" stroke-width="1"/>
+<rect x="578" y="318" width="580" height="276" rx="8" fill="#FFFFFF" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M578,350 V326 a8,8 0 0 1 8,-8 H1150 a8,8 0 0 1 8,8 V350 Z" fill="#FFFFFF"/>
+<line x1="578" y1="350" x2="1158" y2="350" stroke="#E0E0E0" stroke-width="1"/>
+<text class="t" x="590" y="338.2" font-size="12" fill="#202124">イベント ビューアー</text>
+<line x1="1130" y1="329" x2="1140" y2="339" stroke="#404040" stroke-width="1"/>
+<line x1="1130" y1="339" x2="1140" y2="329" stroke="#404040" stroke-width="1"/>
+<rect x="1084" y="329" width="10" height="10" rx="1.5" fill="none" stroke="#404040" stroke-width="1"/>
+<line x1="1038" y1="334" x2="1048" y2="334" stroke="#404040" stroke-width="1"/>
+<rect x="579" y="350" width="578" height="24" fill="#F7F7F7"/>
+<text class="t" x="590" y="366.2" font-size="12" fill="#202124">ファイル(F)</text>
+<text class="t" x="670.56" y="366.2" font-size="12" fill="#202124">操作(A)</text>
+<text class="t" x="727.12" y="366.2" font-size="12" fill="#202124">表示(V)</text>
+<text class="t" x="783.68" y="366.2" font-size="12" fill="#202124">ヘルプ(H)</text>
+<line x1="579" y1="375" x2="1157" y2="375" stroke="#DDDDDD" stroke-width="1"/>
+<text class="t" x="590" y="397.2" font-size="12" fill="#202124">イベント ビューアー (ローカル)</text>
+<text class="t" x="604" y="419.2" font-size="12" fill="#202124">カスタム ビュー</text>
+<text class="t" x="604" y="441.2" font-size="12" fill="#202124">Windows ログ</text>
+<text class="t" x="618" y="463.2" font-size="12" fill="#202124">Application</text>
+<text class="t" x="618" y="485.2" font-size="12" fill="#202124">セキュリティ</text>
+<rect x="582" y="493" width="186" height="20" fill="#CCE4F7"/>
+<text class="t" x="618" y="507.2" font-size="12" fill="#202124">システム</text>
+<line x1="772" y1="375" x2="772" y2="593" stroke="#DDDDDD" stroke-width="1"/>
+<text class="t" x="784" y="395.2" font-size="12" fill="#6D6D6D">レベル</text>
+<text class="t" x="884" y="395.2" font-size="12" fill="#6D6D6D">日付と時刻</text>
+<text class="t" x="1044" y="395.2" font-size="12" fill="#6D6D6D">イベント ID</text>
+<line x1="773" y1="403" x2="1157" y2="403" stroke="#EEEEEE" stroke-width="1"/>
+<text class="t" x="784" y="419.2" font-size="12" fill="#202124">情報</text>
+<text class="t" x="884" y="419.2" font-size="12" fill="#202124">2026/12/14 09:10:12</text>
+<text class="t" x="1044" y="419.2" font-size="12" fill="#202124">7036</text>
+<line x1="773" y1="427" x2="1157" y2="427" stroke="#EEEEEE" stroke-width="1"/>
+<text class="t" x="784" y="443.2" font-size="12" fill="#202124">警告</text>
+<text class="t" x="884" y="443.2" font-size="12" fill="#202124">2026/12/14 08:57:41</text>
+<text class="t" x="1044" y="443.2" font-size="12" fill="#202124">1014</text>
+<line x1="773" y1="451" x2="1157" y2="451" stroke="#EEEEEE" stroke-width="1"/>
+<text class="t" x="784" y="467.2" font-size="12" fill="#202124">情報</text>
+<text class="t" x="884" y="467.2" font-size="12" fill="#202124">2026/12/14 08:30:05</text>
+<text class="t" x="1044" y="467.2" font-size="12" fill="#202124">7036</text>
+<line x1="773" y1="475" x2="1157" y2="475" stroke="#EEEEEE" stroke-width="1"/>
+<text class="t" x="784" y="491.2" font-size="12" fill="#202124">エラー</text>
+<text class="t" x="884" y="491.2" font-size="12" fill="#202124">2026/12/14 07:12:30</text>
+<text class="t" x="1044" y="491.2" font-size="12" fill="#202124">7031</text>
+<line x1="773" y1="499" x2="1157" y2="499" stroke="#EEEEEE" stroke-width="1"/>
+<text class="t" x="784" y="515.2" font-size="12" fill="#202124">情報</text>
+<text class="t" x="884" y="515.2" font-size="12" fill="#202124">2026/12/14 06:00:00</text>
+<text class="t" x="1044" y="515.2" font-size="12" fill="#202124">6013</text>
+<line x1="773" y1="523" x2="1157" y2="523" stroke="#EEEEEE" stroke-width="1"/>
+<rect x="578" y="318" width="580" height="276" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+<rect x="579.5" y="319.5" width="577" height="273" rx="7" fill="none" stroke="#C5DAF7" stroke-width="3"/>
+<circle cx="572" cy="314" r="15" fill="#FFFFFF"/>
+<circle cx="572" cy="314" r="13" fill="#C2410C"/>
+<text class="t" x="572" y="318.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="348" cy="74" r="15" fill="#FFFFFF"/>
+<circle cx="348" cy="74" r="13" fill="#C2410C"/>
+<text class="t" x="348" y="78.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
+</svg>

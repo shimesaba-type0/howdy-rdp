@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="366" viewBox="0 0 936 366" role="img">
+<title>パスワードを保存するときも、接続するときも Windows Hello を通る</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="900" height="330" rx="12" fill="#F7F9FB" stroke="#D5D8DC" stroke-width="1"/>
+<text class="t" x="62" y="51.25" font-size="15" fill="#2563A8" font-weight="bold">保存するとき</text>
+<rect x="62" y="64" width="236" height="100" rx="12" fill="#FFFFFF" stroke="#C9CED6" stroke-width="1.5"/>
+<text class="t" x="180" y="108.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">パスワードを入れる</text>
+<text class="t" x="180" y="130.375" font-size="12.5" fill="#4A5563" text-anchor="middle">ホストの追加で「保存」を押す</text>
+<line x1="306" y1="114" x2="336" y2="114" stroke="#7A8696" stroke-width="2.5"/>
+<path d="M334.0,108.0 L344.0,114.0 L334.0,120.0 Z" fill="#7A8696"/>
+<rect x="350" y="64" width="236" height="100" rx="12" fill="#EAF2FC" stroke="#8BB0E4" stroke-width="1.5"/>
+<text class="t" x="468" y="93.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">Windows Hello</text>
+<path d="M384.56,118.0 V111.0 H391.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M384.56,134.0 V141.0 H391.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M414.56,118.0 V111.0 H407.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M414.56,134.0 V141.0 H407.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<circle cx="394.56" cy="122" r="1.9" fill="#2563A8"/>
+<circle cx="404.56" cy="122" r="1.9" fill="#2563A8"/>
+<path d="M393.56,130.0 q6,6 12,0" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M464.0,139.0 V126.0 a4,4 0 0 1 8,0 V137.667" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M459.0,139.0 V126.0 a9,9 0 0 1 18,0 V136" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M454.0,139.0 V126.0 a14,14 0 0 1 28,0 V134.333" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<rect x="518.44" y="115" width="36" height="22" rx="5" fill="#FFFFFF" stroke="#2563A8" stroke-width="2.2"/>
+<circle cx="525.94" cy="126" r="2.1" fill="#2563A8"/>
+<circle cx="532.94" cy="126" r="2.1" fill="#2563A8"/>
+<circle cx="539.94" cy="126" r="2.1" fill="#2563A8"/>
+<circle cx="546.94" cy="126" r="2.1" fill="#2563A8"/>
+<line x1="594" y1="114" x2="624" y2="114" stroke="#7A8696" stroke-width="2.5"/>
+<path d="M622.0,108.0 L632.0,114.0 L622.0,120.0 Z" fill="#7A8696"/>
+<rect x="638" y="64" width="236" height="100" rx="12" fill="#EDF8F0" stroke="#9FD3AF" stroke-width="1.5"/>
+<path d="M748.0,90 v-6 a8,8 0 0 1 16,0 v6" fill="none" stroke="#1B6B35" stroke-width="3"/>
+<rect x="743" y="89" width="26" height="19" rx="4" fill="#1B6B35"/>
+<circle cx="756" cy="98" r="2.6" fill="#FFFFFF"/>
+<text class="t" x="756" y="131.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">暗号化して保存</text>
+<text class="t" x="756" y="153.375" font-size="12.5" fill="#4A5563" text-anchor="middle">この PC でしか開けない</text>
+<text class="t" x="62" y="203.25" font-size="15" fill="#2563A8" font-weight="bold">接続するとき</text>
+<rect x="62" y="216" width="236" height="100" rx="12" fill="#FFFFFF" stroke="#C9CED6" stroke-width="1.5"/>
+<text class="t" x="180" y="260.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">ホストを選んで接続</text>
+<text class="t" x="180" y="282.375" font-size="12.5" fill="#4A5563" text-anchor="middle">パスワードは打たない</text>
+<line x1="306" y1="266" x2="336" y2="266" stroke="#7A8696" stroke-width="2.5"/>
+<path d="M334.0,260.0 L344.0,266.0 L334.0,272.0 Z" fill="#7A8696"/>
+<rect x="350" y="216" width="236" height="100" rx="12" fill="#EAF2FC" stroke="#8BB0E4" stroke-width="1.5"/>
+<text class="t" x="468" y="245.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">Windows Hello</text>
+<path d="M384.56,270.0 V263.0 H391.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M384.56,286.0 V293.0 H391.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M414.56,270.0 V263.0 H407.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M414.56,286.0 V293.0 H407.56" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<circle cx="394.56" cy="274" r="1.9" fill="#2563A8"/>
+<circle cx="404.56" cy="274" r="1.9" fill="#2563A8"/>
+<path d="M393.56,282.0 q6,6 12,0" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M464.0,291.0 V278.0 a4,4 0 0 1 8,0 V289.667" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M459.0,291.0 V278.0 a9,9 0 0 1 18,0 V288" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<path d="M454.0,291.0 V278.0 a14,14 0 0 1 28,0 V286.333" fill="none" stroke="#2563A8" stroke-width="2.2"/>
+<rect x="518.44" y="267" width="36" height="22" rx="5" fill="#FFFFFF" stroke="#2563A8" stroke-width="2.2"/>
+<circle cx="525.94" cy="278" r="2.1" fill="#2563A8"/>
+<circle cx="532.94" cy="278" r="2.1" fill="#2563A8"/>
+<circle cx="539.94" cy="278" r="2.1" fill="#2563A8"/>
+<circle cx="546.94" cy="278" r="2.1" fill="#2563A8"/>
+<line x1="594" y1="266" x2="624" y2="266" stroke="#7A8696" stroke-width="2.5"/>
+<path d="M622.0,260.0 L632.0,266.0 L622.0,272.0 Z" fill="#7A8696"/>
+<rect x="638" y="216" width="236" height="100" rx="12" fill="#FFFFFF" stroke="#C9CED6" stroke-width="1.5"/>
+<text class="t" x="756" y="260.25" font-size="15" fill="#202124" font-weight="bold" text-anchor="middle">つながる</text>
+<text class="t" x="756" y="282.375" font-size="12.5" fill="#4A5563" text-anchor="middle">保存したパスワードでサインイン</text>
+</svg>

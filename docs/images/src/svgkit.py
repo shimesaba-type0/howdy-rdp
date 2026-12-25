@@ -261,6 +261,13 @@ def swatch(s: Svg, x, y, color, size=16):
     s.rect(x + 0.5, y + 0.5, size - 1, size - 1, color, "#8A8A8A", rx=2)
 
 
+def badge(s: Svg, cx, cy, n, r=11):
+    """説明の番号。画面にはないものなので、画面で使わない色にする。"""
+    s.circle(cx, cy, r + 2, "#FFFFFF")
+    s.circle(cx, cy, r, "#C2410C")
+    s.text(cx, cy, str(n), 13, "#FFFFFF", bold=True, anchor="middle")
+
+
 class Flow:
     """上から下へ部品を並べる (WinForms の FlowLayoutPanel の代わり)。"""
 
@@ -299,7 +306,7 @@ class Flow:
         return self.x, y
 
 
-def dialog(name: str, title: str, draw, min_w=0, pad=(16, 12, 16, 4), buttons=("保存", "キャンセル"), body=DIALOG):
+def dialog(name: str, title: str, draw, min_w=0, pad=(16, 12, 16, 4), buttons=("保存", "キャンセル"), body=DIALOG, ok_badge=None):
     """draw(flow) で中身を描き、大きさに合わせて枠を付ける。"""
     s = Svg()
     m = 18  # 影の余白
@@ -323,6 +330,8 @@ def dialog(name: str, title: str, draw, min_w=0, pad=(16, 12, 16, 4), buttons=("
         for b, bw in zip(reversed(buttons), widths):
             bx -= bw
             button(btn_els, bx, y, b, bw, default=(b == buttons[0] and len(buttons) > 1))
+            if ok_badge and b == buttons[0]:
+                badge(btn_els, bx - 18, y + 11.5, ok_badge)
             bx -= 6
         btn_h = 23 + 8
     h = (y + btn_h) - m

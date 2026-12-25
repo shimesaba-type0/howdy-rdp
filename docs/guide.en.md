@@ -2,6 +2,8 @@
 
 [日本語](guide.md) ・ [やさしい にほんご](guide.easy-ja.md)
 
+New here? Start with [what howdy-rdp can do](features.en.md) and the [picture guide](getting-started.en.md). This page covers every screen and setting.
+
 howdy-rdp stores your RDP passwords protected by Windows Hello, and takes them out with Windows Hello again when you connect. That one part is a little new; otherwise it is a plain RDP client for Windows 11.
 
 > It just stores passwords safely, takes them out safely, and connects over RDP.
@@ -175,7 +177,7 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 
 ## Adding a host
 
-![The host edit dialog: display name, target and port, user name, tags, group and host color, password, connection settings, notes and host ID](images/host-edit.svg)
+![The host edit dialog: display name, target and port, user name, tags, group and host color, password, connection settings, app-only connection, notes and host ID](images/host-edit.svg)
 
 「追加」 opens 「ホストの追加」 (Add host). The picture shows 「ホストの編集」 (Edit host) for a host that is already registered; when adding, the title is 「ホストの追加」 and the password field is empty.
 
@@ -265,6 +267,8 @@ For a new server, or one whose certificate cannot be verified, the 「リモー�
 
 Opens just an app on the remote PC (Event Viewer, Command Prompt and so on) as a normal window on your own desktop. The remote desktop itself (Start menu, taskbar) does not appear. This uses Windows RemoteApp.
 
+![An app-only connection: 1 is the remote PC's Event Viewer on your own desktop, 2 is the howdy-rdp window](images/app-only.svg)
+
 ### Put one setting on the remote PC, once
 
 Windows only lets registered apps open this way. Instead of registering each app, howdy-rdp turns this registration (the allow list) off with one setting. Anyone who can connect to the whole desktop can already run any app, so this changes nothing about protection.
@@ -290,6 +294,8 @@ reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TS
 In the host editor, open 「アプリの一覧…」 (App list) → 「追加…」 (Add). 「Windows に入っているアプリから選ぶ」 (Pick from apps that come with Windows) offers Command Prompt, PowerShell, Event Viewer, Services, Computer Management, Task Manager and Character Map. For other apps, enter the path on the remote PC (starting with `C:\`) and the arguments. Up to 30 apps per host.
 
 File Explorer (`explorer.exe`) is not recommended: it brings up the whole desktop with the taskbar.
+
+![The app list: 1 is the setting for the remote PC, 2 adds an app](images/apps-list.svg)
 
 ### Open an app
 

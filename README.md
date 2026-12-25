@@ -4,6 +4,8 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 > パスワードを安全に保存して、安全に取り出して RDP するだけ。
 
+はじめての方は、画面の絵で紹介する **[できること](docs/features.md)** と、順番に進める **[絵で見る使い方](docs/getting-started.md)** をどうぞ (English: [Features](docs/features.en.md) ・ [Picture guide](docs/getting-started.en.md))。
+
 ## 動画で見る
 
 https://github.com/user-attachments/assets/a40bfd24-269b-4038-9816-99de941ac536
@@ -53,6 +55,7 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 | [接続せずに開いたセッションのウィンドウ](docs/images/session-empty.svg) | 左のツリーから接続先をダブルクリックして接続します |
 | [ホストの右クリックのメニュー](docs/images/host-menu.svg) | 切断やお気に入りを選べます。お気に入りはツリーのいちばん上にまとまります |
 | [コマンド入力欄](docs/images/command-bar.svg) | ショートカットで出して、接続や切断をキーボードで行います。セッションの一覧もここに出ます |
+| [アプリだけ接続](docs/images/app-only.svg) | 接続先のアプリだけを、手元のデスクトップに普通の窓で出します |
 | [ツリーをたたんだ形](docs/images/session-folded.svg) | 細い帯に接続中のホストの色が並び、押すとそのタブに切り替わります |
 | [バックアップ](docs/images/export.svg) | 種類・暗号化・パスワードを入れるかを選びます |
 | [バックアップから戻す](docs/images/import.svg) | 重なったホストをどうするかを選んで戻します |
@@ -64,7 +67,9 @@ https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
 
 ## 使い方
 
-できること・画面ごとの使い方・注意事項は、使い方のページにまとめています: [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
+- **できることの紹介:** [日本語](docs/features.md) ・ [English](docs/features.en.md)
+- **絵で見る使い方 (入手から切断まで):** [日本語](docs/getting-started.md) ・ [English](docs/getting-started.en.md)
+- **使い方 (すべての画面と設定・注意事項):** [日本語](docs/guide.md) ・ [English](docs/guide.en.md) ・ [やさしい にほんご](docs/guide.easy-ja.md)
 
 > [!IMPORTANT]
 > **前提:** Windows 11 (x64) で、Windows Hello (顔・指紋・PIN) のどれか 1 つ以上を有効にしておいてください (設定 → アカウント → サインイン オプション)。Hello がないと、パスワードを保存も取り出しもできません。

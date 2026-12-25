@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1136" height="726" viewBox="0 0 1136 726" role="img">
+<title>howdy-rdp のホスト一覧の画面 (番号つき)</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="18" y1="0" x2="1118" y2="0"><stop offset="0" stop-color="#DCE9F6"/><stop offset="0.35" stop-color="#E9E4F3"/><stop offset="0.65" stop-color="#F5E6E6"/><stop offset="1" stop-color="#E3F0EA"/></linearGradient>
+<rect x="18" y="18" width="1100" height="690" rx="8" fill="#FFFFFF" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H1110 a8,8 0 0 1 8,8 V50 Z" fill="url(#glass)"/>
+<line x1="18" y1="50" x2="1118" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">howdy-rdp 1.1.0 - ホスト一覧</text>
+<line x1="1090" y1="29" x2="1100" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="1090" y1="39" x2="1100" y2="29" stroke="#404040" stroke-width="1"/>
+<rect x="1044" y="29" width="10" height="10" rx="1.5" fill="none" stroke="#404040" stroke-width="1"/>
+<line x1="998" y1="34" x2="1008" y2="34" stroke="#404040" stroke-width="1"/>
+<rect x="19" y="50" width="1098" height="31" fill="url(#glass)"/>
+<line x1="19" y1="81" x2="1117" y2="81" stroke="#E0E0E0" stroke-width="1"/>
+<text class="t" x="34" y="69.7" font-size="12" fill="#202124">＋ 追加</text>
+<text class="t" x="89.36" y="69.7" font-size="12" fill="#202124">編集 (F2)</text>
+<text class="t" x="155.88" y="69.7" font-size="12" fill="#202124">セッションのウィンドウ</text>
+<text class="t" x="303.88" y="69.7" font-size="12" fill="#202124">コマンド</text>
+<line x1="363.88" y1="58" x2="363.88" y2="73" stroke="#C8C8C8" stroke-width="1"/>
+<text class="t" x="375.88" y="69.7" font-size="12" fill="#202124">グループ…</text>
+<text class="t" x="446.12" y="69.7" font-size="12" fill="#202124">タグの色…</text>
+<text class="t" x="516.36" y="69.7" font-size="12" fill="#202124">バックアップ ▾</text>
+<text class="t" x="613.96" y="69.7" font-size="12" fill="#202124">ログ</text>
+<text class="t" x="653.96" y="69.7" font-size="12" fill="#202124">設定</text>
+<rect x="877.5" y="54.5" width="229" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="882" y="69.7" font-size="12" fill="#8E8E8E">名前・接続先・タグ・ID で探す</text>
+<rect x="19" y="82" width="734" height="24" fill="#F7F6F3"/>
+<line x1="19" y1="106" x2="753" y2="106" stroke="#DDDBD5" stroke-width="1"/>
+<text class="t" x="34" y="98.2" font-size="12" fill="#555555">名前</text>
+<line x1="239" y1="87" x2="239" y2="101" stroke="#DDDBD5" stroke-width="1"/>
+<text class="t" x="244" y="98.2" font-size="12" fill="#555555">タグ</text>
+<line x1="409" y1="87" x2="409" y2="101" stroke="#DDDBD5" stroke-width="1"/>
+<text class="t" x="414" y="98.2" font-size="12" fill="#555555">接続先</text>
+<line x1="589" y1="87" x2="589" y2="101" stroke="#DDDBD5" stroke-width="1"/>
+<text class="t" x="594" y="98.2" font-size="12" fill="#555555">メモ</text>
+<rect x="19" y="107" width="734" height="30" fill="#C5DAF7"/>
+<text class="t" x="31" y="125.85" font-size="11" fill="#333">▾</text>
+<text class="t" x="47" y="126.2" font-size="12" fill="#202124" font-weight="bold">本社</text>
+<text class="t" x="82.2" y="125.85" font-size="11" fill="#444">3 台</text>
+<rect x="19" y="137" width="734" height="34" fill="#DCE8F8"/>
+<rect x="19.5" y="137.5" width="733" height="33" fill="none" stroke="#2563A8" stroke-width="1"/>
+<rect x="19" y="137" width="5" height="34" fill="#E48E8B"/>
+<text class="t" x="34" y="158.2" font-size="12" fill="#202124" font-weight="bold">web01</text>
+<rect x="244.5" y="145.5" width="38.1" height="17" rx="9.0" fill="#E48E8B"/>
+<text class="t" x="263.55" y="157.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="287.6" y="145.5" width="30.246" height="17" rx="9.0" fill="#DCC5F7"/>
+<text class="t" x="302.723" y="157.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">AD</text>
+<text class="m" x="414" y="158.2" font-size="12" fill="#333333">192.0.2.10</text>
+<text class="t" x="594" y="158.2" font-size="12" fill="#555555">社内ポータルの Web サー…</text>
+<rect x="19" y="171" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="204.5" x2="753" y2="204.5" stroke="#F0F0F0" stroke-width="1"/>
+<rect x="19" y="171" width="5" height="34" fill="#E48E8B"/>
+<text class="t" x="34" y="192.2" font-size="12" fill="#202124" font-weight="bold">dc01</text>
+<rect x="69.464" y="179.5" width="53.17" height="17" rx="8.5" fill="#EFEEEA" stroke="#DAD8D2" stroke-width="1"/>
+<circle cx="79.964" cy="186" r="2.4" fill="#555"/>
+<path d="M75.964,193.0 a4,4 0 0 1 8,0 Z" fill="#555"/>
+<text class="t" x="87.964" y="191.85" font-size="11" fill="#333">admin</text>
+<rect x="244.5" y="179.5" width="38.1" height="17" rx="9.0" fill="#E48E8B"/>
+<text class="t" x="263.55" y="191.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="287.6" y="179.5" width="30.246" height="17" rx="9.0" fill="#DCC5F7"/>
+<text class="t" x="302.723" y="191.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">AD</text>
+<text class="m" x="414" y="192.2" font-size="12" fill="#333333">192.0.2.11</text>
+<text class="t" x="594" y="192.2" font-size="12" fill="#555555">ドメイン コントローラー</text>
+<rect x="19" y="205" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="238.5" x2="753" y2="238.5" stroke="#F0F0F0" stroke-width="1"/>
+<text class="t" x="34" y="226.2" font-size="12" fill="#202124" font-weight="bold">dc01</text>
+<rect x="69.464" y="213.5" width="81.44" height="17" rx="8.5" fill="#EFEEEA" stroke="#DAD8D2" stroke-width="1"/>
+<circle cx="79.964" cy="220" r="2.4" fill="#555"/>
+<path d="M75.964,227.0 a4,4 0 0 1 8,0 Z" fill="#555"/>
+<text class="t" x="87.964" y="225.85" font-size="11" fill="#333">svc-backup</text>
+<rect x="244.5" y="213.5" width="81" height="17" rx="9.0" fill="#F4F3EF" stroke="#D6D4CE" stroke-width="1"/>
+<text class="t" x="285" y="225.85" font-size="11" fill="#333333" text-anchor="middle">バックアップ</text>
+<text class="m" x="414" y="226.2" font-size="12" fill="#333333">192.0.2.11</text>
+<text class="t" x="594" y="226.2" font-size="12" fill="#555555">バックアップのジョブ用</text>
+<rect x="19" y="239" width="734" height="26" fill="#E2ECFB"/>
+<text class="t" x="49" y="255.85" font-size="11" fill="#333">▾</text>
+<text class="t" x="65" y="256.2" font-size="12" fill="#202124" font-weight="bold">検証ラボ</text>
+<text class="t" x="125.4" y="255.85" font-size="11" fill="#444">1 台</text>
+<text class="t" x="153.53" y="255.85" font-size="11" fill="#555">(色は親から)</text>
+<rect x="19" y="265" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="298.5" x2="753" y2="298.5" stroke="#F0F0F0" stroke-width="1"/>
+<rect x="19" y="265" width="5" height="34" fill="#E4DB8B"/>
+<text class="t" x="34" y="286.2" font-size="12" fill="#202124" font-weight="bold">test-win11</text>
+<rect x="244.5" y="273.5" width="38.1" height="17" rx="9.0" fill="#E4DB8B"/>
+<text class="t" x="263.55" y="285.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">開発</text>
+<text class="m" x="414" y="286.2" font-size="12" fill="#333333">198.51.100.21</text>
+<text class="t" x="594" y="286.2" font-size="12" fill="#555555">検証用。スナップショッ…</text>
+<rect x="19" y="299" width="734" height="30" fill="#C5F7D1"/>
+<text class="t" x="31" y="317.85" font-size="11" fill="#333">▾</text>
+<text class="t" x="47" y="318.2" font-size="12" fill="#202124" font-weight="bold">支店</text>
+<text class="t" x="82.2" y="317.85" font-size="11" fill="#444">3 台</text>
+<rect x="19" y="329" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="362.5" x2="753" y2="362.5" stroke="#F0F0F0" stroke-width="1"/>
+<rect x="19" y="329" width="5" height="34" fill="#E48E8B"/>
+<text class="t" x="34" y="350.2" font-size="12" fill="#202124" font-weight="bold">jump01</text>
+<rect x="244.5" y="337.5" width="38.1" height="17" rx="9.0" fill="#E48E8B"/>
+<text class="t" x="263.55" y="349.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="287.6" y="337.5" width="37" height="17" rx="9.0" fill="#F4F3EF" stroke="#D6D4CE" stroke-width="1"/>
+<text class="t" x="306.1" y="349.85" font-size="11" fill="#333333" text-anchor="middle">監視</text>
+<text class="m" x="414" y="350.2" font-size="12" fill="#333333">jump.example</text>
+<rect x="499.7" y="338.5" width="45.65" height="15" rx="8.0" fill="#FFF1CC" stroke="#E8CF8A" stroke-width="1"/>
+<text class="t" x="522.525" y="349.85" font-size="11" fill="#6B4A00" font-weight="bold" text-anchor="middle">:13389</text>
+<text class="t" x="594" y="350.2" font-size="12" fill="#555555">踏み台</text>
+<rect x="692.85" y="337.5" width="49.65" height="17" rx="9.0" fill="#DDF3E4"/>
+<text class="t" x="717.675" y="349.85" font-size="11" fill="#1B6B35" font-weight="bold" text-anchor="middle">接続中</text>
+<rect x="19" y="363" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="396.5" x2="753" y2="396.5" stroke="#F0F0F0" stroke-width="1"/>
+<rect x="19" y="363" width="5" height="34" fill="#E48E8B"/>
+<text class="t" x="34" y="384.2" font-size="12" fill="#202124" font-weight="bold">branch-fs</text>
+<rect x="244.5" y="371.5" width="38.1" height="17" rx="9.0" fill="#E48E8B"/>
+<text class="t" x="263.55" y="383.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="287.6" y="371.5" width="30.246" height="17" rx="9.0" fill="#DCC5F7"/>
+<text class="t" x="302.723" y="383.85" font-size="11" fill="#202124" font-weight="bold" text-anchor="middle">AD</text>
+<rect x="322.846" y="371.5" width="37" height="17" rx="9.0" fill="#F4F3EF" stroke="#D6D4CE" stroke-width="1"/>
+<text class="t" x="341.346" y="383.85" font-size="11" fill="#333333" text-anchor="middle">監視</text>
+<rect x="365.946" y="371.5" width="27.3585" height="17" rx="9.0" fill="#FFFFFF" stroke="#BDBBB5" stroke-width="1" stroke-dasharray="3 2"/>
+<text class="t" x="379.625" y="383.85" font-size="11" fill="#555" font-weight="bold" text-anchor="middle">+1</text>
+<text class="m" x="414" y="384.2" font-size="12" fill="#333333">198.51.100.12</text>
+<text class="t" x="594" y="384.2" font-size="12" fill="#555555">ファイル サーバー</text>
+<rect x="19" y="397" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="430.5" x2="753" y2="430.5" stroke="#F0F0F0" stroke-width="1"/>
+<text class="t" x="34" y="418.2" font-size="12" fill="#202124" font-weight="bold">branch-pc</text>
+<text class="m" x="414" y="418.2" font-size="12" fill="#333333">198.51.100.30</text>
+<rect x="19" y="431" width="734" height="30" fill="#ECEBE7"/>
+<text class="t" x="31" y="449.85" font-size="11" fill="#333">▾</text>
+<text class="t" x="47" y="450.2" font-size="12" fill="#202124" font-weight="bold">グループなし</text>
+<text class="t" x="132.6" y="449.85" font-size="11" fill="#444">1 台</text>
+<rect x="19" y="461" width="734" height="34" fill="#FFFFFF"/>
+<line x1="19" y1="494.5" x2="753" y2="494.5" stroke="#F0F0F0" stroke-width="1"/>
+<text class="t" x="34" y="482.2" font-size="12" fill="#202124" font-weight="bold">home-pc</text>
+<text class="m" x="414" y="482.2" font-size="12" fill="#333333">192.0.2.50</text>
+<text class="t" x="594" y="482.2" font-size="12" fill="#555555">自宅の PC</text>
+<rect x="753" y="82" width="5" height="602" fill="#E4E2DC"/>
+<rect x="758" y="82" width="359" height="602" fill="#FCFCFB"/>
+<line x1="758.5" y1="82" x2="758.5" y2="684" stroke="#E6E6E6" stroke-width="1"/>
+<rect x="759" y="82" width="358" height="30" fill="#C5DAF7"/>
+<text class="t" x="776" y="101.2" font-size="12" fill="#202124" font-weight="bold">本社</text>
+<rect x="759" y="112" width="358" height="6" fill="#E48E8B"/>
+<text class="t" x="776" y="152.56" font-size="21.6" fill="#202124" font-weight="bold">web01</text>
+<rect x="776.5" y="166.5" width="40.2" height="21" rx="11.0" fill="#E48E8B"/>
+<text class="t" x="796.6" y="181.2" font-size="12" fill="#202124" font-weight="bold" text-anchor="middle">本番</text>
+<rect x="822.7" y="166.5" width="31.632" height="21" rx="11.0" fill="#DCC5F7"/>
+<text class="t" x="838.516" y="181.2" font-size="12" fill="#202124" font-weight="bold" text-anchor="middle">AD</text>
+<rect x="776.5" y="198.5" width="322" height="104" rx="6" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+<rect x="777" y="199" width="5" height="103" fill="#E48E8B"/>
+<text class="t" x="792" y="222.2" font-size="12" fill="#555555">接続先</text>
+<text class="m" x="852" y="224.09" font-size="17.4" fill="#202124" font-weight="bold">192.0.2.10</text>
+<text class="t" x="792" y="254.2" font-size="12" fill="#555555">ポート</text>
+<text class="m" x="852" y="254.55" font-size="13" fill="#202124">3389</text>
+<text class="t" x="888.6" y="253.85" font-size="11" fill="#6D6D6D">標準</text>
+<text class="t" x="792" y="286.2" font-size="12" fill="#555555">ユーザー</text>
+<text class="m" x="852" y="288.09" font-size="17.4" fill="#202124" font-weight="bold">EXAMPLE\admin</text>
+<rect x="776" y="314" width="323" height="50" rx="8" fill="#2563A8"/>
+<text class="t" x="937.5" y="335.83" font-size="13.8" fill="#FFFFFF" font-weight="bold" text-anchor="middle">▶ web01 に接続</text>
+<text class="m" x="937.5" y="353.85" font-size="11" fill="#DCE8F8" text-anchor="middle">EXAMPLE\admin → 192.0.2.10</text>
+<text class="t" x="776" y="390.2" font-size="12" fill="#555555">保管先</text>
+<text class="t" x="860" y="390.2" font-size="12" fill="#202124">内蔵 (Windows Hello で保護)</text>
+<text class="t" x="776" y="412.2" font-size="12" fill="#555555">接続の設定</text>
+<text class="t" x="860" y="412.2" font-size="12" fill="#202124">グループ「本社」の設定 (2560 × 1440)</text>
+<text class="t" x="776" y="434.2" font-size="12" fill="#555555">最終接続</text>
+<text class="t" x="860" y="434.2" font-size="12" fill="#202124">2026/12/14 09:12</text>
+<text class="t" x="776" y="456.2" font-size="12" fill="#555555">ホスト ID</text>
+<text class="m" x="860" y="456.2" font-size="12" fill="#202124">3f2a9c41</text>
+<text class="t" x="776" y="482.2" font-size="12" fill="#555555">メモ</text>
+<rect x="776.5" y="488.5" width="322" height="46" rx="4" fill="#FFFFFF" stroke="#E3E3E3" stroke-width="1"/>
+<text class="t" x="786" y="507.2" font-size="12" fill="#202124">社内ポータルの Web サーバー。</text>
+<text class="t" x="786" y="523.2" font-size="12" fill="#202124">再起動は 22 時以降。</text>
+<line x1="759" y1="636" x2="1117" y2="636" stroke="#ECECEC" stroke-width="1"/>
+<rect x="776.5" y="644.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="780" y1="666.5" x2="847" y2="666.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="813.5" y="659.7" font-size="12" fill="#202124" text-anchor="middle">編集 (F2)</text>
+<text class="t" x="1091" y="659.7" font-size="12" fill="#A3271F" text-anchor="end">削除…</text>
+<rect x="19" y="684" width="1098" height="23" fill="url(#glass)"/>
+<line x1="19" y1="684" x2="1117" y2="684" stroke="#DADADA" stroke-width="1"/>
+<rect x="25.5" y="687.5" width="254.12" height="16" fill="none" stroke="#C9C9C9" stroke-width="1"/>
+<text class="t" x="32" y="699.7" font-size="12" fill="#202124">起動時のロック: Hello かマスターパスワード</text>
+<rect x="285.62" y="687.5" width="126.32" height="16" fill="none" stroke="#C9C9C9" stroke-width="1"/>
+<text class="t" x="292.12" y="699.7" font-size="12" fill="#202124">本人確認: 5 分は省略</text>
+<rect x="417.94" y="687.5" width="63.32" height="16" fill="none" stroke="#C9C9C9" stroke-width="1"/>
+<text class="t" x="424.44" y="699.7" font-size="12" fill="#202124">内蔵 6 件</text>
+<rect x="487.26" y="687.5" width="59.96" height="16" fill="none" stroke="#C9C9C9" stroke-width="1"/>
+<text class="t" x="493.76" y="699.7" font-size="12" fill="#1B4D2C" font-weight="bold">接続中 1</text>
+<rect x="18" y="18" width="1100" height="690" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+<circle cx="16" cy="66" r="13" fill="#FFFFFF"/>
+<circle cx="16" cy="66" r="11" fill="#C2410C"/>
+<text class="t" x="16" y="70.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="866" cy="66" r="13" fill="#FFFFFF"/>
+<circle cx="866" cy="66" r="11" fill="#C2410C"/>
+<text class="t" x="866" y="70.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
+<circle cx="214" cy="123" r="13" fill="#FFFFFF"/>
+<circle cx="214" cy="123" r="11" fill="#C2410C"/>
+<text class="t" x="214" y="127.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">3</text>
+<circle cx="152" cy="154" r="13" fill="#FFFFFF"/>
+<circle cx="152" cy="154" r="11" fill="#C2410C"/>
+<text class="t" x="152" y="158.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">4</text>
+<circle cx="1062" cy="216" r="13" fill="#FFFFFF"/>
+<circle cx="1062" cy="216" r="11" fill="#C2410C"/>
+<text class="t" x="1062" y="220.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">5</text>
+<circle cx="800" cy="339" r="13" fill="#FFFFFF"/>
+<circle cx="800" cy="339" r="11" fill="#C2410C"/>
+<text class="t" x="800" y="343.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">6</text>
+<circle cx="578" cy="695" r="13" fill="#FFFFFF"/>
+<circle cx="578" cy="695" r="11" fill="#C2410C"/>
+<text class="t" x="578" y="699.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">7</text>
+</svg>

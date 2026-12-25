@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="508" height="500" viewBox="0 0 508 500" role="img">
+<title>アプリだけ接続 - web01</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="472" height="464" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H482 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="490" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">アプリだけ接続 - web01</text>
+<line x1="462" y1="29" x2="472" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="462" y1="39" x2="472" y2="29" stroke="#404040" stroke-width="1"/>
+<text class="t" x="34" y="78.7" font-size="12" fill="#6D6D6D">アプリだけ接続では、接続先のアプリが、手元のデスクトップに普通の窓で出ま</text>
+<text class="t" x="34" y="95.7" font-size="12" fill="#6D6D6D">す (リモートのデスクトップは出ません)。ここに登録したアプリは、ホスト一覧</text>
+<text class="t" x="34" y="112.7" font-size="12" fill="#6D6D6D">の右の詳細と、右クリックの「アプリだけ接続」から開けます。</text>
+<text class="t" x="34" y="141.2" font-size="12" fill="#6D6D6D">開くアプリ (上から順に並びます。30 個まで)</text>
+<rect x="34.5" y="150.5" width="439" height="159" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<rect x="35" y="151" width="438" height="17" fill="#0078D7"/>
+<text class="t" x="38" y="163.7" font-size="12" fill="#FFFFFF">イベント ビューアー</text>
+<text class="t" x="163.36" y="163.7" font-size="12" fill="#FFFFFF">C:\Windows\System32\mmc.exe eventvwr.msc</text>
+<text class="t" x="38" y="180.7" font-size="12" fill="#202124">サービス</text>
+<text class="t" x="100" y="180.7" font-size="12" fill="#202124">C:\Windows\System32\mmc.exe services.msc</text>
+<rect x="34.5" y="316.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="38" y1="338.5" x2="105" y2="338.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="71.5" y="331.7" font-size="12" fill="#202124" text-anchor="middle">追加…</text>
+<rect x="115.5" y="316.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="119" y1="338.5" x2="186" y2="338.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="152.5" y="331.7" font-size="12" fill="#202124" text-anchor="middle">編集…</text>
+<rect x="196.5" y="316.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="200" y1="338.5" x2="267" y2="338.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="233.5" y="331.7" font-size="12" fill="#202124" text-anchor="middle">削除</text>
+<rect x="295.5" y="316.5" width="74" height="22" rx="4" fill="#F5F5F5" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="299" y1="338.5" x2="366" y2="338.5" stroke="#DDDDDD" stroke-width="1"/>
+<text class="t" x="332.5" y="331.7" font-size="12" fill="#A0A0A0" text-anchor="middle">上へ</text>
+<rect x="376.5" y="316.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="380" y1="338.5" x2="447" y2="338.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="413.5" y="331.7" font-size="12" fill="#202124" text-anchor="middle">下へ</text>
+<text class="t" x="34" y="362.2" font-size="12" fill="#6D6D6D">接続先の PC に一度だけ入れる設定</text>
+<text class="t" x="34" y="384.7" font-size="12" fill="#6D6D6D">接続先の PC にこの設定が入っていないと、Windows がアプリだけ接続を断りま</text>
+<text class="t" x="34" y="401.7" font-size="12" fill="#6D6D6D">す。</text>
+<rect x="34.5" y="413.5" width="131.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="38" y1="435.5" x2="162.24" y2="435.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="100.12" y="428.7" font-size="12" fill="#202124" text-anchor="middle">接続先に入れる設定…</text>
+<circle cx="184.24" cy="424.5" r="13" fill="#FFFFFF"/>
+<circle cx="184.24" cy="424.5" r="11" fill="#C2410C"/>
+<text class="t" x="184.24" y="429.05" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="36" cy="314" r="13" fill="#FFFFFF"/>
+<circle cx="36" cy="314" r="11" fill="#C2410C"/>
+<text class="t" x="36" y="318.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
+<rect x="404.5" y="451.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="408" y1="473.5" x2="478" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="443" y="466.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="310.5" y="451.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="314" y1="473.5" x2="394" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="354" y="466.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="18" y="18" width="472" height="464" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>
