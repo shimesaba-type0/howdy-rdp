@@ -159,7 +159,7 @@ public class KeePassXcTests
             wait = await Howdy.FormOf<KeePassXcWaitForm>();
             answer.SetResult();
             await wait.ClosedAsync();
-            await Howdy.Until(() => app.SessionOf(_a) is { IsActive: true }, "接続を始めた状態");
+            await StartedAsync(app, _a);
         }, Seed);
     }
 
@@ -185,13 +185,19 @@ public class KeePassXcTests
             await choose.All<CheckBox>().Single().ToggleAsync();
             Desktop.Shot("KeePassXC-選ぶ");
             await choose.PressAndCloseAsync("接続");
-            await Howdy.Until(() => app.SessionOf(_a) is { IsActive: true }, "接続を始めた状態");
-            Assert.Equal("admin", app.SessionOf(_a)!.Host.UserName);
+            await StartedAsync(app, _a);
+            Assert.Equal("admin", app.SessionOf(_a)!.Get<string>("_logonUserName"));
             Assert.Equal("", app.Hosts.Find(_a.Id)!.UserName);
             app.Windows.CloseAll();
 
             await StartAsync(app, _a);
-            Assert.Equal("admin", app.SessionOf(_a)!.Host.UserName);
+            Assert.Equal("admin", app.SessionOf(_a)!.Get<string>("_logonUserName"));
+
+            // 接続ログに、KeePassXC のユーザー名とパスワードは入らない
+            var log = string.Join("\n", Directory.GetFiles(dir.Paths.LogsDirectory).Select(File.ReadAllText));
+            Assert.Contains("KeePassXc", log);
+            Assert.DoesNotContain("admin", log);
+            Assert.DoesNotContain("pw-2", log);
         }, Seed);
     }
 
@@ -261,11 +267,15 @@ public class KeePassXcTests
         return text;
     }
 
+    /// <summary>接続を始めて、ホスト一覧の後始末 (最終接続など) まで終わるのを待つ。</summary>
+    private static Task StartedAsync(Howdy app, HostEntry host) =>
+        Howdy.Until(() => app.SessionOf(host) is { IsActive: true } && !app.Main.Get<bool>("_busy"), $"{host.Title} への接続を始めた状態");
+
     private static async Task StartAsync(Howdy app, HostEntry host)
     {
         await app.SelectInListAsync(host);
         await Keyboard.PressAsync(Keys.Enter);
-        await Howdy.Until(() => app.SessionOf(host) is { IsActive: true }, $"{host.Title} への接続を始めた状態");
+        await StartedAsync(app, host);
     }
 }
 
@@ -317,7 +327,8 @@ public class RealKeePassXcTests
             Desktop.Shot("本物の KeePassXC-許可");
             await Keyboard.PressAsync(Keys.Enter);
             var session = await app.ConnectedAsync(host);
-            Assert.Equal(user, session.Host.UserName);
+            Assert.Equal(user, session.Get<string>("_logonUserName"));
+            Assert.Equal("", session.Host.UserName);
             Assert.Empty(Application.OpenForms.OfType<KeePassXcWaitForm>());
             Assert.Equal(0, app.Keys.AskedCount);
             app.Windows.CloseAll();

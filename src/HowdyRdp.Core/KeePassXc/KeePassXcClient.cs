@@ -205,6 +205,7 @@ public sealed class KeePassXcClient : IDisposable
                 ["nonce"] = Convert.ToBase64String(nonce),
                 ["clientID"] = _clientId,
             },
+            ReplyTimeout,
             cancellationToken).ConfigureAwait(false);
         var reply = await ReadReplyAsync("change-public-keys", ReplyTimeout, cancellationToken).ConfigureAwait(false);
         ThrowIfError(reply);
@@ -232,7 +233,7 @@ public sealed class KeePassXcClient : IDisposable
             outer["triggerUnlock"] = "true";
         }
 
-        await WriteAsync(outer, cancellationToken).ConfigureAwait(false);
+        await WriteAsync(outer, ReplyTimeout, cancellationToken).ConfigureAwait(false);
         var reply = await ReadReplyAsync(action, timeout, cancellationToken).ConfigureAwait(false);
         ThrowIfError(reply);
 
@@ -268,12 +269,19 @@ public sealed class KeePassXcClient : IDisposable
         }
     }
 
-    private async Task WriteAsync(JsonObject json, CancellationToken cancellationToken)
+    /// <summary>書く。KeePassXC が固まっていて読まないと、書き終わらないことがあるので、ここでも待つ時間を決める。</summary>
+    private async Task WriteAsync(JsonObject json, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout);
         try
         {
-            await _stream.WriteAsync(Encoding.UTF8.GetBytes(json.ToJsonString()), cancellationToken).ConfigureAwait(false);
-            await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await _stream.WriteAsync(Encoding.UTF8.GetBytes(json.ToJsonString()), limit.Token).ConfigureAwait(false);
+            await _stream.FlushAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw NoReply(ex);
         }
         catch (IOException ex)
         {
@@ -328,7 +336,7 @@ public sealed class KeePassXcClient : IDisposable
             }
             catch (OperationCanceledException ex) when (!callerToken.IsCancellationRequested)
             {
-                throw new KeePassXcException(KeePassXcError.Timeout, "KeePassXC から返事がありません。", ex);
+                throw NoReply(ex);
             }
             catch (IOException ex)
             {
@@ -419,6 +427,8 @@ public sealed class KeePassXcClient : IDisposable
             throw Unreadable();
         }
     }
+
+    private static KeePassXcException NoReply(Exception inner) => new(KeePassXcError.Timeout, "KeePassXC から返事がありません。", inner);
 
     private static KeePassXcException Disconnected(Exception? inner = null) =>
         new(KeePassXcError.Other, "KeePassXC とのつながりが切れました。", inner);

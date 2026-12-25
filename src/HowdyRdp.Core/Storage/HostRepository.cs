@@ -17,6 +17,7 @@ public sealed class HostRepository : IDisposable
     private readonly List<TagColor> _tagColors;
     private byte[]? _keePassXcLink;
     private HostListKey? _key;
+    private bool _disposed;
 
     /// <summary>ホスト一覧を開く。ロックされたファイルなら key が要る (なければ、鍵が違えば <see cref="HostListUnlockException"/>)。</summary>
     public HostRepository(AppPaths paths, HostListKey? key = null)
@@ -97,6 +98,7 @@ public sealed class HostRepository : IDisposable
     /// <summary>メモリの鍵を消す。終了時に呼ぶ。</summary>
     public void Dispose()
     {
+        _disposed = true;
         _key?.Dispose();
         _key = null;
     }
@@ -271,6 +273,7 @@ public sealed class HostRepository : IDisposable
             host.GroupId = null;
         }
 
+        host.HasOwnSource ??= false; // 項目のない古いバックアップと区別する (HostImporter)
         host.Color = HostColors.Normalize(host.Color);
         host.Tags = HostTags.Normalize(host.Tags);
         host.Notes = CleanNotes(host.Notes);
@@ -468,6 +471,12 @@ public sealed class HostRepository : IDisposable
 
     public void Save()
     {
+        if (_disposed)
+        {
+            // 鍵はもう消したので、ここで書くと、ロックした一覧を暗号化せずに書いてしまう (終わる途中に届いた KeePassXC の返事など)
+            return;
+        }
+
         var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts, TagColors = _tagColors, KeePassXcLink = _keePassXcLink };
         if (_key is null)
         {

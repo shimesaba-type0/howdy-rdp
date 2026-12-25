@@ -112,6 +112,7 @@ public sealed class KeePassXcCredentialSource : ICredentialSource
             added = await client.AssociateAsync(stop.Token).ConfigureAwait(true);
         }
 
+        stop.Token.ThrowIfCancellationRequested();
         links = [added, .. links.Take(MaxLinks - 1)];
         _links.Save(links);
         return links;
@@ -130,7 +131,7 @@ public sealed class KeePassXcCredentialSource : ICredentialSource
             };
         }
 
-        var matches = MatchUser(logins, host.UserName);
+        var (matches, sure) = MatchUser(logins, host.UserName);
         if (matches.Count == 0)
         {
             return CredentialResult.NotFound(
@@ -142,12 +143,14 @@ public sealed class KeePassXcCredentialSource : ICredentialSource
             };
         }
 
-        // 前に選んだものがあれば、それを使う。なければ、中身が同じものをまとめて、それでも残れば選んでもらう
+        // 前に選んだものがあれば、それを使う。なければ、中身が同じものをまとめて、それでも残れば選んでもらう。
+        // 前に選んだものが見つからない (消した、期限が切れた) ときは、残りが 1 つでも、だまって別のものを使わずに選んでもらう
         var login = matches.FirstOrDefault(l => l.Uuid.Length > 0 && l.Uuid == host.KeePassXcEntry);
         string? remember = null;
         if (login is null)
         {
-            if (matches.Select(l => (l.UserName, l.Password)).Distinct().Count() == 1)
+            var chosenIsGone = host.KeePassXcEntry is not null && logins.All(l => l.Uuid != host.KeePassXcEntry);
+            if (sure && !chosenIsGone && matches.Select(l => (l.UserName, l.Password)).Distinct().Count() == 1)
             {
                 login = matches[0];
             }
@@ -175,41 +178,81 @@ public sealed class KeePassXcCredentialSource : ICredentialSource
 
     /// <summary>
     /// ホストのユーザー名に合うエントリ。書き方の近いものから順に見て、当たった段のものだけを返す。
-    /// 1. 同じ書き方 (大文字小文字は区別しない)  2. ドメインの部分を除けば同じ (片方にドメインがないか、書き方が違うとき)  3. エントリのユーザー名が空
-    /// ホストのユーザー名が空なら、すべて。
+    /// 1. 同じ書き方 (大文字小文字は区別しない)
+    /// 2. ドメインの部分を除けば同じで、ドメインも違わない (片方にドメインがないか、EXAMPLE\user と user@example.invalid のように頭が同じ)
+    /// 3. エントリのユーザー名が空
+    /// 4. ユーザーは同じで、ドメインの書き方が違うので同じ人か決められない (CORP\user と user@example.invalid)。だまって使わず、選んでもらう (Sure が false)
+    /// ホストのユーザー名が空なら、すべて。ドメインが違うとわかるもの (A\user と B\user) は使わない。
     /// </summary>
-    internal static IReadOnlyList<KeePassXcLogin> MatchUser(IReadOnlyList<KeePassXcLogin> logins, string userName)
+    internal static (IReadOnlyList<KeePassXcLogin> Logins, bool Sure) MatchUser(IReadOnlyList<KeePassXcLogin> logins, string userName)
     {
         var wanted = userName.Trim();
         if (wanted.Length == 0)
         {
-            return logins;
+            return (logins, true);
         }
 
-        var same = logins.Where(l => string.Equals(l.UserName.Trim(), wanted, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (same.Count > 0)
+        List<KeePassXcLogin> Of(UserMatch match) => logins.Where(l => Compare(l.UserName.Trim(), wanted) == match).ToList();
+        foreach (var match in new[] { UserMatch.Same, UserMatch.Near, UserMatch.Blank })
         {
-            return same;
+            if (Of(match) is { Count: > 0 } found)
+            {
+                return (found, true);
+            }
         }
 
-        var (wantedUser, wantedDomain, wantedUpn) = Split(wanted);
-        var near = logins.Where(l =>
-        {
-            var (user, domain, upn) = Split(l.UserName.Trim());
-
-            // 両方に同じ書き方でドメインがあって違うなら、別の人
-            var otherPerson = domain is not null && wantedDomain is not null && upn == wantedUpn;
-            return !otherPerson && user.Length > 0 && string.Equals(user, wantedUser, StringComparison.OrdinalIgnoreCase);
-        }).ToList();
-        return near.Count > 0 ? near : logins.Where(l => string.IsNullOrWhiteSpace(l.UserName)).ToList();
+        return (Of(UserMatch.Unsure), false);
     }
 
+    private enum UserMatch
+    {
+        Other,
+        Same,
+        Near,
+        Blank,
+        Unsure,
+    }
+
+    private static UserMatch Compare(string entry, string wanted)
+    {
+        if (entry.Length == 0)
+        {
+            return UserMatch.Blank;
+        }
+
+        if (string.Equals(entry, wanted, StringComparison.OrdinalIgnoreCase))
+        {
+            return UserMatch.Same;
+        }
+
+        var (user, domain, upn) = Split(entry);
+        var (wantedUser, wantedDomain, wantedUpn) = Split(wanted);
+        if (user.Length == 0 || !string.Equals(user, wantedUser, StringComparison.OrdinalIgnoreCase))
+        {
+            return UserMatch.Other;
+        }
+
+        if (domain is null || wantedDomain is null)
+        {
+            return UserMatch.Near;
+        }
+
+        if (upn == wantedUpn)
+        {
+            return UserMatch.Other; // 同じ書き方でドメインが違う (同じなら Same)
+        }
+
+        return string.Equals(domain.Split('.')[0], wantedDomain.Split('.')[0], StringComparison.OrdinalIgnoreCase) ? UserMatch.Near : UserMatch.Unsure;
+    }
+
+    /// <summary>ドメインと名前に分ける。「.\user」の「.」はこの PC のことなので、ドメインなしとして扱う。</summary>
     private static (string User, string? Domain, bool IsUpn) Split(string name)
     {
         var slash = name.IndexOf('\\');
         if (slash >= 0)
         {
-            return (name[(slash + 1)..], slash > 0 ? name[..slash] : null, false);
+            var domain = name[..slash];
+            return (name[(slash + 1)..], domain is "" or "." ? null : domain, false);
         }
 
         var at = name.LastIndexOf('@');

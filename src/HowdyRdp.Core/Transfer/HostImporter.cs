@@ -219,6 +219,14 @@ public static class HostImporter
 
                 // 古いファイルにはお気に入りがないので、今の星は消さない
                 host.Favorite |= existing.Favorite;
+
+                // 1.1.0 までのファイルには「このホストだけの保管先」がないので、今の選び方を残す
+                if (host.HasOwnSource is null && host.OwnSource is null)
+                {
+                    host.OwnSource = existing.OwnSource;
+                    host.KeePassXcEntry = existing.KeePassXcEntry;
+                }
+
                 result.Replaced++;
             }
             else

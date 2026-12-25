@@ -32,7 +32,9 @@ internal sealed class KeePassXcChooseForm : Form
         _list.ItemActivate += (_, _) => DialogResult = DialogResult.OK;
 
         var stack = Ui.Stack();
-        stack.Controls.Add(new Label { Text = $"{hostTitle} に使えるエントリが、KeePassXC に {logins.Count} 件あります。どれで接続しますか?", AutoSize = true, MaximumSize = new Size(500, 0), UseMnemonic = false, Margin = new Padding(3, 0, 3, 8) });
+        stack.Controls.Add(new Label { Text = logins.Count == 1
+            ? $"{hostTitle} に、このエントリを使ってよいですか? 前に選んだエントリが見つからないか、ユーザー名のドメインの書き方がホストと違います。"
+            : $"{hostTitle} に使えるエントリが、KeePassXC に {logins.Count} 件あります。どれで接続しますか?", AutoSize = true, MaximumSize = new Size(500, 0), UseMnemonic = false, Margin = new Padding(3, 0, 3, 8) });
         stack.Controls.Add(_list);
         stack.Controls.Add(_remember);
         stack.Controls.Add(Ui.Note("ホストにユーザー名を入れておくと、同じユーザー名のエントリだけに絞れます。", 500));

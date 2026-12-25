@@ -243,6 +243,8 @@ public class KeePassXcCredentialSourceTests
     [InlineData("EXAMPLE\\admin", "admin,other", "admin")]
     [InlineData("EXAMPLE\\admin", "admin@example.invalid,other", "admin@example.invalid")]
     [InlineData("EXAMPLE\\admin", "OTHER\\admin", "")]
+    [InlineData("admin@example.invalid", "OTHER\\admin,example\\admin", "example\\admin")]
+    [InlineData("EXAMPLE\\admin", "admin@partner.invalid,other", "?admin@partner.invalid")]
     [InlineData("admin@a.invalid", "admin@b.invalid", "")]
     [InlineData(".\\admin", "admin", "admin")]
     [InlineData("admin", "other,(空)", "(空)")]
@@ -251,7 +253,10 @@ public class KeePassXcCredentialSourceTests
     {
         var logins = entries.Split(',').Select(u => new KeePassXcLogin(u, u == "(空)" ? "" : u, "pw", "", "")).ToList();
 
-        Assert.Equal(expected, string.Join(",", KeePassXcCredentialSource.MatchUser(logins, wanted).Select(l => l.Title)));
+        var (found, sure) = KeePassXcCredentialSource.MatchUser(logins, wanted);
+
+        // 「?」は、だまって使わず、選んでもらうもの
+        Assert.Equal(expected, (sure || found.Count == 0 ? "" : "?") + string.Join(",", found.Select(l => l.Title)));
     }
 
     [Fact]
@@ -270,6 +275,51 @@ public class KeePassXcCredentialSourceTests
 
         Assert.Equal(("pw-2", "admin", "id-2"), (chosen.Password, chosen.UserName, chosen.EntryToRemember));
         Assert.Equal(("pw-2", "admin", null), (again.Password, again.UserName, again.EntryToRemember));
+    }
+
+    /// <summary>選んでおいたエントリがなくなったら、残りが 1 つでも、だまって別の人のものを使わない。</summary>
+    [Fact]
+    public async Task RememberedEntryGone_AsksEvenForOne()
+    {
+        var s = new Setup();
+        s.Host.UserName = "";
+        s.Host.KeePassXcEntry = "gone";
+        s.Server.Add(Url, "taro", "pw", uuid: "id-1");
+
+        Assert.Equal(CredentialStatus.Cancelled, (await s.GetAsync()).Status);
+        Assert.Single(s.Prompts.Offered!);
+        s.Prompts.Choice = logins => new KeePassXcChoice(logins[0], Remember: true);
+        Assert.Equal("id-1", (await s.GetAsync()).EntryToRemember);
+    }
+
+    [Fact]
+    public async Task UnsureDomain_AsksEvenForOne()
+    {
+        var s = new Setup();
+        s.Host.UserName = @"EXAMPLE\admin";
+        s.Server.Add(Url, "admin@partner.invalid", "pw");
+
+        Assert.Equal(CredentialStatus.Cancelled, (await s.GetAsync()).Status);
+        Assert.Single(s.Prompts.Offered!);
+    }
+
+    /// <summary>KeePassXC が固まって、送ったものを読まないとき。</summary>
+    [Fact]
+    public async Task FrozenWhileSending_TimesOut()
+    {
+        var s = new Setup();
+        var source = new KeePassXcCredentialSource(s.Links, _ => Task.FromResult<Stream>(new NeverWrites()), TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(5));
+
+        var result = await source.GetPasswordAsync(s.Host).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(CredentialStatus.Failed, result.Status);
+        Assert.Contains("返事がありません", result.Message);
+    }
+
+    private sealed class NeverWrites : MemoryStream
+    {
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            await Task.Delay(Timeout.Infinite, cancellationToken);
     }
 
     [Fact]

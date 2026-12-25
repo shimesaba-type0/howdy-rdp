@@ -188,8 +188,9 @@ public class CredentialSourceSettingsTests
 
         Assert.True(prep.IsReady);
         Assert.Equal("pw", prep.Password);
-        Assert.Equal(@"EXAMPLE\admin", prep.SessionHost.UserName);
+        Assert.Equal(@"EXAMPLE\admin", prep.LogonUserName);
         Assert.Equal(KeePassXc, prep.SessionHost.Source); // ログに書く取り出し元
+        Assert.Equal("", ConnectionLogEntry.For(ConnectionEvents.Connecting, prep.SessionHost).UserName ?? ""); // KeePassXC のユーザー名はログに書かない
 
         // 一覧のホストには書き戻さない
         Assert.Equal("", f.Hosts.Find(f.Host.Id)!.UserName);
@@ -213,6 +214,39 @@ public class CredentialSourceSettingsTests
 
         Assert.Equal("変えた名前", f.Hosts.Find(f.Host.Id)!.DisplayName);
         Assert.NotNull(f.Hosts.Find(f.Host.Id)!.LastConnected);
+    }
+
+    [Fact]
+    public async Task Connect_DoesNotBringBackAHostDeletedWhileWaiting()
+    {
+        using var f = new Flow();
+        f.Server.Add("rdp://web-01.example.invalid", "admin", "pw");
+        var answer = new TaskCompletionSource();
+        f.Server.AnswerAfter = answer.Task;
+
+        var preparing = f.Connect.PrepareAsync(f.Host, new NoPrompts());
+        f.Hosts.Remove(f.Host.Id);
+        answer.SetResult();
+        f.Connect.MarkConnecting((await preparing).Host);
+
+        Assert.Empty(f.Hosts.All);
+    }
+
+    /// <summary>閉じたあとに届いた返事で保存しても、ロックした一覧が、暗号化しない形で書かれない。</summary>
+    [Fact]
+    public async Task SavingAfterDispose_DoesNotWriteThePlainList()
+    {
+        using var dir = new TempDir();
+        var repo = new HostRepository(dir.Paths);
+        repo.Upsert(new HostEntry { HostName = "a.example.invalid" });
+        repo.SetLock(await HostListLock.CreateAsync(HostListLockKind.MasterPassword, new string('a', 40), null));
+        var locked = File.ReadAllText(dir.Paths.HostsFile);
+        repo.Dispose();
+
+        repo.SetKeePassXcLink([1, 2, 3]);
+
+        Assert.Equal(locked, File.ReadAllText(dir.Paths.HostsFile));
+        Assert.DoesNotContain("a.example.invalid", locked);
     }
 
     [Fact]
@@ -251,6 +285,25 @@ public class CredentialSourceSettingsTests
         edited.OwnSource = BuiltIn;
         Assert.True((await f.Editor.ApplyEditAsync(edited, "typed", fromFailedSession: false, () => true))!.Saved);
         Assert.Equal("typed", await f.Vault.GetPasswordAsync(f.Host.Id));
+    }
+
+    /// <summary>1.1.0 までのバックアップで上書きしても、ホストだけの保管先は消えない。新しいバックアップなら、そのとおりになる。</summary>
+    [Fact]
+    public void Import_OldBackup_KeepsTheHostsOwnChoice()
+    {
+        using var dir = new TempDir();
+        using var target = new HostRepository(dir.Paths);
+        var host = new HostEntry { HostName = "a.example.invalid", OwnSource = BuiltIn };
+        target.Upsert(host);
+        var old = new HostEntry { Id = host.Id, HostName = "a.example.invalid" };
+        Assert.Null(old.HasOwnSource);
+
+        HostImporter.Apply(target, new HostExportDocument { Hosts = [old] }, ImportConflictMode.Overwrite);
+        Assert.Equal(BuiltIn, target.Find(host.Id)!.OwnSource);
+
+        var inherits = new HostEntry { Id = host.Id, HostName = "a.example.invalid", OwnSource = null };
+        HostImporter.Apply(target, new HostExportDocument { Hosts = [inherits] }, ImportConflictMode.Overwrite);
+        Assert.Null(target.Find(host.Id)!.OwnSource);
     }
 
     [Fact]

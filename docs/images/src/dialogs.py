@@ -49,7 +49,7 @@ def _host_form(new, marks=None):
         f.note_right(x + 272 + tw("タグ「本番」の色: 赤") + 10 + 75)
         f.caption("パスワードの保管先")
         x, y = f.row()
-        combo(s, x, y, 200, "内蔵")
+        combo(s, x, y, 340, "親の設定を使う (今は全体の既定: 内蔵)")
         f.caption("パスワード")
         x, y = f.row()
         if new:
@@ -249,16 +249,17 @@ def import_():
     return dialog("import.svg", "バックアップから戻す (インポート)", draw, buttons=("戻す", "キャンセル"))
 
 
-def settings():
+def _tabbed(name, page_of, selected):
+    """設定の画面。タブの中に、page_of(f) の中身を入れる。"""
     def draw(f: Flow):
         s = f.s
         # タブ
         x0, y0 = f.x, f.y
         tabs = ["全般", "接続", "見た目", "コマンド", "ログ"]
         tx = x0
-        for i, t in enumerate(tabs):
+        for t in tabs:
             w = tw(t) + 20
-            if i == 0:
+            if t == selected:
                 s.rect(tx, y0, w, 24, "#FFFFFF", "#C9C9C9")
                 s.rect(tx + 1, y0 + 22, w - 2, 3, "#FFFFFF")
                 s.text(tx + w / 2, y0 + 12, t, 12, DARK, anchor="middle")
@@ -270,6 +271,19 @@ def settings():
         idx = len(s.els)
         f.y = page_top + 4
         f.x = x0 + 10
+        page_of(f)
+        f.gap(6)
+        page = type(s)()
+        page.rect(x0, page_top, max(f.right, x0 + 470) - x0 + 10, f.y - page_top, "#FFFFFF", "#C9C9C9")
+        s.els[idx:idx] = page.els
+        f.x = x0
+
+    return dialog(name, "設定", draw)
+
+
+def settings():
+    def page(f: Flow):
+        s = f.s
         f.caption("起動時のロック")
         x, y = f.row()
         w = button(s, x, y, "起動時のロック…")
@@ -290,22 +304,46 @@ def settings():
         button(s, x, y, "鍵を作り直す…")
         f.note("Windows の再インストールや Hello・PIN のリセットで鍵が消えたときに使います。内蔵に保存したパスワードはすべて消え、入れ直しになります。", 440)
         f.note("内蔵の保存はこの PC 専用です。元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。", 440)
-        f.gap(6)
-        page = type(s)()
-        page.rect(x0, page_top, max(f.right, x0 + 470) - x0 + 10, f.y - page_top, "#FFFFFF", "#C9C9C9")
-        s.els[idx:idx] = page.els
-        f.x = x0
 
-    return dialog("settings.svg", "設定", draw)
+    return _tabbed("settings.svg", page, "全般")
+
+
+def settings_connection():
+    def page(f: Flow):
+        s = f.s
+        f.caption("パスワードの保管先")
+        x, y = f.row(19, 1)
+        radio(s, x, y, "内蔵 (Windows Hello で守る)", False)
+        x, y = f.row(19, 1)
+        radio(s, x, y, "KeePassXC (KeePassXC のロックと確認の画面で守る)", True)
+        f.note("KeePassXC にすると、接続するときに KeePassXC のエントリからパスワードを取り出します。接続のたびの Windows Hello は出ません。KeePassXC の「ツール」→「設定」→「ブラウザー統合」で「ブラウザー統合を有効にする」をオンにして、エントリの URL を「rdp://ホスト名」にしておきます。", 440)
+        f.note("グループの画面の「接続の設定…」やホストの編集で、グループやホストごとにも決められます。内蔵に保存したパスワードは残るので、いつでも戻せます。", 440)
+        f.caption("接続の既定の設定")
+        x, y = f.row()
+        w = button(s, x, y, "接続の設定…")
+        s.text(x + w + 10, y + 11.5, "最初の大きさ 1920 × 1080、32 ビット", 12, DARK)
+        f.note("画面の大きさ、オーディオ、クリップボード、接続速度など。グループの画面の「接続の設定…」やホストの編集で、グループやホストごとの設定にもできます (決めていなければ、親のグループの設定かこの既定値を使います)。", 440)
+
+    return _tabbed("settings-connection.svg", page, "接続")
+
+
+def keepassxc_wait():
+    def draw(f: Flow):
+        f.label("web01 のパスワードを KeePassXC から取り出しています。", 400)
+        f.gap(6)
+        f.label("KeePassXC に確認の画面が出ていたら、使うエントリを許可してください。", 400)
+        f.note("画面が見えないときは、タスク バーの KeePassXC を押してください。", 400)
+
+    return dialog("keepassxc-wait.svg", "KeePassXC を待っています", draw, buttons=("やめる",))
 
 
 def groups():
     def draw(f: Flow):
         s = f.s
         x, y = f.row(245)
-        lw = 560
+        lw = 640
         s.rect(x + 0.5, y + 0.5, lw - 1, 244, "#FFFFFF", "#8A8A8A")
-        cols = [("名前", 220), ("色", 90), ("接続の設定", 180), ("ホスト", 60)]
+        cols = [("名前", 190), ("色", 90), ("接続の設定", 180), ("保管先", 100), ("ホスト", 60)]
         cx = x + 1
         for name, w in cols:
             s.rect(cx, y + 1, w, 24, "#FFFFFF")
@@ -313,25 +351,26 @@ def groups():
             s.text(cx + 6, y + 13, name, 12, DARK)
             cx += w
         s.line(x + 1, y + 25, x + lw - 1, y + 25, "#E5E5E5")
-        rows = [("本社", ("淡い青", C["淡い青"]), "自分の設定 (2560 × 1440)", "3"), ("　└ 検証ラボ", ("親の色", None), "「本社」から", "1"), ("支店", ("淡い緑", C["淡い緑"]), "全体の既定値", "3")]
-        for i, (n, (cn, col), rdp, cnt) in enumerate(rows):
+        rows = [("本社", ("淡い青", C["淡い青"]), "自分の設定 (2560 × 1440)", "(内蔵)", "3"), ("　└ 検証ラボ", ("親の色", None), "「本社」から", "KeePassXC", "1"), ("支店", ("淡い緑", C["淡い緑"]), "全体の既定値", "(内蔵)", "3")]
+        for i, (n, (cn, col), rdp, src, cnt) in enumerate(rows):
             ry = y + 27 + i * 20
             if i == 0:
                 s.rect(x + 2, ry, lw - 4, 20, "#CCE4F7")
             s.text(x + 7, ry + 10, n, 12, DARK)
             if col:
-                swatch(s, x + 227, ry + 3, col, 14)
-                s.text(x + 246, ry + 10, cn, 12, DARK)
+                swatch(s, x + 197, ry + 3, col, 14)
+                s.text(x + 216, ry + 10, cn, 12, DARK)
             else:
-                s.text(x + 227, ry + 10, cn, 12, GRAY)
-            s.text(x + 317, ry + 10, rdp, 12, DARK)
-            s.text(x + 497, ry + 10, cnt, 12, DARK)
+                s.text(x + 197, ry + 10, cn, 12, GRAY)
+            s.text(x + 287, ry + 10, rdp, 12, DARK)
+            s.text(x + 467, ry + 10, src, 12, DARK)
+            s.text(x + 567, ry + 10, cnt, 12, DARK)
         bx, by = x + lw + 10, y
         for t in ["追加…", "この下に追加…", "名前の変更… (F2)", "色…", "接続の設定…", "親を変える…", "削除", "上へ", "下へ"]:
             button(s, bx, by, t, w=130)
             by += 27
         f.note_right(bx + 130)
-        f.note("グループは 2 段まで入れ子にできます (例: 九州 の下に 本社・福岡支店)。子に色がなければ親の色を使います。\n接続の設定は、グループごとに決められます。決めていないグループとホストは親の設定を使い、どこにもなければ全体の既定値を使います。\nグループを削除しても、中のホストは消えません (子のグループなら親へ、いちばん上なら「グループなし」へ移ります)。子のグループは、いちばん上の段に移ります。\nホストをグループに入れるのは、ホストの編集か、一覧の右クリックの「グループへ移す」からです。", 700)
+        f.note("グループは 2 段まで入れ子にできます (例: 九州 の下に 本社・福岡支店)。子に色がなければ親の色を使います。\n接続の設定とパスワードの保管先は、グループごとに決められます (「接続の設定…」)。決めていないグループとホストは親の設定を使い、どこにもなければ全体の既定値を使います。\nグループを削除しても、中のホストは消えません (子のグループなら親へ、いちばん上なら「グループなし」へ移ります)。子のグループは、いちばん上の段に移ります。\nホストをグループに入れるのは、ホストの編集か、一覧の右クリックの「グループへ移す」からです。", 700)
 
     return dialog("groups.svg", "グループ", draw, buttons=("閉じる",))
 
@@ -398,4 +437,4 @@ def apps_list():
     return dialog("apps-list.svg", "アプリだけ接続 - web01", draw, buttons=("OK", "キャンセル"))
 
 
-ALL = [host_edit, host_add, password_prompt, unlock, startup_lock, export, import_, settings, groups, tag_colors, apps_list]
+ALL = [host_edit, host_add, password_prompt, unlock, startup_lock, export, import_, settings, settings_connection, keepassxc_wait, groups, tag_colors, apps_list]

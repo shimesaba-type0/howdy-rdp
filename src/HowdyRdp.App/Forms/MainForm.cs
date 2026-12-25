@@ -1230,7 +1230,7 @@ internal sealed class MainForm : Form, IConnectPrompts
                 return false;
             }
 
-            OpenSession(prep.SessionHost, prep.Password!, existing, appOnly, app, admin);
+            OpenSession(prep.SessionHost, prep.Password!, prep.LogonUserName, existing, appOnly, app, admin);
             _connect.MarkConnecting(prep.Host);
             RefreshList();
             UpdateStatus(admin ? $"{prep.Host.Title} の管理用セッションに接続しています…"
@@ -1454,7 +1454,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
     }
 
-    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app, bool admin)
+    private void OpenSession(HostEntry host, string password, string? logonUserName, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app, bool admin)
     {
         var options = _hosts.EffectiveRdpOf(host, _settings.Current.DefaultRdp);
 
@@ -1477,7 +1477,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         try
         {
-            session.Connect(host, password, options, admin);
+            session.Connect(host, password, options, admin, logonUserName);
             if (app is not null)
             {
                 // つながってから開く (接続先に届くまでは待たせておく)

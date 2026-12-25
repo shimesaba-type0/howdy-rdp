@@ -34,14 +34,14 @@ public sealed class HostEntry
     /// </summary>
     public CredentialSourceKind Source { get; set; } = CredentialSourceKind.BuiltIn;
 
-    /// <summary>保管先をこのホストだけで決めているか。項目のない 1.1.0 までのファイルでは false (親の設定を使う。全体の既定は内蔵なので、動きは変わらない)。</summary>
-    public bool HasOwnSource { get; set; }
+    /// <summary>保管先をこのホストだけで決めているか。1.1.0 までのファイルには項目がなく、null になる (親の設定を使う。全体の既定は内蔵なので、動きは変わらない)。</summary>
+    public bool? HasOwnSource { get; set; }
 
     /// <summary>このホストだけの保管先。null なら親 (入っているグループ) の設定を使う。グループにもなければ全体の既定。</summary>
     [JsonIgnore]
     public CredentialSourceKind? OwnSource
     {
-        get => HasOwnSource || Source != CredentialSourceKind.BuiltIn ? Source : null;
+        get => HasOwnSource == true || Source != CredentialSourceKind.BuiltIn ? Source : null;
         set
         {
             HasOwnSource = value is not null;
@@ -96,9 +96,11 @@ public sealed class HostEntry
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? HostName : DisplayName;
 
     /// <summary>"DOMAIN\user" を (domain, user) に分ける。UPN 形式はそのまま user に入れる。</summary>
-    public (string? Domain, string User) SplitUserName()
+    public (string? Domain, string User) SplitUserName() => SplitUserName(UserName);
+
+    public static (string? Domain, string User) SplitUserName(string userName)
     {
-        var name = UserName.Trim();
+        var name = userName.Trim();
         var i = name.IndexOf('\\');
         if (i > 0 && i < name.Length - 1)
         {
