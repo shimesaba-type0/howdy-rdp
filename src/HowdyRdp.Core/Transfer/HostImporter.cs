@@ -177,12 +177,13 @@ public static class HostImporter
             else
             {
                 groupMap[g.Id] = existing.Id;
-                // 上書きのときは、ファイルにある色と接続設定にする (ファイルに無いもの = 古いバックアップは、この PC のまま)
-                if (mode == ImportConflictMode.Overwrite && (g.Color is not null || g.Rdp is not null))
+                // 上書きのときは、ファイルにある色・接続設定・保管先にする (ファイルに無いもの = 古いバックアップは、この PC のまま)
+                if (mode == ImportConflictMode.Overwrite && (g.Color is not null || g.Rdp is not null || g.Source is not null))
                 {
                     var updated = existing.Clone();
                     updated.Color = g.Color ?? updated.Color;
                     updated.Rdp = g.Rdp?.Clone() ?? updated.Rdp;
+                    updated.Source = g.Source ?? updated.Source;
                     repo.UpdateGroup(updated);
                 }
             }
@@ -218,6 +219,14 @@ public static class HostImporter
 
                 // 古いファイルにはお気に入りがないので、今の星は消さない
                 host.Favorite |= existing.Favorite;
+
+                // 1.1.0 までのファイルには「このホストだけの保管先」がないので、今の選び方を残す
+                if (host.HasOwnSource is null && host.OwnSource is null)
+                {
+                    host.OwnSource = existing.OwnSource;
+                    host.KeePassXcEntry = existing.KeePassXcEntry;
+                }
+
                 result.Replaced++;
             }
             else

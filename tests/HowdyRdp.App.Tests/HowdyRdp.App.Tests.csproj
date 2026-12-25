@@ -28,9 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Windows Hello の代わり (テスト用の鍵) と一時フォルダーは、Core のテストのものを使う -->
+    <!-- Windows Hello の代わり (テスト用の鍵)、KeePassXC の代わりと一時フォルダーは、Core のテストのものを使う -->
     <Compile Include="..\HowdyRdp.Core.Tests\FakeKeyProvider.cs" Link="Shared\FakeKeyProvider.cs" />
     <Compile Include="..\HowdyRdp.Core.Tests\TempDir.cs" Link="Shared\TempDir.cs" />
+    <Compile Include="..\HowdyRdp.Core.Tests\FakeKeePassXc.cs" Link="Shared\FakeKeePassXc.cs" />
   </ItemGroup>
 
   <ItemGroup>

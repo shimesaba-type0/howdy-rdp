@@ -18,6 +18,9 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _skip = new() { Text = "一度確認したら", AutoSize = true };
     private readonly ComboBox _minutes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
 
+    private readonly RadioButton _sourceBuiltIn = new() { Text = "内蔵 (Windows Hello で守る)", AutoSize = true };
+    private readonly RadioButton _sourceKeePassXc = new() { Text = "KeePassXC (KeePassXC のロックと確認の画面で守る)", AutoSize = true };
+
     private readonly RadioButton _glassBands = new() { Text = "上と下の帯", AutoSize = true };
     private readonly RadioButton _glassOff = new() { Text = "使わない (いつもの見た目)", AutoSize = true };
 
@@ -45,7 +48,7 @@ internal sealed class SettingsForm : Form
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
         tabs.TabPages.Add(GeneralPage(current, builtInCount));
-        tabs.TabPages.Add(ConnectionPage());
+        tabs.TabPages.Add(ConnectionPage(current));
         tabs.TabPages.Add(LookPage(current));
         tabs.TabPages.Add(CommandPage(current));
         tabs.TabPages.Add(LogPage());
@@ -62,6 +65,9 @@ internal sealed class SettingsForm : Form
     public bool LockRequested { get; private set; }
 
     public RdpOptions DefaultRdp { get; private set; }
+
+    /// <summary>パスワードの保管先の既定。</summary>
+    public CredentialSourceKind DefaultSource => _sourceKeePassXc.Checked ? CredentialSourceKind.KeePassXc : CredentialSourceKind.BuiltIn;
 
     public LogSettings Log { get; private set; }
 
@@ -169,7 +175,7 @@ internal sealed class SettingsForm : Form
             Ui.Note("内蔵の保存はこの PC 専用です。元のパスワードは KeePassXC などのパスワード マネージャーにも保管してください。", 440));
     }
 
-    private TabPage ConnectionPage()
+    private TabPage ConnectionPage(AppSettings current)
     {
         var rdpSummary = new Label { AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
         var rdpButton = new Button { Text = "接続の設定…", AutoSize = true };
@@ -188,7 +194,17 @@ internal sealed class SettingsForm : Form
         rdpRow.Controls.Add(rdpButton);
         rdpRow.Controls.Add(rdpSummary);
 
+        _sourceKeePassXc.Checked = current.DefaultSource == CredentialSourceKind.KeePassXc;
+        _sourceBuiltIn.Checked = !_sourceKeePassXc.Checked;
+        var sources = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
+        sources.Controls.Add(_sourceBuiltIn);
+        sources.Controls.Add(_sourceKeePassXc);
+
         return Ui.Page("接続",
+            Ui.Caption("パスワードの保管先"),
+            sources,
+            Ui.Note("KeePassXC にすると、接続するときに KeePassXC のエントリからパスワードを取り出します。接続のたびの Windows Hello は出ません。KeePassXC の「ツール」→「設定」→「ブラウザー統合」で「ブラウザー統合を有効にする」をオンにして、エントリの URL を「rdp://ホスト名」にしておきます。", 440),
+            Ui.Note("グループの画面の「接続の設定…」やホストの編集で、グループやホストごとにも決められます。内蔵に保存したパスワードは残るので、いつでも戻せます。", 440),
             Ui.Caption("接続の既定の設定"),
             rdpRow,
             Ui.Note("画面の大きさ、オーディオ、クリップボード、接続速度など。グループの画面の「接続の設定…」やホストの編集で、グループやホストごとの設定にもできます (決めていなければ、親のグループの設定かこの既定値を使います)。", 440));

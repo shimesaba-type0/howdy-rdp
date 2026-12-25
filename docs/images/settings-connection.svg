@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="457" viewBox="0 0 518 457" role="img">
+<title>設定</title>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>
+<style>.t{font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',Meiryo,'Hiragino Sans','Noto Sans JP',sans-serif}.m{font-family:Consolas,'Cascadia Mono',Menlo,'Noto Sans Mono',monospace}</style>
+<rect x="18" y="18" width="482" height="421" rx="8" fill="#F0F0F0" stroke="#A0A0A0" stroke-width="1" filter="url(#sh)"/>
+<path d="M18,50 V26 a8,8 0 0 1 8,-8 H492 a8,8 0 0 1 8,8 V50 Z" fill="#FFFFFF"/>
+<line x1="18" y1="50" x2="500" y2="50" stroke="#E0E0E0" stroke-width="1"/>
+<rect x="31" y="27.5" width="9.5" height="7.5" rx="1.25" fill="#60A5FA"/>
+<rect x="32" y="29.5" width="7.5" height="4.5" rx="0.3" fill="#DBEAFE"/>
+<rect x="35" y="31" width="10" height="10" rx="1.25" fill="#1D4ED8"/>
+<rect x="36" y="33" width="8" height="7" rx="0.3" fill="#FFFFFF"/>
+<circle cx="40" cy="36.5" r="0.8" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="1.7" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<circle cx="40" cy="36.5" r="2.6" fill="none" stroke="#1D4ED8" stroke-width="0.8"/>
+<text class="t" x="56" y="38.2" font-size="12" fill="#202124">設定</text>
+<line x1="472" y1="29" x2="482" y2="39" stroke="#404040" stroke-width="1"/>
+<line x1="472" y1="39" x2="482" y2="29" stroke="#404040" stroke-width="1"/>
+<rect x="34" y="64" width="44" height="22" fill="#F0F0F0" stroke="#D5D5D5" stroke-width="1"/>
+<text class="t" x="56" y="79.2" font-size="12" fill="#202124" text-anchor="middle">全般</text>
+<rect x="78" y="62" width="44" height="24" fill="#FFFFFF" stroke="#C9C9C9" stroke-width="1"/>
+<rect x="79" y="84" width="42" height="3" fill="#FFFFFF"/>
+<text class="t" x="100" y="78.2" font-size="12" fill="#202124" text-anchor="middle">接続</text>
+<rect x="122" y="64" width="56" height="22" fill="#F0F0F0" stroke="#D5D5D5" stroke-width="1"/>
+<text class="t" x="150" y="79.2" font-size="12" fill="#202124" text-anchor="middle">見た目</text>
+<rect x="178" y="64" width="68" height="22" fill="#F0F0F0" stroke="#D5D5D5" stroke-width="1"/>
+<text class="t" x="212" y="79.2" font-size="12" fill="#202124" text-anchor="middle">コマンド</text>
+<rect x="246" y="64" width="44" height="22" fill="#F0F0F0" stroke="#D5D5D5" stroke-width="1"/>
+<text class="t" x="268" y="79.2" font-size="12" fill="#202124" text-anchor="middle">ログ</text>
+<rect x="34" y="86" width="480" height="310" fill="#FFFFFF" stroke="#C9C9C9" stroke-width="1"/>
+<text class="t" x="44" y="110.2" font-size="12" fill="#6D6D6D">パスワードの保管先</text>
+<circle cx="51" cy="126.5" r="6.5" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="1"/>
+<text class="t" x="64" y="130.7" font-size="12" fill="#202124">内蔵 (Windows Hello で守る)</text>
+<circle cx="51" cy="147.5" r="6.5" fill="#005FB8"/>
+<circle cx="51" cy="147.5" r="3" fill="#FFFFFF"/>
+<text class="t" x="64" y="151.7" font-size="12" fill="#202124">KeePassXC (KeePassXC のロックと確認の画面で守る)</text>
+<text class="t" x="44" y="174.7" font-size="12" fill="#6D6D6D">KeePassXC にすると、接続するときに KeePassXC のエントリからパスワードを</text>
+<text class="t" x="44" y="191.7" font-size="12" fill="#6D6D6D">取り出します。接続のたびの Windows Hello は出ません。KeePassXC の「ツール」</text>
+<text class="t" x="44" y="208.7" font-size="12" fill="#6D6D6D">→「設定」→「ブラウザー統合」で「ブラウザー統合を有効にする」をオンにして、</text>
+<text class="t" x="44" y="225.7" font-size="12" fill="#6D6D6D">エントリの URL を「rdp://ホスト名」にしておきます。</text>
+<text class="t" x="44" y="250.7" font-size="12" fill="#6D6D6D">グループの画面の「接続の設定…」やホストの編集で、グループやホストごとにも</text>
+<text class="t" x="44" y="267.7" font-size="12" fill="#6D6D6D">決められます。内蔵に保存したパスワードは残るので、いつでも戻せます。</text>
+<text class="t" x="44" y="296.2" font-size="12" fill="#6D6D6D">接続の既定の設定</text>
+<rect x="44.5" y="305.5" width="83.24" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="48" y1="327.5" x2="124.24" y2="327.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="86.12" y="320.7" font-size="12" fill="#202124" text-anchor="middle">接続の設定…</text>
+<text class="t" x="138.24" y="320.7" font-size="12" fill="#202124">最初の大きさ 1920 × 1080、32 ビット</text>
+<text class="t" x="44" y="347.7" font-size="12" fill="#6D6D6D">画面の大きさ、オーディオ、クリップボード、接続速度など。グループの画面の</text>
+<text class="t" x="44" y="364.7" font-size="12" fill="#6D6D6D">「接続の設定…」やホストの編集で、グループやホストごとの設定にもできます</text>
+<text class="t" x="44" y="381.7" font-size="12" fill="#6D6D6D">(決めていなければ、親のグループの設定かこの既定値を使います)。</text>
+<rect x="404.5" y="408.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="408" y1="430.5" x2="488" y2="430.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="448" y="423.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
+<rect x="310.5" y="408.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="314" y1="430.5" x2="394" y2="430.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="354" y="423.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
+<rect x="18" y="18" width="482" height="421" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
+</svg>

@@ -20,6 +20,7 @@ internal sealed class RdpSessionControl : UserControl
     private readonly Button _editButton;
     private readonly Button _closeButton;
     private bool _closed;
+    private string _logonUserName = "";
 
     /// <summary>リサイズが落ち着いてから、リモートの解像度を合わせるためのタイマー。</summary>
     private readonly System.Windows.Forms.Timer _resizeTimer = new() { Interval = 400 };
@@ -266,7 +267,8 @@ internal sealed class RdpSessionControl : UserControl
     public event EventHandler? CloseRequested;
 
     /// <param name="admin">管理用セッションにつなぐ。アプリだけ接続では使わない。</param>
-    public void Connect(HostEntry host, string password, RdpOptions options, bool admin = false)
+    /// <param name="logonUserName">ホストのユーザー名の代わりにログオンに使う名前 (KeePassXC のエントリのもの)。ログには書かない。</param>
+    public void Connect(HostEntry host, string password, RdpOptions options, bool admin = false, string? logonUserName = null)
     {
         if (_closed)
         {
@@ -276,6 +278,7 @@ internal sealed class RdpSessionControl : UserControl
         Host = host;
         Options = options;
         IsAdmin = admin && !IsAppOnly;
+        _logonUserName = logonUserName ?? host.UserName;
         ConnectionId = Guid.NewGuid();
         LoggedInAt = null;
         LastLogonFailure = RdpLogonFailure.None;
@@ -547,7 +550,7 @@ internal sealed class RdpSessionControl : UserControl
         rdp.OnFatalError += (_, e) => OnRdpDisconnected(rdp, -1, $"RDP コントロールで致命的なエラーが起きました (コード {e.errorCode})。");
 
         rdp.Server = Host.HostName;
-        var (domain, user) = Host.SplitUserName();
+        var (domain, user) = HostEntry.SplitUserName(_logonUserName);
         rdp.UserName = user;
         if (!string.IsNullOrEmpty(domain))
         {

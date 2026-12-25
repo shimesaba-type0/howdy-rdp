@@ -3,7 +3,7 @@ using HowdyRdp.Core.Models;
 namespace HowdyRdp.App.Forms;
 
 /// <summary>
-/// グループの接続の設定。「親の設定を使う」か「このグループだけの設定を使う」かを選ぶ。
+/// グループの接続の設定と、パスワードの保管先。「親の設定を使う」か「このグループだけの設定を使う」かを選ぶ。
 /// このグループだけの設定にすると、中のグループとホストのうち親の設定を使うものも、その設定を使う。
 /// </summary>
 internal sealed class GroupRdpForm : Form
@@ -15,17 +15,20 @@ internal sealed class GroupRdpForm : Form
     private readonly HostGroup _group;
     private readonly RdpSource _inherited;
     private readonly RdpOptions _defaults;
+    private readonly CredentialSourceBox _source;
     private RdpOptions? _own;
 
     /// <param name="group">設定するグループ。</param>
     /// <param name="inherited">親から受け継ぐ設定の出どころ (親がなければ全体の既定値)。</param>
     /// <param name="defaults">全体の既定値。</param>
-    public GroupRdpForm(HostGroup group, RdpSource inherited, RdpOptions defaults)
+    /// <param name="inheritedSource">親から受け継ぐパスワードの保管先 (親がなければ全体の既定)。</param>
+    public GroupRdpForm(HostGroup group, RdpSource inherited, RdpOptions defaults, CredentialSourceChoice inheritedSource)
     {
         _group = group;
         _inherited = inherited;
         _defaults = defaults;
         _own = group.Rdp?.Clone();
+        _source = new CredentialSourceBox(group.Source, inheritedSource) { Width = 400 };
         Ui.SetupDialog(this, "グループの接続の設定");
 
         _useParent.Text = $"親の設定を使う (今は{inherited.Describe()})";
@@ -45,9 +48,11 @@ internal sealed class GroupRdpForm : Form
         stack.Controls.Add(Ui.Caption($"グループ「{group.Name}」の接続の設定 (画面・ローカル リソース・エクスペリエンス)"));
         stack.Controls.Add(choice);
         stack.Controls.Add(_summary);
+        stack.Controls.Add(Ui.Caption("パスワードの保管先"));
+        stack.Controls.Add(_source);
         stack.Controls.Add(Ui.Note(
             "このグループの中のグループとホストのうち、「親の設定を使う」ものは、ここの設定を使います。" +
-            "ユーザー名とパスワードは、今までどおりホストごとです。",
+            "ユーザー名とパスワードそのものは、ホストごとです。",
             400));
         Controls.Add(stack);
         Controls.Add(Ui.DialogButtons(this, "OK"));
@@ -57,6 +62,9 @@ internal sealed class GroupRdpForm : Form
 
     /// <summary>OK を押したときの設定。null なら親の設定を使う。</summary>
     public RdpOptions? Rdp => _useOwn.Checked ? (_own ?? _inherited.OptionsOr(_defaults)).Clone() : null;
+
+    /// <summary>OK を押したときのパスワードの保管先。null なら親の設定を使う。</summary>
+    public CredentialSourceKind? Source => _source.Own;
 
     private void EditOwn()
     {

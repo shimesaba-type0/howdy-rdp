@@ -1,3 +1,4 @@
+using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
 
@@ -8,27 +9,30 @@ internal sealed class GroupsForm : Form
 {
     private readonly HostRepository _hosts;
     private readonly RdpOptions _defaults;
+    private readonly CredentialSourceKind _defaultSource;
     private readonly ListView _list = new()
     {
         View = View.Details,
         FullRowSelect = true,
         MultiSelect = false,
         HideSelection = false,
-        Size = new Size(560, 300),
+        Size = new Size(640, 300),
         HeaderStyle = ColumnHeaderStyle.Nonclickable,
     };
     private readonly ImageList _swatches = new() { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
 
-    public GroupsForm(HostRepository hosts, RdpOptions defaults)
+    public GroupsForm(HostRepository hosts, RdpOptions defaults, CredentialSourceKind defaultSource)
     {
+        _defaultSource = defaultSource;
         _hosts = hosts;
         _defaults = defaults;
         Ui.SetupDialog(this, "グループ");
 
         _list.SmallImageList = _swatches;
-        _list.Columns.Add("名前", 220);
+        _list.Columns.Add("名前", 190);
         _list.Columns.Add("色", 90);
         _list.Columns.Add("接続の設定", 180);
+        _list.Columns.Add("保管先", 100);
         _list.Columns.Add("ホスト", 60, HorizontalAlignment.Right);
         _list.ItemActivate += (_, _) => Rename();
         _list.KeyDown += (_, e) =>
@@ -64,10 +68,10 @@ internal sealed class GroupsForm : Form
         stack.Controls.Add(row);
         stack.Controls.Add(Ui.Note(
             "グループは 2 段まで入れ子にできます (例: 九州 の下に 本社・福岡支店)。子に色がなければ親の色を使います。\n" +
-            "接続の設定は、グループごとに決められます。決めていないグループとホストは親の設定を使い、どこにもなければ全体の既定値を使います。\n" +
+            "接続の設定とパスワードの保管先は、グループごとに決められます (「接続の設定…」)。決めていないグループとホストは親の設定を使い、どこにもなければ全体の既定値を使います。\n" +
             "グループを削除しても、中のホストは消えません (子のグループなら親へ、いちばん上なら「グループなし」へ移ります)。子のグループは、いちばん上の段に移ります。\n" +
             "ホストをグループに入れるのは、ホストの編集か、一覧の右クリックの「グループへ移す」からです。",
-            560));
+            640));
         Controls.Add(stack);
 
         var close = new Button { Text = "閉じる", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(88, 0) };
@@ -86,6 +90,9 @@ internal sealed class GroupsForm : Form
         b.Click += (_, _) => action();
         return b;
     }
+
+    /// <summary>この画面で、どれかのグループの保管先を KeePassXC にしたか。</summary>
+    public bool ChoseKeePassXc { get; private set; }
 
     private HostGroup? Selected => _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as HostGroup : null;
 
@@ -108,6 +115,7 @@ internal sealed class GroupsForm : Form
             var item = new ListViewItem((child ? "　└ " : "") + group.Name, key) { Tag = group };
             item.SubItems.Add(child && group.Color is null ? (color is null ? "なし" : "親の色") : HostColors.NameOf(group.Color));
             item.SubItems.Add(RdpText(group));
+            item.SubItems.Add(SourceText(group));
             item.SubItems.Add(_hosts.All.Count(h => h.GroupId == group.Id).ToString());
             item.Selected = group.Id == select;
             _list.Items.Add(item);
@@ -235,6 +243,11 @@ internal sealed class GroupsForm : Form
         return inherited.Group is { } from ? $"「{from.Name}」から" : "全体の既定値";
     }
 
+    /// <summary>一覧の「保管先」の列。受け継いでいるなら、かっこに入れる。</summary>
+    private string SourceText(HostGroup group) => group.Source is { } own
+        ? CredentialSourceRegistry.DisplayNameOf(own)
+        : $"({CredentialSourceRegistry.DisplayNameOf(_hosts.InheritedSourceOf(group.ParentId, _defaultSource).Kind)})";
+
     private void EditRdp()
     {
         if (Selected is not { } group)
@@ -242,13 +255,14 @@ internal sealed class GroupsForm : Form
             return;
         }
 
-        using var form = new GroupRdpForm(group, _hosts.InheritedRdpOf(group.ParentId), _defaults);
+        using var form = new GroupRdpForm(group, _hosts.InheritedRdpOf(group.ParentId), _defaults, _hosts.InheritedSourceOf(group.ParentId, _defaultSource));
         if (form.ShowDialog(this) != DialogResult.OK)
         {
             return;
         }
 
         _hosts.SetGroupRdp(group.Id, form.Rdp);
+        ChoseKeePassXc |= _hosts.SetGroupSource(group.Id, form.Source) && form.Source == CredentialSourceKind.KeePassXc;
         Reload(group.Id);
     }
 

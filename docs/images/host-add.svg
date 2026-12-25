@@ -45,9 +45,9 @@
 <line x1="434.36" y1="392.5" x2="501.36" y2="392.5" stroke="#A8A8A8" stroke-width="1"/>
 <text class="t" x="467.86" y="385.7" font-size="12" fill="#202124" text-anchor="middle">色…</text>
 <text class="t" x="34" y="416.2" font-size="12" fill="#6D6D6D">パスワードの保管先</text>
-<rect x="34.5" y="425.5" width="199" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
-<text class="t" x="39" y="440.7" font-size="12" fill="#202124">内蔵</text>
-<path d="M217,434.5 L221,438.5 L225,434.5" fill="none" stroke="#444444" stroke-width="1.2"/>
+<rect x="34.5" y="425.5" width="339" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
+<text class="t" x="39" y="440.7" font-size="12" fill="#202124">親の設定を使う (今は全体の既定: 内蔵)</text>
+<path d="M357,434.5 L361,438.5 L365,434.5" fill="none" stroke="#444444" stroke-width="1.2"/>
 <text class="t" x="34" y="471.2" font-size="12" fill="#6D6D6D">パスワード</text>
 <rect x="34.5" y="480.5" width="339" height="22" rx="2" fill="#FFFFFF" stroke="#8A8A8A" stroke-width="1"/>
 <circle cx="42" cy="491.5" r="2.4" fill="#333333"/>

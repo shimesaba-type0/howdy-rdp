@@ -76,6 +76,18 @@ jobs:
       - name: Test (core)
         run: dotnet test tests/HowdyRdp.Core.Tests/HowdyRdp.Core.Tests.csproj -c Release
 
+      # exe に入れる部品のライセンス文は README に載せてある (zip に README が入る)。版を上げたときに、文がずれていないか確かめる。
+      - name: Check the bundled license text
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path src/HowdyRdp.Core/HowdyRdp.Core.csproj -XPath '//PackageReference[@Include="BouncyCastle.Cryptography"]').Node.Version
+          $dir = "$env:USERPROFILE\.nuget\packages\bouncycastle.cryptography\$version"
+          $license = Get-ChildItem $dir -File | Where-Object Name -Match '^LICENSE' | Select-Object -First 1
+          $text = (Get-Content $license -Raw -Encoding utf8)
+          $flat = { param($t) (($t -replace '<[^>]+>|[\\*#]', '') -replace '\s+', ' ').Trim() }
+          $body = & $flat ($text.Substring($text.IndexOf('Copyright')))
+          if (-not (& $flat (Get-Content README.md -Raw -Encoding utf8)).Contains($body)) { $text; throw "README のライセンス文が、BouncyCastle.Cryptography $version のものと違います" }
+
       # RDP ActiveX の相互運用 (COMReference) は dotnet build では作れないので、
       # Visual Studio の MSBuild.exe で発行する。
       - name: Find MSBuild
@@ -165,7 +177,7 @@ jobs:
   # 画面と本物の RDP 接続のテスト (HowdyRdp.App.Tests)。接続先は、この使い捨ての Windows 自身。
   # 配る exe を作るジョブとは分ける (こちらでは、テスト用のユーザーを作ってリモート デスクトップを有効にするため)。
   # 時間がかかるので分けて同時に動かす。どのテストも、必ずどれか 1 つに入る分け方にする
-  # (名前を挙げて分けた 3 つを app-only で、閉じるテスト・Windows 11 のテスト・ホスト一覧・設定・画面の大きさ・セッションのウィンドウのテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
+  # (名前を挙げて分けた 3 つを app-only で、閉じるテスト・Windows 11 のテスト・ホスト一覧・設定・画面の大きさ・セッションのウィンドウ・本物の KeePassXC のテストを windows で除く。それ以外の新しいテストは windows か app-only に入る)。
   ui-tests:
     name: ui-tests (${{ matrix.part }})
     runs-on: ${{ matrix.os || 'windows-latest' }}
@@ -175,7 +187,7 @@ jobs:
       matrix:
         include:
           - part: windows
-            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~GlassTests&FullyQualifiedName!~SessionWindowTests
+            filter: FullyQualifiedName!~AppOnlyConnectionTests&FullyQualifiedName!~ClosingTests&FullyQualifiedName!~Windows11TargetTests&FullyQualifiedName!~HostListTests&FullyQualifiedName!~SettingsTests&FullyQualifiedName!~DialogSizeTests&FullyQualifiedName!~GlassTests&FullyQualifiedName!~SessionWindowTests&FullyQualifiedName!~RealKeePassXcTests
           - part: screens
             filter: FullyQualifiedName~HostListTests|FullyQualifiedName~SettingsTests|FullyQualifiedName~DialogSizeTests
           - part: session-window
@@ -200,6 +212,10 @@ jobs:
             filter: FullyQualifiedName~ClosingTests
           - part: app-only
             filter: FullyQualifiedName~AppOnlyConnectionTests&FullyQualifiedName!~ColorFrame_FollowsTheWindow&FullyQualifiedName!~Disconnect_ThenConnectWithoutAnApp&FullyQualifiedName!~ConnectWithoutAnApp_WhenNothingIsOpen
+          # 本物の KeePassXC から取り出したパスワードで接続する
+          - part: keepassxc
+            keepassxc: 2.8.0
+            filter: FullyQualifiedName~RealKeePassXcTests
           # windows-latest の中身は Windows Server なので、Windows 11 が接続先のときだけは、Windows 11 のランナー (ARM 版しかない) で試す。
           - part: windows-11
             os: windows-11-arm
@@ -231,6 +247,26 @@ jobs:
         if: matrix.scale
         shell: pwsh
         run: tests/HowdyRdp.App.Tests/set-scale.ps1 -Percent ${{ matrix.scale }}
+
+      # KeePassXC の公式のリリース。SHA256 と、exe の署名を確かめてから使う。
+      - name: Get KeePassXC
+        if: matrix.keepassxc
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEPASSXC_VERSION: ${{ matrix.keepassxc }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP\keepassxc").FullName
+          $zip = "KeePassXC-$env:KEEPASSXC_VERSION-x64.zip"
+          gh release download $env:KEEPASSXC_VERSION --repo keepassxreboot/keepassxc --pattern $zip --pattern "$zip.DIGEST" --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw 'KeePassXC を入手できませんでした' }
+          $want = ((Get-Content "$dir\$zip.DIGEST" -Raw) -split '\s+')[0].ToLower()
+          if ((Get-FileHash "$dir\$zip" -Algorithm SHA256).Hash.ToLower() -ne $want) { throw 'SHA256 が違います' }
+          Expand-Archive "$dir\$zip" "$dir\app"
+          $exe = Get-ChildItem "$dir\app" -Recurse -Filter KeePassXC.exe | Select-Object -First 1
+          if ((Get-AuthenticodeSignature $exe.FullName).Status -ne 'Valid') { throw 'KeePassXC の署名を確かめられません' }
+          "HOWDY_RDP_TEST_KEEPASSXC=$($exe.DirectoryName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       # Windows 11 は同時に 1 人しか使えない。テスト用のユーザーが入れるよう、画面のほうのユーザーを切断しておく
       # (サインアウトではないので、このジョブは動き続ける)。

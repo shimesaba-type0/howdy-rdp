@@ -26,7 +26,7 @@ public enum ConnectPreparationStatus
     /// <summary>パスワードの入力をキャンセルした。</summary>
     InputCancelled,
 
-    /// <summary>Hello の確認をキャンセルした。</summary>
+    /// <summary>Hello の確認か、KeePassXC の画面をキャンセルした。</summary>
     HelloCancelled,
 
     /// <summary>パスワードを取り出せなかった。</summary>
@@ -36,10 +36,11 @@ public enum ConnectPreparationStatus
 /// <summary>接続の準備の結果。</summary>
 public sealed class ConnectPreparation
 {
-    internal ConnectPreparation(ConnectPreparationStatus status, HostEntry host, string? password = null, string? message = null, VaultSaveResult? save = null)
+    internal ConnectPreparation(ConnectPreparationStatus status, HostEntry host, string? password = null, string? message = null, VaultSaveResult? save = null, HostEntry? sessionHost = null)
     {
         Status = status;
         Host = host;
+        SessionHost = sessionHost ?? host;
         Password = password;
         Message = message;
         Save = save;
@@ -50,10 +51,21 @@ public sealed class ConnectPreparation
     /// <summary>接続するホスト。編集したあとなら新しい設定のもの。</summary>
     public HostEntry Host { get; }
 
+    /// <summary>
+    /// セッションに渡すホスト (写し)。実際に使った保管先が入っている (ログに書く)。一覧には書き戻さない。
+    /// </summary>
+    public HostEntry SessionHost { get; }
+
+    /// <summary>
+    /// ホストのユーザー名が空のとき、ログオンに使う KeePassXC のエントリのユーザー名。なければ null。
+    /// ログや一覧に入らないように、ホストには入れない。
+    /// </summary>
+    public string? LogonUserName { get; init; }
+
     /// <summary><see cref="ConnectPreparationStatus.Ready"/> のときだけ入る。</summary>
     public string? Password { get; private set; }
 
-    /// <summary><see cref="ConnectPreparationStatus.Failed"/> のときのエラーの文。</summary>
+    /// <summary><see cref="ConnectPreparationStatus.Failed"/> のときのエラーの文。キャンセルのときは、KeePassXC の画面でやめたときの文。</summary>
     public string? Message { get; }
 
     /// <summary>入力したパスワードを内蔵に保存しようとしたときの結果。保存しなかったなら null。</summary>
@@ -64,7 +76,7 @@ public sealed class ConnectPreparation
     /// <summary>下の帯に出す文。出さないなら null (既定の表示に戻す)。</summary>
     public string? StatusText => Status switch
     {
-        ConnectPreparationStatus.HelloCancelled => "本人確認がキャンセルされました。パスワードは取り出していません。",
+        ConnectPreparationStatus.HelloCancelled => Message ?? "本人確認がキャンセルされました。パスワードは取り出していません。",
         _ => null,
     };
 
@@ -85,9 +97,18 @@ public sealed class ConnectFlow
     private readonly BuiltInVault _vault;
     private readonly ConnectionLog _log;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Func<CredentialSourceKind> _defaultSource;
 
-    public ConnectFlow(HostRepository hosts, CredentialSourceRegistry sources, BuiltInVault vault, ConnectionLog log, Func<DateTimeOffset>? now = null)
+    /// <param name="defaultSource">パスワードの保管先の既定 (設定で変わるので、そのつど聞く)。</param>
+    public ConnectFlow(
+        HostRepository hosts,
+        CredentialSourceRegistry sources,
+        BuiltInVault vault,
+        ConnectionLog log,
+        Func<DateTimeOffset>? now = null,
+        Func<CredentialSourceKind>? defaultSource = null)
     {
+        _defaultSource = defaultSource ?? (() => CredentialSourceKind.BuiltIn);
         _hosts = hosts;
         _sources = sources;
         _vault = vault;
@@ -102,18 +123,31 @@ public sealed class ConnectFlow
     public async Task<ConnectPreparation> PrepareAsync(HostEntry host, IConnectPrompts prompts)
     {
         host = Current(host);
-        var result = await _sources.Get(host.Source).GetPasswordAsync(host).ConfigureAwait(true);
+        var source = _hosts.SourceOf(host, _defaultSource()).Kind;
+        var used = host.Clone();
+        used.OwnSource = source;
+        var result = await _sources.Get(source).GetPasswordAsync(used).ConfigureAwait(true);
 
         switch (result.Status)
         {
             case CredentialStatus.Ok when result.Password is not null:
-                return new ConnectPreparation(ConnectPreparationStatus.Ready, host, result.Password);
+                if (result.EntryToRemember is { } entry)
+                {
+                    // 待っている間に編集していたら、編集したほうに書く。接続を始めたとき (MarkConnecting) に一緒に保存される
+                    host = Current(host);
+                    host.KeePassXcEntry = entry;
+                }
 
-            case CredentialStatus.NotFound when host.Source == CredentialSourceKind.BuiltIn:
+                return new ConnectPreparation(ConnectPreparationStatus.Ready, host, result.Password, sessionHost: used)
+                {
+                    LogonUserName = string.IsNullOrWhiteSpace(used.UserName) && result.UserName is { Length: > 0 } user ? user : null,
+                };
+
+            case CredentialStatus.NotFound when source == CredentialSourceKind.BuiltIn:
                 var answer = prompts.AskPassword(host);
                 if (answer is null)
                 {
-                    LogCredentialNotUsed(host, "パスワードの入力をキャンセルしました。");
+                    LogCredentialNotUsed(used, "パスワードの入力をキャンセルしました。");
                     return new ConnectPreparation(ConnectPreparationStatus.InputCancelled, host);
                 }
 
@@ -121,15 +155,15 @@ public sealed class ConnectFlow
                 var save = answer.SaveToVault
                     ? await VaultSave.SaveAsync(_vault, host.Id, answer.Password, prompts.ConfirmFirstKey).ConfigureAwait(true)
                     : null;
-                return new ConnectPreparation(ConnectPreparationStatus.Ready, host, answer.Password, save: save);
+                return new ConnectPreparation(ConnectPreparationStatus.Ready, host, answer.Password, save: save, sessionHost: used);
 
             case CredentialStatus.Cancelled:
-                LogCredentialNotUsed(host, "本人確認がキャンセルされました。");
-                return new ConnectPreparation(ConnectPreparationStatus.HelloCancelled, host);
+                LogCredentialNotUsed(used, result.LogMessage ?? result.Message ?? "本人確認がキャンセルされました。");
+                return new ConnectPreparation(ConnectPreparationStatus.HelloCancelled, host, message: source == CredentialSourceKind.KeePassXc ? result.Message : null);
 
             default:
                 var message = result.Message ?? "パスワードを取り出せませんでした。";
-                LogCredentialNotUsed(host, message);
+                LogCredentialNotUsed(used, result.LogMessage ?? message);
                 return new ConnectPreparation(ConnectPreparationStatus.Failed, host, message: message);
         }
     }
@@ -137,8 +171,14 @@ public sealed class ConnectFlow
     /// <summary>接続を始めたら呼ぶ。最終接続の日時を一覧に残す。</summary>
     public void MarkConnecting(HostEntry host)
     {
-        host.LastConnected = _now();
-        _hosts.Upsert(host);
+        // KeePassXC の画面を待つ間に編集していたら、編集を消さない。一覧から消していたら、戻さない
+        if (_hosts.Find(host.Id) is not { } current)
+        {
+            return;
+        }
+
+        current.LastConnected = _now();
+        _hosts.Upsert(current);
     }
 
     private void LogCredentialNotUsed(HostEntry host, string message)
