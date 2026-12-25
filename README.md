@@ -12,27 +12,6 @@ https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
 
 紹介動画 (約 1 分 10 秒、音が出ます) です。
 
-https://github.com/user-attachments/assets/a40bfd24-269b-4038-9816-99de941ac536
-
-使い方の動画 (約 1 分 30 秒) です。場面ごとの短い動画もあります。
-
-<details>
-<summary>場面ごとの動画</summary>
-
-#### ホストとグループを登録 (54 秒)
-
-https://github.com/user-attachments/assets/0e3dbb3e-3fdb-4cd9-a39c-d5d7469f81aa
-
-#### リモートデスクトップに接続 (18 秒)
-
-https://github.com/user-attachments/assets/155bd10d-3bda-427e-b758-b8bf3d5b8e57
-
-#### 接続を閉じる (17 秒)
-
-https://github.com/user-attachments/assets/4b87f967-bb4c-41b9-a86c-bf091af6737c
-
-</details>
-
 ## 画面
 
 ![ホスト一覧の画面。左にグループごとのホストの一覧、右に選んだホストの詳細と接続ボタン](docs/images/main.svg)
