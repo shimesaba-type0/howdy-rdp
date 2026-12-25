@@ -58,7 +58,7 @@
 > [!IMPORTANT]
 > さきに、Windows Hello (顔・指紋・PIN) の どれか 1 つ 以上を つかえる ように して おいて ください。
 > 「設定」→「アカウント」→「サインイン オプション」で できます。
-> Windows Hello が ないと、パスワードを しまう ことも 出す ことも できません。
+> Windows Hello を つかえない パソコン (Hello を 設定して いない Windows Server など) では、パスワードを しまえません。まえに しまった パスワードも 出せません。つなぐ たびに、パスワードを うちます。その とき、「内蔵に保存する」の しるしは はずします。
 
 1. GitHub の [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) の ページを ひらきます。
    - いちばん 上の 新しい ものの **Assets** から、zip の ファイル (`howdy-rdp-1.0.0-win-x64.zip` の ような 名前) を ダウンロードします。
