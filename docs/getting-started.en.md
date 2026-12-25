@@ -20,6 +20,8 @@ For an overview, see [what howdy-rdp can do](features.en.md). For every screen a
 
 > [!IMPORTANT]
 > You need Windows 11 (x64) with Windows Hello (face, fingerprint or PIN) turned on. Set it up in Windows under Settings → Accounts → Sign-in options.
+>
+> On a PC where Windows Hello is not available (such as a Windows Server without Hello set up), passwords cannot be stored, and you type the password each time you connect. A password stored earlier cannot be taken out either. When howdy-rdp asks for the password, untick 「内蔵に保存する」 (Save in built-in storage).
 
 1. Open the latest release under [Releases](https://github.com/shimesaba-type0/howdy-rdp/releases) and download the zip under **Assets** (`howdy-rdp-<version>-win-x64.zip`).
 2. Right-click the zip, choose "Extract All" and extract it to any folder. No installation is needed.

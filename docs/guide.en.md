@@ -59,7 +59,7 @@ Plans are listed under "今後の更新案" (Future plans) at the bottom of the 
 
 > [!IMPORTANT]
 > - Windows 11 (x64)
-> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). Without Hello, passwords can be neither stored nor taken out.
+> - **Windows Hello turned on:** at least one of face, fingerprint or PIN (Settings → Accounts → Sign-in options). On a PC where Windows Hello is not available (such as a Windows Server without Hello set up), passwords cannot be stored, and you type the password each time you connect. A password stored earlier cannot be taken out either. When howdy-rdp asks for the password, untick 「内蔵に保存する」 (Save in built-in storage).
 
 ### Download and start
 
