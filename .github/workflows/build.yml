@@ -76,6 +76,18 @@ jobs:
       - name: Test (core)
         run: dotnet test tests/HowdyRdp.Core.Tests/HowdyRdp.Core.Tests.csproj -c Release
 
+      # exe に入れる部品のライセンス文は README に載せてある (zip に README が入る)。版を上げたときに、文がずれていないか確かめる。
+      - name: Check the bundled license text
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path src/HowdyRdp.Core/HowdyRdp.Core.csproj -XPath '//PackageReference[@Include="BouncyCastle.Cryptography"]').Node.Version
+          $dir = "$env:USERPROFILE\.nuget\packages\bouncycastle.cryptography\$version"
+          $license = Get-ChildItem $dir -File | Where-Object Name -Match '^LICENSE' | Select-Object -First 1
+          $text = (Get-Content $license -Raw -Encoding utf8)
+          $flat = { param($t) (($t -replace '<[^>]+>|[\\*#]', '') -replace '\s+', ' ').Trim() }
+          $body = & $flat ($text.Substring($text.IndexOf('Copyright')))
+          if (-not (& $flat (Get-Content README.md -Raw -Encoding utf8)).Contains($body)) { $text; throw "README のライセンス文が、BouncyCastle.Cryptography $version のものと違います" }
+
       # RDP ActiveX の相互運用 (COMReference) は dotnet build では作れないので、
       # Visual Studio の MSBuild.exe で発行する。
       - name: Find MSBuild
