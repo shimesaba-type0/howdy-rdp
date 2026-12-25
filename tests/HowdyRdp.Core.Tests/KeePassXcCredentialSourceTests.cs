@@ -109,7 +109,7 @@ public class KeePassXcCredentialSourceTests
         var s = new Setup();
         s.Server.Add(Url, "admin", "pw");
         s.Server.Locked = true;
-        s.Prompts.Waiting = (wait, _) =>
+        s.Prompts.Waiting = (wait, cancel) =>
         {
             if (wait == KeePassXcWait.Unlock)
             {
