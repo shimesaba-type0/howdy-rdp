@@ -8,7 +8,7 @@ RDP のパスワードを Windows Hello で守って保存し、接続すると�
 
 ## 動画で見る
 
-https://github.com/user-attachments/assets/c9f4fc1b-1b21-4d94-8ae0-b2ea83ef81c9
+https://github.com/user-attachments/assets/897c1cac-258f-495a-bada-3e586ecd313e
 
 紹介動画 (約 1 分 10 秒) です。音は消した状態で始まることがあります。そのときは、動画のスピーカーのマークを押すと音が出ます。
 
