@@ -122,7 +122,7 @@ internal sealed class SessionWindows
         var session = new RdpSessionControl(host, options, appOnly);
         session.Connecting += (_, _) =>
         {
-            _log.Connecting(session.Host, session.ConnectionId, session.IsAppOnly);
+            _log.Connecting(session.Host, session.ConnectionId, session.IsAppOnly, session.IsAdmin);
             SessionsChanged?.Invoke(this, EventArgs.Empty);
             UpdateAppWindowTimer();
         };

@@ -20,6 +20,9 @@ internal sealed class SessionTreeSource
     /// <summary>接続する。アプリを渡すとアプリだけ接続でそのアプリを開く。appOnly だけならアプリを選ばずにアプリだけ接続。</summary>
     public required Func<HostEntry, RemoteAppEntry?, bool, Task> Connect { get; init; }
 
+    /// <summary>管理用セッションで接続する。</summary>
+    public required Func<HostEntry, Task> ConnectAdmin { get; init; }
+
     /// <summary>お気に入りに入れる・外す。</summary>
     public required Action<HostEntry, bool> SetFavorite { get; init; }
 
@@ -163,7 +166,10 @@ internal sealed class HostTreePane : Panel
     private HashSet<Guid> ConnectedHosts() =>
         _windows.Sessions.Where(s => !s.IsDisposed && s.IsActive).Select(s => s.Host.Id).ToHashSet();
 
-    private async void Connect(HostEntry host, RemoteAppEntry? app = null, bool appOnly = false)
+    private void Connect(HostEntry host, RemoteAppEntry? app = null, bool appOnly = false) =>
+        Connect(host, tree => tree.Connect(host, app, appOnly));
+
+    private async void Connect(HostEntry host, Func<SessionTreeSource, Task> connect)
     {
         if (_windows.Tree is not { } tree)
         {
@@ -172,7 +178,7 @@ internal sealed class HostTreePane : Panel
 
         try
         {
-            await tree.Connect(host, app, appOnly);
+            await connect(tree);
         }
         catch (Exception ex)
         {
@@ -196,6 +202,7 @@ internal sealed class HostTreePane : Panel
             _windows,
             bold,
             (app, appOnly) => Connect(host, app, appOnly),
+            () => Connect(host, tree => tree.ConnectAdmin(host)),
             favorite => _windows.Tree?.SetFavorite(host, favorite),
             action => BeginInvoke(action));
         HostMenu.AddSessionsItem(menu.Items, _windows, () => _windows.Tree?.ShowSessions());

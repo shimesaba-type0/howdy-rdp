@@ -15,6 +15,16 @@ public sealed record HostMenuState(bool DesktopActive, bool AppActive, bool AppS
         : AppActive ? "デスクトップで接続"
         : "接続";
 
+    public const string AdminText = "管理用セッションで接続";
+
+    /// <summary>管理用セッションで接続できるか。もうデスクトップでつながっていれば、切断してから。</summary>
+    public bool CanConnectAdmin => !DesktopActive;
+
+    /// <summary>「管理用セッションで接続」の説明か、選べないわけ。</summary>
+    public string AdminNote => CanConnectAdmin
+        ? "共用のリモート デスクトップ サーバーに、管理のために入ります (mstsc /admin と同じ)。接続先の管理者だけが使えます。"
+        : "デスクトップで接続中です。切断してから使えます。";
+
     public bool CanDisconnect => DesktopActive || AppActive;
 
     /// <summary>デスクトップとアプリだけ接続の両方がつながっているので、どちらを切断するか選ぶ。</summary>

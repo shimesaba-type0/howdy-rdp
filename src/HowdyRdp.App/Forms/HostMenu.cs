@@ -5,7 +5,7 @@ namespace HowdyRdp.App.Forms;
 
 /// <summary>
 /// ホストの右クリックメニューの、ツリーとホスト一覧で同じ部分
-/// (接続・アプリだけ接続・切断・サインアウト・お気に入り)。どの状態で何を選べるかは <see cref="HostMenuState"/>。
+/// (接続・管理用セッションで接続・アプリだけ接続・切断・サインアウト・お気に入り)。どの状態で何を選べるかは <see cref="HostMenuState"/>。
 /// </summary>
 internal static class HostMenu
 {
@@ -14,6 +14,7 @@ internal static class HostMenu
     /// <param name="windows">開いているセッション。</param>
     /// <param name="bold">1 つ目の項目 (ダブルクリックと同じ動き) の太字。</param>
     /// <param name="connect">接続する。アプリを渡すとそのアプリを、true だけならアプリを選ばずにアプリだけ接続。</param>
+    /// <param name="connectAdmin">管理用セッションで接続する。</param>
     /// <param name="setFavorite">お気に入りに入れる・外す。</param>
     /// <param name="later">
     /// メニューの処理が終わってから動かす。切断は、最後のタブだとウィンドウごと (ツリーも) 閉じるので、クリックの中では行わない。
@@ -24,6 +25,7 @@ internal static class HostMenu
         SessionWindows windows,
         Font bold,
         Action<RemoteAppEntry?, bool> connect,
+        Action connectAdmin,
         Action<bool> setFavorite,
         Action<Action> later)
     {
@@ -32,6 +34,11 @@ internal static class HostMenu
         var state = new HostMenuState(desktop is not null, app is not null, app is { IsConnected: true });
 
         items.Add(new ToolStripMenuItem(state.ConnectText, null, (_, _) => connect(null, false)) { Font = bold });
+        items.Add(new ToolStripMenuItem(HostMenuState.AdminText, null, (_, _) => connectAdmin())
+        {
+            Enabled = state.CanConnectAdmin,
+            ToolTipText = state.AdminNote,
+        });
         if (host.Apps.Count > 0)
         {
             items.Add(AppsItem(host, connect));

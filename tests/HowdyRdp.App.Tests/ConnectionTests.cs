@@ -375,7 +375,7 @@ public class DesktopConnectionTests
     }
 
     /// <summary>出ている右クリックのメニューから選ぶ。</summary>
-    private static async Task ChooseAsync(string text)
+    internal static async Task ChooseAsync(string text)
     {
         await Howdy.Until(() => AppOnlyConnectionTests.OpenMenu(text) is not null, $"「{text}」のあるメニューが出た状態");
         await Desktop.ClickAsync(AppOnlyConnectionTests.OpenMenu(text)!.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == text));

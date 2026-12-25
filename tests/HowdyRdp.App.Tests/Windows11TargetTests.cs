@@ -70,6 +70,25 @@ public class Windows11TargetTests
         RemoteSide.SignOut(host.UserName);
     }
 
+    /// <summary>Windows 11 には管理用セッションの区別がない。付けても、(管理者でないユーザーでも) ふつうにつながる。</summary>
+    [Windows11Fact]
+    public void AdminSession_ConnectsAsUsual()
+    {
+        var host = Target.Host(1);
+        AssertWindows11();
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            await app.Windows.Tree!.ConnectAdmin(app.Hosts.Find(host.Id)!);
+            var session = await app.ConnectedAsync(host);
+            Assert.True(session.IsAdmin);
+            Assert.True(RemoteSide.Find(host.UserName) is { Active: true });
+            app.Windows.Close(session, ask: false);
+        }, hosts => hosts.Upsert(host), Passwords(host));
+        RemoteSide.SignOut(host.UserName);
+    }
+
     [Windows11Fact]
     public void AppOnly_FrameFollows_AndTheSameWindowComesBackAfterDisconnect()
     {

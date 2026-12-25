@@ -118,8 +118,11 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>アプリだけ接続 (RemoteApp)。アプリは手元のデスクトップに別の窓で出る。</summary>
     public bool IsAppOnly { get; }
 
-    /// <summary>タブやバーに出す名前。アプリだけ接続なら「(アプリ)」を付ける。</summary>
-    public string TabTitle => IsAppOnly ? $"{Host.Title} (アプリ)" : Host.Title;
+    /// <summary>管理用セッションの接続 (mstsc /admin と同じ)。つなぐたびに決まり、タブの「再接続」では前と同じ。</summary>
+    public bool IsAdmin { get; private set; }
+
+    /// <summary>タブやバーに出す名前。アプリだけ接続なら「(アプリ)」、管理用セッションなら「(管理用)」を付ける。</summary>
+    public string TabTitle => IsAppOnly ? $"{Host.Title} (アプリ)" : IsAdmin ? $"{Host.Title} (管理用)" : Host.Title;
 
     /// <summary>
     /// ウィンドウを開くときの中身の大きさ。デスクトップはリモートの画面の大きさ。
@@ -262,7 +265,8 @@ internal sealed class RdpSessionControl : UserControl
     /// <summary>切断後の画面で「閉じる」が押された (タブを閉じる)。</summary>
     public event EventHandler? CloseRequested;
 
-    public void Connect(HostEntry host, string password, RdpOptions options)
+    /// <param name="admin">管理用セッションにつなぐ。アプリだけ接続では使わない。</param>
+    public void Connect(HostEntry host, string password, RdpOptions options, bool admin = false)
     {
         if (_closed)
         {
@@ -271,6 +275,7 @@ internal sealed class RdpSessionControl : UserControl
 
         Host = host;
         Options = options;
+        IsAdmin = admin && !IsAppOnly;
         ConnectionId = Guid.NewGuid();
         LoggedInAt = null;
         LastLogonFailure = RdpLogonFailure.None;
@@ -568,6 +573,7 @@ internal sealed class RdpSessionControl : UserControl
         advanced.RDPPort = Host.Port;
         advanced.EnableCredSspSupport = true; // NLA
         advanced.AuthenticationLevel = 2;     // サーバーの認証に失敗したら警告を出す (mstsc の既定と同じ)
+        advanced.ConnectToAdministerServer = IsAdmin; // 管理用セッション (mstsc /admin と同じ)
         advanced.SmartSizing = false;         // 縮小するとにじんで重くなるので、しない (解像度をウィンドウに合わせる)
 
         // ローカル リソース

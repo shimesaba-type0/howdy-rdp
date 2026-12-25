@@ -36,13 +36,20 @@ public sealed class SessionLog
     /// <summary>アプリだけ接続の「接続を始めた」の行に書く文。</summary>
     public const string AppOnlyMessage = "アプリだけ接続";
 
-    /// <summary>接続を始めた。アプリだけ接続なら、メッセージにそう書く (デスクトップの接続と見分けるため)。</summary>
-    public void Connecting(HostEntry host, Guid connectionId, bool appOnly = false)
+    /// <summary>管理用セッションでの接続の「接続を始めた」の行に書く文。</summary>
+    public const string AdminMessage = "管理用セッション";
+
+    /// <summary>接続を始めた。アプリだけ接続か管理用セッションなら、メッセージにそう書く (ふつうの接続と見分けるため)。</summary>
+    public void Connecting(HostEntry host, Guid connectionId, bool appOnly = false, bool admin = false)
     {
         var entry = ConnectionLogEntry.For(ConnectionEvents.Connecting, host, connectionId);
         if (appOnly)
         {
             entry.Message = AppOnlyMessage;
+        }
+        else if (admin)
+        {
+            entry.Message = AdminMessage;
         }
 
         _log.Write(entry);

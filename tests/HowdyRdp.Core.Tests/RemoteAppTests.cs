@@ -258,4 +258,17 @@ public class RemoteAppTests
         var row = Assert.Single(Directory.GetFiles(log.Directory).SelectMany(ConnectionLog.Read));
         Assert.Null(row.Message);
     }
+
+    [Fact]
+    public void Admin_sessions_are_marked_in_the_log()
+    {
+        using var dir = new TempDir();
+        var log = new ConnectionLog(dir.Paths);
+        var host = new HostEntry { HostName = "host.example.invalid" };
+
+        new SessionLog(log).Connecting(host, Guid.NewGuid(), admin: true);
+
+        var row = Assert.Single(Directory.GetFiles(log.Directory).SelectMany(ConnectionLog.Read));
+        Assert.Equal("管理用セッション", row.Message);
+    }
 }

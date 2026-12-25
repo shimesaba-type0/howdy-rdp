@@ -66,6 +66,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             LineColorOf = h => _hosts.LineColorOf(h),
             ColorOfGroup = g => _hosts.ColorOfGroup(g),
             Connect = (h, app, appOnly) => ConnectAsync(h, existing: null, app, appOnly),
+            ConnectAdmin = h => ConnectAsync(h, existing: null, admin: true),
             SetFavorite = SetFavorite,
             ShowSessions = () => OpenCommandBar(CommandEngine.ListSessions),
             Layout = () => _settings.Current.SessionTree,
@@ -530,6 +531,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             _windows,
             bold,
             async (app, appOnly) => await ConnectAsync(host, existing: null, app, appOnly),
+            async () => await ConnectAsync(host, existing: null, admin: true),
             favorite => SetFavorite(host, favorite),
             action => BeginInvoke(action));
         BuildMoveMenu(host);
@@ -1100,9 +1102,10 @@ internal sealed class MainForm : Form, IConnectPrompts
     /// パスワードを取り出して接続する。existing を渡すと、そのタブで再接続する。流れそのものは <see cref="ConnectFlow"/>。
     /// app を渡すと、アプリだけ接続でそのアプリを開く (アプリだけ接続のタブがつながっていれば、そこで開くだけ)。
     /// appOnly だけなら、アプリを選ばずにアプリだけ接続でつなぐ (接続先で開いたままのアプリの窓が戻る)。
+    /// admin なら、管理用セッションでつなぐ (デスクトップの接続だけ)。
     /// </summary>
     /// <returns>接続を始めたか、つながっているタブに切り替えたら true。途中でやめたら false。</returns>
-    private async Task<bool> ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null, bool appOnly = false)
+    private async Task<bool> ConnectAsync(HostEntry host, RdpSessionControl? existing, RemoteAppEntry? app = null, bool appOnly = false, bool admin = false)
     {
         if (_busy)
         {
@@ -1110,6 +1113,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
 
         appOnly = appOnly || app is not null || existing is { IsAppOnly: true };
+        admin = admin || existing is { IsAdmin: true }; // タブの「再接続」は、前と同じ形でつなぐ
         host = _connect.Current(host); // 編集したあとなら、新しいホスト名や設定で接続する
 
         // このホストのタブがあれば、もう 1 本はつながない。接続中ならそのタブへ切り替え、切断したまま開いているならそのタブでつなぎ直す。
@@ -1126,6 +1130,12 @@ internal sealed class MainForm : Form, IConnectPrompts
                 }
 
                 _windows.Activate(open);
+                if (admin && !open.IsAdmin)
+                {
+                    UpdateStatus($"{host.Title} はふつうの接続で接続中です。管理用セッションでつなぐには、切断してからもう一度選んでください。");
+                    return true;
+                }
+
                 UpdateStatus($"{host.Title} は接続中です。そのタブに切り替えました (もう 1 本はつなぎません)。");
                 return true;
             }
@@ -1165,10 +1175,12 @@ internal sealed class MainForm : Form, IConnectPrompts
                 return false;
             }
 
-            OpenSession(prep.Host, prep.Password!, existing, appOnly, app);
+            OpenSession(prep.Host, prep.Password!, existing, appOnly, app, admin);
             _connect.MarkConnecting(prep.Host);
             RefreshList();
-            UpdateStatus(app is null ? $"{prep.Host.Title} に接続しています…" : $"{prep.Host.Title} に接続して、{app.Title} を開きます…");
+            UpdateStatus(admin ? $"{prep.Host.Title} の管理用セッションに接続しています…"
+                : app is null ? $"{prep.Host.Title} に接続しています…"
+                : $"{prep.Host.Title} に接続して、{app.Title} を開きます…");
             return true;
         }
         finally
@@ -1243,7 +1255,7 @@ internal sealed class MainForm : Form, IConnectPrompts
             .ToList(),
         _windows.Sessions
             .Where(s => !s.IsDisposed)
-            .Select(s => new CommandSession(new CommandTarget(s.Host.Id, s.IsAppOnly), s.Host, s.IsActive, s.IsConnected, _windows.IsDetached(s), SessionWindows.CanDetach(s), s.LoggedInAt))
+            .Select(s => new CommandSession(new CommandTarget(s.Host.Id, s.IsAppOnly), s.Host, s.IsActive, s.IsConnected, _windows.IsDetached(s), SessionWindows.CanDetach(s), s.LoggedInAt, s.IsAdmin))
             .ToList(),
         _settings.Current.HelloSkipMinutes);
 
@@ -1259,7 +1271,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
             // Windows Hello の画面が後ろに隠れないよう、入力欄を閉じる前にこのアプリのウィンドウを前に出しておく
             BringForward();
-            BeginInvoke(async () => await ConnectInOrderAsync(action.Targets));
+            BeginInvoke(async () => await ConnectInOrderAsync(action.Targets, action.Admin));
             return null;
         }
 
@@ -1295,7 +1307,7 @@ internal sealed class MainForm : Form, IConnectPrompts
     }
 
     /// <summary>1 台ずつ順番に接続する。Windows Hello などを途中でやめたら、残りはつながない。</summary>
-    private async Task ConnectInOrderAsync(IReadOnlyList<CommandTarget> targets)
+    private async Task ConnectInOrderAsync(IReadOnlyList<CommandTarget> targets, bool admin)
     {
         for (var i = 0; i < targets.Count; i++)
         {
@@ -1304,7 +1316,7 @@ internal sealed class MainForm : Form, IConnectPrompts
                 continue;
             }
 
-            if (!await ConnectAsync(host, existing: null))
+            if (!await ConnectAsync(host, existing: null, admin: admin))
             {
                 if (i < targets.Count - 1)
                 {
@@ -1356,6 +1368,11 @@ internal sealed class MainForm : Form, IConnectPrompts
                 BringForward();
                 await ConnectAsync(host, existing: null, app, appOnly);
             },
+            async () =>
+            {
+                BringForward();
+                await ConnectAsync(host, existing: null, admin: true);
+            },
             favorite => SetFavorite(host, favorite),
             action => BeginInvoke(action));
         menu.Show(screen);
@@ -1382,7 +1399,7 @@ internal sealed class MainForm : Form, IConnectPrompts
         }
     }
 
-    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app)
+    private void OpenSession(HostEntry host, string password, RdpSessionControl? existing, bool appOnly, RemoteAppEntry? app, bool admin)
     {
         var options = _hosts.EffectiveRdpOf(host, _settings.Current.DefaultRdp);
 
@@ -1405,7 +1422,7 @@ internal sealed class MainForm : Form, IConnectPrompts
 
         try
         {
-            session.Connect(host, password, options);
+            session.Connect(host, password, options, admin);
             if (app is not null)
             {
                 // つながってから開く (接続先に届くまでは待たせておく)

@@ -91,30 +91,32 @@
 <line x1="267.5" y1="28" x2="267.5" y2="608" stroke="#DDDBD5" stroke-width="1"/>
 <rect x="28.5" y="28.5" width="239" height="579" fill="none" stroke="#C8C8C8" stroke-width="1"/>
 <text class="t" x="296" y="50.55" font-size="13" fill="#202124" font-weight="bold">デスクトップで接続中のホスト</text>
-<rect x="296" y="62" width="214" height="182" rx="7" fill="#FDFDFD" stroke="#BFBFBF" stroke-width="1" filter="url(#sh)"/>
+<rect x="296" y="62" width="214" height="208" rx="7" fill="#FDFDFD" stroke="#BFBFBF" stroke-width="1" filter="url(#sh)"/>
 <text class="t" x="330" y="83.2" font-size="12" fill="#202124" font-weight="bold">このタブに切り替え</text>
-<text class="t" x="330" y="109.2" font-size="12" fill="#202124">アプリだけ接続</text>
-<text class="t" x="498" y="108.85" font-size="11" fill="#6D6D6D" text-anchor="end">▸</text>
-<text class="t" x="330" y="135.2" font-size="12" fill="#202124">切断</text>
-<text class="t" x="330" y="161.2" font-size="12" fill="#A3A3A3">サインアウト…</text>
-<line x1="304" y1="174.5" x2="502" y2="174.5" stroke="#E0E0E0" stroke-width="1"/>
-<path d="M314.0,186.0 L315.6,189.8 L319.7,190.1 L316.6,192.8 L317.5,196.9 L314.0,194.7 L310.5,196.9 L311.4,192.8 L308.3,190.1 L312.4,189.8 Z" fill="#E0A100" stroke="#B98500" stroke-width="1"/>
-<text class="t" x="330" y="196.2" font-size="12" fill="#202124">お気に入りから外す</text>
-<line x1="304" y1="209.5" x2="502" y2="209.5" stroke="#E0E0E0" stroke-width="1"/>
-<text class="t" x="330" y="231.2" font-size="12" fill="#202124">セッション一覧 (3)…</text>
+<text class="t" x="330" y="109.2" font-size="12" fill="#A3A3A3">管理用セッションで接続</text>
+<text class="t" x="330" y="135.2" font-size="12" fill="#202124">アプリだけ接続</text>
+<text class="t" x="498" y="134.85" font-size="11" fill="#6D6D6D" text-anchor="end">▸</text>
+<text class="t" x="330" y="161.2" font-size="12" fill="#202124">切断</text>
+<text class="t" x="330" y="187.2" font-size="12" fill="#A3A3A3">サインアウト…</text>
+<line x1="304" y1="200.5" x2="502" y2="200.5" stroke="#E0E0E0" stroke-width="1"/>
+<path d="M314.0,212.0 L315.6,215.8 L319.7,216.1 L316.6,218.8 L317.5,222.9 L314.0,220.7 L310.5,222.9 L311.4,218.8 L308.3,216.1 L312.4,215.8 Z" fill="#E0A100" stroke="#B98500" stroke-width="1"/>
+<text class="t" x="330" y="222.2" font-size="12" fill="#202124">お気に入りから外す</text>
+<line x1="304" y1="235.5" x2="502" y2="235.5" stroke="#E0E0E0" stroke-width="1"/>
+<text class="t" x="330" y="257.2" font-size="12" fill="#202124">セッション一覧 (3)…</text>
 <text class="t" x="532" y="50.55" font-size="13" fill="#202124" font-weight="bold">接続していないホスト</text>
-<rect x="532" y="62" width="214" height="182" rx="7" fill="#FDFDFD" stroke="#BFBFBF" stroke-width="1" filter="url(#sh)"/>
+<rect x="532" y="62" width="214" height="208" rx="7" fill="#FDFDFD" stroke="#BFBFBF" stroke-width="1" filter="url(#sh)"/>
 <text class="t" x="566" y="83.2" font-size="12" fill="#202124" font-weight="bold">接続</text>
-<text class="t" x="566" y="109.2" font-size="12" fill="#202124">アプリだけ接続</text>
-<text class="t" x="734" y="108.85" font-size="11" fill="#6D6D6D" text-anchor="end">▸</text>
-<text class="t" x="566" y="135.2" font-size="12" fill="#A3A3A3">切断</text>
-<text class="t" x="566" y="161.2" font-size="12" fill="#A3A3A3">サインアウト…</text>
-<line x1="540" y1="174.5" x2="738" y2="174.5" stroke="#E0E0E0" stroke-width="1"/>
-<path d="M550.0,186.0 L551.6,189.8 L555.7,190.1 L552.6,192.8 L553.5,196.9 L550.0,194.7 L546.5,196.9 L547.4,192.8 L544.3,190.1 L548.4,189.8 Z" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
-<text class="t" x="566" y="196.2" font-size="12" fill="#202124">お気に入りに入れる</text>
-<line x1="540" y1="209.5" x2="738" y2="209.5" stroke="#E0E0E0" stroke-width="1"/>
-<text class="t" x="566" y="231.2" font-size="12" fill="#202124">セッション一覧 (3)…</text>
-<text class="t" x="296" y="272.2" font-size="12" fill="#444444">・選べない項目は灰色で残ります。</text>
-<text class="t" x="296" y="294.2" font-size="12" fill="#444444">・「サインアウト…」は、アプリだけ接続のときに選べます。</text>
-<text class="t" x="296" y="316.2" font-size="12" fill="#444444">・お気に入りは、ツリーのいちばん上にもまとまります。</text>
+<text class="t" x="566" y="109.2" font-size="12" fill="#202124">管理用セッションで接続</text>
+<text class="t" x="566" y="135.2" font-size="12" fill="#202124">アプリだけ接続</text>
+<text class="t" x="734" y="134.85" font-size="11" fill="#6D6D6D" text-anchor="end">▸</text>
+<text class="t" x="566" y="161.2" font-size="12" fill="#A3A3A3">切断</text>
+<text class="t" x="566" y="187.2" font-size="12" fill="#A3A3A3">サインアウト…</text>
+<line x1="540" y1="200.5" x2="738" y2="200.5" stroke="#E0E0E0" stroke-width="1"/>
+<path d="M550.0,212.0 L551.6,215.8 L555.7,216.1 L552.6,218.8 L553.5,222.9 L550.0,220.7 L546.5,222.9 L547.4,218.8 L544.3,216.1 L548.4,215.8 Z" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text class="t" x="566" y="222.2" font-size="12" fill="#202124">お気に入りに入れる</text>
+<line x1="540" y1="235.5" x2="738" y2="235.5" stroke="#E0E0E0" stroke-width="1"/>
+<text class="t" x="566" y="257.2" font-size="12" fill="#202124">セッション一覧 (3)…</text>
+<text class="t" x="296" y="298.2" font-size="12" fill="#444444">・選べない項目は灰色で残ります。</text>
+<text class="t" x="296" y="320.2" font-size="12" fill="#444444">・「サインアウト…」は、アプリだけ接続のときに選べます。</text>
+<text class="t" x="296" y="342.2" font-size="12" fill="#444444">・お気に入りは、ツリーのいちばん上にもまとまります。</text>
 </svg>

@@ -602,13 +602,13 @@ def host_menu():
     mx = tx + 268
     s.text(mx, ty + 18, "デスクトップで接続中のホスト", 13, DARK, bold=True)
     h = context_menu(s, mx, ty + 34, [
-        ("このタブに切り替え", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
+        ("このタブに切り替え", True, True, None, None), ("管理用セッションで接続", False, False, None, None), ("アプリだけ接続", False, True, "▸", None),
         ("切断", False, True, None, None), ("サインアウト…", False, False, None, None), None,
         ("お気に入りから外す", False, True, None, True), None,
         ("セッション一覧 (3)…", False, True, None, None)], 214)
     s.text(mx + 236, ty + 18, "接続していないホスト", 13, DARK, bold=True)
     context_menu(s, mx + 236, ty + 34, [
-        ("接続", True, True, None, None), ("アプリだけ接続", False, True, "▸", None),
+        ("接続", True, True, None, None), ("管理用セッションで接続", False, True, None, None), ("アプリだけ接続", False, True, "▸", None),
         ("切断", False, False, None, None), ("サインアウト…", False, False, None, None), None,
         ("お気に入りに入れる", False, True, None, False), None,
         ("セッション一覧 (3)…", False, True, None, None)], 214)

@@ -131,6 +131,7 @@ The menu is the same in the host list and in the tree on the left of the session
 | Item | What it does |
 | --- | --- |
 | 「接続」 (Connect) | Connects. It becomes 「このタブに切り替え」 (Switch to this tab) while connected, and 「デスクトップで接続」 (Connect to the desktop) while connected app-only |
+| 「管理用セッションで接続」 (Connect to the admin session, from 1.2.0) | Connects to a shared Remote Desktop server in order to administer it (same as `mstsc /admin`). You do not need it for everyday use. See [Admin sessions](#admin-sessions) |
 | 「アプリだけ接続」 (App-only) | Shown only for hosts with registered apps |
 | 「切断」 (Disconnect) | Available while connected. Asks first, then disconnects and closes the tab. Apps stay open on the remote PC. If both the desktop and an app-only connection are open, you choose which one |
 | 「サインアウト…」 (Sign out) | Available for app-only connections. Asks first, then signs out on the remote PC, closing every open app there. It is not available for desktop connections; sign out from the remote Start menu instead |
@@ -246,6 +247,18 @@ flowchart LR
 - The password goes straight to the RDP control (Windows' own RDP component). It is never written to a file.
 - Opening a host that is already connected (double-click, Enter, or 「接続」 on the right-click menu) does not connect again; it switches to that host's tab. If the host's tab is still open but disconnected, it reconnects in that tab.
 
+### Admin sessions
+
+An admin session connects you to a shared Remote Desktop server (an RD Session Host) as its administrator, not as one of its users. It is the same as `mstsc /admin` in Windows. Available from version 1.2.0.
+
+- **How to connect:** right-click the host and choose 「管理用セッションで接続」 (Connect to the admin session), or type `connect web01 /admin` in the [command box](#the-command-box). Windows Hello is checked as usual.
+- **What changes on a shared server:** no Remote Desktop client access license (CAL) is used. You are not redirected to another server, so you reach the one you named. The time zone and Plug and Play devices are not passed on.
+- **Who can use it:** on a shared server, only its administrators. It does not give administrator rights to a user who does not have them.
+- **Other remote PCs:** on a Windows Server without the RD Session Host role, it makes no difference. Windows 11 and other client versions do not have this role, so you do not need it there.
+- **How to tell:** the tab name ends with 「(管理用)」 (admin), and the [connection log](#connection-log-and-log-viewer) says 「管理用セッション」 (admin session) in the message.
+- **Reconnecting:** 「再接続」 (Reconnect) on the tab keeps the admin session. Double-clicking the host or choosing 「接続」 (Connect) makes an ordinary connection.
+- You cannot choose it while the host has an ordinary connection; disconnect first. It is not available for app-only connections.
+
 ### First connection: the certificate warning
 
 For a new server, or one whose certificate cannot be verified, the 「リモート デスクトップ接続」 (Remote Desktop Connection) warning appears, as in mstsc. This dialog comes from Windows, so its language follows your Windows.
@@ -360,7 +373,7 @@ The top of the window is kept thin so the remote screen gets more room. Details 
 
 Press **Ctrl + Alt + G** to open a box near the top of the screen, from any app. Candidates narrow as you type. `Tab` completes, `Enter` runs, `Esc` closes. The 「コマンド」 (Command) button in the host list opens it too.
 
-The word order is `command host[,host…] [user]`.
+The word order is `command host[,host…] [user]`. `connect` also takes `/admin` at the end.
 
 | Command | What it does |
 | --- | --- |
@@ -375,6 +388,7 @@ The word order is `command host[,host…] [user]`.
 - **Any part of the name matches,** and so does the target (host name or IP address).
 - **Several hosts:** separate them with commas (`connect web01,dc01`) or use `*` (any characters) and `?` (one character), as in `connect branch-*`. The targets are listed before anything runs; remove one with `↑` `↓` and `Delete`, or by clicking it. Hosts are connected one at a time, and cancelling Windows Hello stops the rest.
 - **User:** usually not needed. When two or more hosts have the same name, choose with `connect dc01 admin`.
+- **Admin session:** `connect web01 /admin` connects to the [admin session](#admin-sessions) (same as `mstsc /admin`). Type `/` and press `Tab` to complete it. It works with several hosts too.
 - **Names with spaces** need quotes, as in `"Test PC"` (`Tab` adds them for you).
 - Right-click a host row to connect, disconnect, add to favorites and so on, as when [right-clicking a host](#right-clicking-a-host).
 

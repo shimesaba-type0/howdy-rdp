@@ -27,7 +27,10 @@ public enum CommandKind
 public readonly record struct CommandTarget(Guid HostId, bool AppOnly);
 
 /// <summary>実行すること。相手は 1 つ以上。</summary>
-public sealed record CommandAction(CommandKind Kind, IReadOnlyList<CommandTarget> Targets);
+/// <param name="Kind">すること。</param>
+/// <param name="Targets">相手。</param>
+/// <param name="Admin">管理用セッションで接続する (/admin)。接続のときだけ。</param>
+public sealed record CommandAction(CommandKind Kind, IReadOnlyList<CommandTarget> Targets, bool Admin = false);
 
 /// <summary>登録してあるホスト。</summary>
 /// <param name="Host">ホスト。</param>
@@ -41,7 +44,8 @@ public sealed record CommandHost(HostEntry Host, string? Group);
 /// <param name="Detached">メインではないウィンドウにある。</param>
 /// <param name="CanPopOut">別のウィンドウに出せる (同じウィンドウに、ほかのタブもある)。</param>
 /// <param name="Since">サインインした時刻。</param>
-public sealed record CommandSession(CommandTarget Target, HostEntry Host, bool Active, bool SignedIn, bool Detached, bool CanPopOut, DateTimeOffset? Since = null);
+/// <param name="Admin">管理用セッションでつないだタブ。</param>
+public sealed record CommandSession(CommandTarget Target, HostEntry Host, bool Active, bool SignedIn, bool Detached, bool CanPopOut, DateTimeOffset? Since = null, bool Admin = false);
 
 /// <summary>コマンド入力欄が見る、今の状態。</summary>
 /// <param name="Hosts">すべてのホスト (出す順)。</param>

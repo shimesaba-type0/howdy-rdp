@@ -7,10 +7,16 @@ namespace HowdyRdp.Core.Commands;
 /// <summary>
 /// コマンド入力欄 (Issue #32) の中身。打った文字と今の状態から、出す候補と、Enter で実行することを決める。
 /// 画面には依存しない。語順は「コマンド ホスト[,ホスト…] [ユーザー]」で、ホスト名から打ち始めてもよい。
+/// 接続には、管理用セッションで接続する /admin を付けられる (mstsc /admin と同じ)。
 /// </summary>
 public static class CommandEngine
 {
     public const string ListSessions = "list session";
+
+    private const string AdminSwitch = "/admin";
+
+    /// <summary>もうふつうの接続でつながっているので、管理用セッションにはできない。</summary>
+    private const string PlainActive = "ふつうの接続で接続中です。切断してから、もう一度打ってください";
 
     private const string UsualFooter = "↑↓ 選ぶ　Tab 補う　Enter 決める　Esc 閉じる";
 
@@ -24,13 +30,83 @@ public static class CommandEngine
         new(CommandKind.Switch, ListSessions, "開いているセッションの一覧を出す"),
     ];
 
+    /// <summary>/admin を付けた接続。</summary>
+    private static readonly Verb ConnectAdmin = Verbs[0] with { Admin = true };
+
     /// <param name="text">打ってある文字。</param>
     /// <param name="context">今のホストとタブ。</param>
     /// <param name="excluded">まとめて選んだ中から外したもの。</param>
     public static CommandView Evaluate(string text, CommandContext context, IReadOnlySet<CommandTarget>? excluded = null)
     {
-        var tokens = CommandText.Split(text, word => Verbs.Any(v => Same(v.Name.Split(' ')[0], word)));
-        var first = tokens[0].Parts is [{ Quoted: false } word] ? word.Text : null;
+        var rest = TakeAdmin(text);
+        if (rest is null)
+        {
+            var view = Evaluate(text, Verbs[0], context, excluded);
+            return view.Rows.Count == 0 && AdminRow(text, context) is { } row ? new CommandView([row], "") : view;
+        }
+
+        if (FirstWord(Split(rest)) is { } first && IsCommand(first))
+        {
+            if (!Same(first, ConnectAdmin.Name))
+            {
+                return new CommandView([], $"{AdminSwitch} を付けられるのは connect だけです");
+            }
+
+            if (Split(rest).Count == 1)
+            {
+                // 「connect /admin」まで打ったところ。続けてホストを選ぶ
+                rest = rest.TrimEnd() + " ";
+            }
+        }
+
+        return Evaluate(rest, ConnectAdmin, context, excluded);
+    }
+
+    /// <summary>/admin を抜いた文字。/admin がなければ null。コマンドかホストの後なら、どこに打ってもよい。</summary>
+    private static string? TakeAdmin(string text)
+    {
+        string? rest = null;
+        while (Split(rest ?? text).Skip(1).FirstOrDefault(t => t.Switch is { } s && Same(s, AdminSwitch)) is { } token)
+        {
+            var from = rest ?? text;
+            rest = from[..token.Start].TrimEnd() + from[token.End..];
+        }
+
+        return rest;
+    }
+
+    /// <summary>「connect web01 /a」のような打ちかけに出す、/admin を補う行。</summary>
+    private static CommandRow? AdminRow(string text, CommandContext context)
+    {
+        var tokens = Split(text);
+        return tokens.Count > 1
+            && tokens[^1].Switch is { } typed
+            && AdminSwitch.StartsWith(typed, StringComparison.OrdinalIgnoreCase)
+            && !(FirstWord(tokens) is { } first && IsCommand(first) && !Same(first, ConnectAdmin.Name))
+            && Evaluate(text[..tokens[^1].Start], ConnectAdmin, context, excluded: null).Rows.Count > 0 // ホストが当たらないなら、補っても進めない
+            ? new CommandRow
+            {
+                Text = AdminSwitch,
+                Note = "管理用セッションで接続 (mstsc /admin と同じ)",
+                Fill = text[..tokens[^1].Start] + AdminSwitch,
+                Footer = "Tab か Enter で補う",
+            }
+            : null;
+    }
+
+    private static IReadOnlyList<CommandToken> Split(string text) => CommandText.Split(text, IsCommand);
+
+    private static string? FirstWord(IReadOnlyList<CommandToken> tokens) => tokens[0].Parts is [{ Quoted: false } word] ? word.Text : null;
+
+    /// <summary>コマンドの 1 語目か。</summary>
+    private static bool IsCommand(string word) => Verbs.Any(v => Same(v.Name.Split(' ')[0], word));
+
+    /// <param name="text">打ってある文字 (/admin は抜いてある)。</param>
+    /// <param name="connect">接続のコマンド。/admin が付いていれば <see cref="ConnectAdmin"/>。</param>
+    private static CommandView Evaluate(string text, Verb connect, CommandContext context, IReadOnlySet<CommandTarget>? excluded)
+    {
+        var tokens = Split(text);
+        var first = FirstWord(tokens);
         if (tokens.Count > 1 && first is not null)
         {
             if (string.Equals(first, "list", StringComparison.OrdinalIgnoreCase))
@@ -47,11 +123,11 @@ public static class CommandEngine
             var verb = Verbs.FirstOrDefault(v => v.Kind != CommandKind.Switch && string.Equals(v.Name, first, StringComparison.OrdinalIgnoreCase));
             if (verb is not null)
             {
-                return EvaluateHosts(verb, text, tokens, context, excluded ?? new HashSet<CommandTarget>());
+                return EvaluateHosts(verb.Kind == CommandKind.Connect ? connect : verb, text, tokens, context, excluded ?? new HashSet<CommandTarget>());
             }
         }
 
-        return EvaluateStart(text, tokens, first, context);
+        return EvaluateStart(text, tokens, first, connect, context);
     }
 
     /// <summary>サインアウトの前に確かめる文。</summary>
@@ -66,10 +142,10 @@ public static class CommandEngine
     }
 
     /// <summary>最初の語を打っているところ。コマンドの候補と、名前が当たったホストへの操作を並べる。</summary>
-    private static CommandView EvaluateStart(string text, IReadOnlyList<CommandToken> tokens, string? first, CommandContext context)
+    private static CommandView EvaluateStart(string text, IReadOnlyList<CommandToken> tokens, string? first, Verb connect, CommandContext context)
     {
         var rows = new List<CommandRow>();
-        if (tokens.Count == 1 && first is not null)
+        if (tokens.Count == 1 && first is not null && !connect.Admin)
         {
             rows.AddRange(Verbs
                 .Where(v => v.Name.StartsWith(first, StringComparison.OrdinalIgnoreCase))
@@ -86,7 +162,7 @@ public static class CommandEngine
                 // 「web*」のように始めたときは、接続のコマンドに直して見せる
                 if (Match(tokens[0].Parts[0], Desktops(context)).Count > 0)
                 {
-                    rows.Add(new CommandRow { Text = $"connect {typed}", Note = "まとめて接続する", Fill = $"connect {typed}", Footer = "Enter で対象を見る" });
+                    rows.Add(new CommandRow { Text = $"connect {typed}{connect.Suffix}", Note = "まとめて接続する", Fill = $"connect {typed}{connect.Suffix}", Footer = "Enter で対象を見る" });
                 }
             }
             else
@@ -95,7 +171,7 @@ public static class CommandEngine
                 hit = shown;
                 foreach (var host in hosts)
                 {
-                    rows.AddRange(RowsForHost(host, context));
+                    rows.AddRange(RowsForHost(host, connect, context));
                 }
             }
         }
@@ -127,24 +203,29 @@ public static class CommandEngine
 
     /// <summary>
     /// ホスト名から打ち始めたときに並べる操作。いちばん上は、何度押しても困らない「接続 (切り替え)」にする。
+    /// /admin を付けたときは、接続だけ。
     /// </summary>
-    private static IEnumerable<CommandRow> RowsForHost(Candidate host, CommandContext context)
+    private static IEnumerable<CommandRow> RowsForHost(Candidate host, Verb connect, CommandContext context)
     {
+        yield return Prefixed(connect, host);
+        if (connect.Admin)
+        {
+            yield break;
+        }
+
         var tabs = context.Sessions.Where(s => s.Target.HostId == host.Host.Host.Id).ToList();
-        yield return Prefixed(CommandKind.Connect, host);
         foreach (var verb in Verbs.Where(v => v.Kind is CommandKind.PopOut or CommandKind.PopIn or CommandKind.Disconnect or CommandKind.SignOut).OrderBy(v => v.Kind is CommandKind.PopOut or CommandKind.PopIn ? 0 : 1))
         {
             foreach (var tab in tabs.Where(t => InPool(verb.Kind, t) && BlockedReason(verb.Kind, t) is null))
             {
-                yield return Prefixed(verb.Kind, new Candidate(host.Host, tab.Target, tab));
+                yield return Prefixed(verb, new Candidate(host.Host, tab.Target, tab));
             }
         }
 
-        CommandRow Prefixed(CommandKind kind, Candidate candidate)
+        CommandRow Prefixed(Verb verb, Candidate candidate)
         {
-            var verb = Verbs.First(v => v.Kind == kind);
             var row = HostRow(verb, candidate, context, withUser: false, verb.Name + " ");
-            return row with { Text = $"{verb.Name} {row.Text}" };
+            return row with { Text = $"{verb.Name} {row.Text}{verb.Suffix}" };
         }
     }
 
@@ -168,7 +249,7 @@ public static class CommandEngine
                 : "接続しています";
             rows.Add(new CommandRow
             {
-                Text = TitleOf(host.Host, tab.Target),
+                Text = TitleOf(host.Host, tab.Target, tab.Admin),
                 User = host.Host.UserName.Length > 0 ? host.Host.UserName : null,
                 Note = $"{since}・{(tab.Detached ? "別のウィンドウ" : "メイン")}",
                 Footer = "Enter で切り替え　右クリックで切断など　Esc 閉じる",
@@ -301,20 +382,20 @@ public static class CommandEngine
                 Note = stays ? row.Note + "・そのまま" : row.Disabled ? "サインアウトできません" : row.Note,
                 Footer = "",
                 Action = null,
-                Fill = text,
+                Fill = text.TrimEnd() + verb.Suffix,
             });
         }
 
         var ready = problem is null && targets.Count > 0;
-        return new CommandView(rows, problem ?? MultiFooter(verb.Kind, targets.Count, rows, context))
+        return new CommandView(rows, problem ?? MultiFooter(verb, targets.Count, rows, context))
         {
             Multi = true,
-            Action = ready ? new CommandAction(verb.Kind, targets) : null,
-            Fill = fill,
+            Action = ready ? new CommandAction(verb.Kind, targets, verb.Admin) : null,
+            Fill = fill is null ? null : fill + verb.Suffix,
         };
     }
 
-    private static string MultiFooter(CommandKind kind, int count, List<CommandRow> rows, CommandContext context)
+    private static string MultiFooter(Verb verb, int count, List<CommandRow> rows, CommandContext context)
     {
         if (rows.Count == 0)
         {
@@ -323,14 +404,16 @@ public static class CommandEngine
 
         if (count == 0)
         {
-            return kind == CommandKind.Connect && rows.All(r => r.Note.EndsWith("そのまま", StringComparison.Ordinal))
+            return verb.Admin && rows.Any(r => r.Disabled) ? PlainActive
+                : verb.Kind == CommandKind.Connect && rows.All(r => r.Note.EndsWith("そのまま", StringComparison.Ordinal))
                 ? "全部つないであります"
                 : "対象がありません";
         }
 
         var hello = context.HelloSkipMinutes > 0 && count > 1 ? "多くて 1 回" : $"{count} 回";
-        return "Enter で " + kind switch
+        return "Enter で " + verb.Kind switch
         {
+            CommandKind.Connect when verb.Admin => $"{count} 台の管理用セッションに接続 (Windows Hello は{hello})",
             CommandKind.Connect => $"{count} 台に順番に接続 (Windows Hello は{hello})",
             CommandKind.Disconnect => $"{count} 件を切断",
             CommandKind.SignOut => $"{count} 件のサインアウトを確かめる",
@@ -353,24 +436,28 @@ public static class CommandEngine
     {
         var host = c.Host.Host;
         var showUser = (withUser || IsTwin(host, context)) && host.UserName.Length > 0;
-        var blocked = c.Session is { } session ? BlockedReason(verb.Kind, session) : null;
         var active = c.Session is { Active: true };
+        var blocked = c.Session is not { } session ? null
+            : verb.Admin && active && !session.Admin ? PlainActive
+            : BlockedReason(verb.Kind, session);
         var state = verb.Kind == CommandKind.Connect
-            ? active ? "・接続中" : ""
+            ? active ? (c.Session is { Admin: true } ? "・管理用セッションで接続中" : "・接続中")
+                : verb.Admin ? "・管理用セッション" : ""
             : c.Session is { Detached: true } ? "・別のウィンドウ" : "";
         return new CommandRow
         {
-            Text = TitleOf(host, c.Target),
+            Text = TitleOf(host, c.Target, verb.Kind != CommandKind.Connect && c.Session is { Admin: true }),
             User = showUser ? host.UserName : null,
             Note = (c.Host.Group ?? "グループなし") + state,
             Host = host,
             Target = c.Target,
-            Fill = prefix + CommandText.Quote(host.Title) + (showUser ? " " + CommandText.Quote(host.UserName) : ""),
+            Fill = prefix + CommandText.Quote(host.Title) + (showUser ? " " + CommandText.Quote(host.UserName) : "") + verb.Suffix,
             Disabled = blocked is not null,
-            Action = blocked is null ? new CommandAction(verb.Kind, [c.Target]) : null,
+            Action = blocked is null ? new CommandAction(verb.Kind, [c.Target], verb.Admin) : null,
             Footer = blocked ?? "Enter で " + verb.Kind switch
             {
-                CommandKind.Connect => active ? "そのタブに切り替え" : "Windows Hello を通して接続",
+                CommandKind.Connect => active ? "そのタブに切り替え"
+                    : verb.Admin ? "Windows Hello を通して、管理用セッションで接続" : "Windows Hello を通して接続",
                 CommandKind.Disconnect => "切断",
                 CommandKind.SignOut => "サインアウトを確かめる",
                 CommandKind.PopOut => "別のウィンドウに出す",
@@ -379,7 +466,8 @@ public static class CommandEngine
         };
     }
 
-    private static string TitleOf(HostEntry host, CommandTarget target) => target.AppOnly ? $"{host.Title} (アプリ)" : host.Title;
+    private static string TitleOf(HostEntry host, CommandTarget target, bool admin) =>
+        target.AppOnly ? $"{host.Title} (アプリ)" : admin ? $"{host.Title} (管理用)" : host.Title;
 
     private static List<Candidate> Desktops(CommandContext context) =>
         context.Hosts.Select(h =>
@@ -513,7 +601,12 @@ public static class CommandEngine
         return result;
     }
 
-    private sealed record Verb(CommandKind Kind, string Name, string Description);
+    /// <param name="Admin">/admin を付けた接続。</param>
+    private sealed record Verb(CommandKind Kind, string Name, string Description, bool Admin = false)
+    {
+        /// <summary>補った文字の後ろに付け直すもの。</summary>
+        public string Suffix => Admin ? " " + AdminSwitch : "";
+    }
 
     /// <summary>コマンドの相手の候補。接続では、つながっていなければ Session は null。</summary>
     private sealed record Candidate(CommandHost Host, CommandTarget Target, CommandSession? Session);
