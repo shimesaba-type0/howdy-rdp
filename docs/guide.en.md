@@ -131,7 +131,7 @@ The menu is the same in the host list and in the tree on the left of the session
 | Item | What it does |
 | --- | --- |
 | 「接続」 (Connect) | Connects. It becomes 「このタブに切り替え」 (Switch to this tab) while connected, and 「デスクトップで接続」 (Connect to the desktop) while connected app-only |
-| 「管理用セッションで接続」 (Connect to the admin session) | Connects to a shared Remote Desktop server in order to administer it (same as `mstsc /admin`). You do not need it for everyday use. See [Admin sessions](#admin-sessions) |
+| 「管理用セッションで接続」 (Connect to the admin session, from 1.2.0) | Connects to a shared Remote Desktop server in order to administer it (same as `mstsc /admin`). You do not need it for everyday use. See [Admin sessions](#admin-sessions) |
 | 「アプリだけ接続」 (App-only) | Shown only for hosts with registered apps |
 | 「切断」 (Disconnect) | Available while connected. Asks first, then disconnects and closes the tab. Apps stay open on the remote PC. If both the desktop and an app-only connection are open, you choose which one |
 | 「サインアウト…」 (Sign out) | Available for app-only connections. Asks first, then signs out on the remote PC, closing every open app there. It is not available for desktop connections; sign out from the remote Start menu instead |
@@ -253,7 +253,7 @@ An admin session connects you to a shared Remote Desktop server (an RD Session H
 
 - **How to connect:** right-click the host and choose 「管理用セッションで接続」 (Connect to the admin session), or type `connect web01 /admin` in the [command box](#the-command-box). Windows Hello is checked as usual.
 - **What changes on a shared server:** no Remote Desktop client access license (CAL) is used. You are not redirected to another server, so you reach the one you named. The time zone and Plug and Play devices are not passed on.
-- **Who can use it:** administrators of the remote server. It does not give administrator rights to a user who does not have them.
+- **Who can use it:** on a shared server, only its administrators. It does not give administrator rights to a user who does not have them.
 - **Other remote PCs:** on a Windows Server without the RD Session Host role, it makes no difference. Windows 11 and other client versions do not have this role, so you do not need it there.
 - **How to tell:** the tab name ends with 「(管理用)」 (admin), and the [connection log](#connection-log-and-log-viewer) says 「管理用セッション」 (admin session) in the message.
 - **Reconnecting:** 「再接続」 (Reconnect) on the tab keeps the admin session. Double-clicking the host or choosing 「接続」 (Connect) makes an ordinary connection.

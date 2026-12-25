@@ -349,6 +349,7 @@ public class CommandEngineTests
         Assert.Empty(View("disconnect web01 /a").Rows);
         Assert.Empty(View("list session /admin").Rows);
         Assert.Empty(View("connect web01 /other").Rows);
+        Assert.Empty(View("connect nothing /a").Rows);
         Assert.Empty(View("connect web01 \"/admin\"").Rows);
     }
 

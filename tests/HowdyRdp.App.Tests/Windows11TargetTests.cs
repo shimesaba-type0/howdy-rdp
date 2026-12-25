@@ -70,7 +70,7 @@ public class Windows11TargetTests
         RemoteSide.SignOut(host.UserName);
     }
 
-    /// <summary>Windows 11 には管理用セッションの区別がない。付けても、ふつうにつながる。</summary>
+    /// <summary>Windows 11 には管理用セッションの区別がない。付けても、(管理者でないユーザーでも) ふつうにつながる。</summary>
     [Windows11Fact]
     public void AdminSession_ConnectsAsUsual()
     {

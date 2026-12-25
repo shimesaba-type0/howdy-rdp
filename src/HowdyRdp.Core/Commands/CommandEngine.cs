@@ -42,7 +42,7 @@ public static class CommandEngine
         if (rest is null)
         {
             var view = Evaluate(text, Verbs[0], context, excluded);
-            return view.Rows.Count == 0 && AdminRow(text) is { } row ? new CommandView([row], "") : view;
+            return view.Rows.Count == 0 && AdminRow(text, context) is { } row ? new CommandView([row], "") : view;
         }
 
         if (FirstWord(Split(rest)) is { } first && IsCommand(first))
@@ -76,13 +76,14 @@ public static class CommandEngine
     }
 
     /// <summary>「connect web01 /a」のような打ちかけに出す、/admin を補う行。</summary>
-    private static CommandRow? AdminRow(string text)
+    private static CommandRow? AdminRow(string text, CommandContext context)
     {
         var tokens = Split(text);
         return tokens.Count > 1
             && tokens[^1].Switch is { } typed
             && AdminSwitch.StartsWith(typed, StringComparison.OrdinalIgnoreCase)
             && !(FirstWord(tokens) is { } first && IsCommand(first) && !Same(first, ConnectAdmin.Name))
+            && Evaluate(text[..tokens[^1].Start], ConnectAdmin, context, excluded: null).Rows.Count > 0 // ホストが当たらないなら、補っても進めない
             ? new CommandRow
             {
                 Text = AdminSwitch,
