@@ -90,7 +90,7 @@ await Section("2. 関連付けと、取り出しの確認画面", async () =>
     var (after, again) = await AskWithDialog(k, c, "rdp://web01.example.com", "Allow Selected", remember: false, wait: 6);
     Console.WriteLine($"  そのあと: 画面が出た={again} {Short(after)}");
     Check("記憶したら、もう聞かれない", !again && Short(after).Contains("pw-web01"));
-    var (byUuid, uuidAsked) = await AskWithDialog(k, c, "keepassxc://by-uuid/" + UuidOf("no-url"), "Allow Selected", remember: false, dump: true);
+    var (byUuid, uuidAsked) = await AskWithDialog(k, c, "keepassxc://by-uuid/" + UuidOf("db-2"), "Allow Selected", remember: false, dump: true);
     Console.WriteLine($"  名指し (by-uuid): 画面が出た={uuidAsked} {Short(byUuid)}");
     await Task.Delay(3000);
 });
@@ -123,7 +123,7 @@ await Section("4. URL の当たり方 (確認画面を出さない設定で)", a
         "rdp://192.0.2.11", "rdp://192.0.2.11:3390", "rdp://web02.example.net", "rdp://web03.example.net", "rdp://srv_04", "rdp://[2001:db8::5]",
         "rdp://db01.corp.local", "rdp://web05.example.org", "rdp://web06.example.edu", "rdp://sym.example.info", "rdp://app.example.biz", "rdp://myapp.example.biz",
         "rdp://old.example.org", "rdp://ref.example.org", "rdp://slash.example.org",
-        "keepassxc://by-uuid/" + UuidOf("no-url"), "keepassxc://by-uuid/" + UuidOf("db-2"), "keepassxc://by-uuid/" + UuidOf("old"),
+        "keepassxc://by-uuid/" + UuidOf("db-2"), "keepassxc://by-uuid/" + UuidOf("old"),
         "keepassxc://by-uuid/00000000000000000000000000000000",
     })
     {
@@ -140,6 +140,23 @@ await Section("4. URL の当たり方 (確認画面を出さない設定で)", a
     Console.WriteLine($"  ロックさせたあと: {(await c.SendAsync(Logins("rdp://server01"))).ToJsonString()}");
 });
 
+await Section("4b. URL のないエントリを名指し", async () =>
+{
+    using var k = await StartAsync("nourl", "assoc.kdbx", always: true);
+    using var c = await Client.ConnectAsync(PipeName());
+    await c.HandshakeAsync();
+    await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey });
+    try
+    {
+        Console.WriteLine($"  {Short(await c.SendAsync(Logins("keepassxc://by-uuid/" + UuidOf("no-url"))))}");
+    }
+    catch (EndOfStreamException)
+    {
+        var exited = k.Process.WaitForExit(5000);
+        Console.WriteLine($"  つながりが切れた。KeePassXC が終わった={exited} コード={(exited ? k.Process.ExitCode.ToString("X8") : "-")}");
+    }
+});
+
 await Section("5. ロック中", async () =>
 {
     using var k = await StartAsync("locked", "assoc.kdbx", always: true, unlocked: false);
@@ -150,10 +167,10 @@ await Section("5. ロック中", async () =>
     Console.WriteLine($"  解除を求めて聞く: {(await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey }, triggerUnlock: true)).ToJsonString()}");
     await Task.Delay(2000);
     Console.WriteLine($"  窓の数 {windows} → {Screen.Windows(k.Process).Length}");
-    var w = await Screen.WaitForAsync(k.Process, "Unlock", 10, deep: true) ?? throw new InvalidOperationException("解除の画面が出ません");
+    var w = await Screen.WaitForAsync(k.Process, "Unlock", 10) ?? throw new InvalidOperationException("解除の画面が出ません");
     Screen.Dump(w, 40);
-    Screen.Type(Screen.Find(w, ControlType.Edit, null, deep: true)!, Master);
-    Screen.Press(Screen.Find(w, ControlType.Button, "Unlock", deep: true)!);
+    Screen.Type(Screen.Find(w, ControlType.Edit, null)!, Master);
+    Screen.Press(Screen.Find(w, ControlType.Button, "Unlock")!);
     var signal = await c.WaitSignalAsync("database-unlocked", 20);
     Console.WriteLine($"  解除の知らせが届いた: {signal}");
     await c.SendAsync(new JsonObject { ["action"] = "test-associate", ["id"] = id, ["key"] = idKey });

@@ -11,9 +11,9 @@ internal static class Screen
 
     /// <summary>
     /// この名前のボタンを持つ窓が出るのを待つ。確認画面の表の中まで探すと UI オートメーションが戻らないので、
-    /// ふつうは窓のすぐ下だけを見る (deep なら中まで)。
+    /// 表の中には入らない。
     /// </summary>
-    public static async Task<AutomationElement?> WaitForAsync(Process p, string button, int seconds, bool deep = false, Task? orUntil = null)
+    public static async Task<AutomationElement?> WaitForAsync(Process p, string button, int seconds, Task? orUntil = null)
     {
         var until = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < until && orUntil?.IsCompleted != true)
@@ -22,7 +22,7 @@ internal static class Screen
             {
                 try
                 {
-                    if (Find(w, ControlType.Button, button, deep) is not null)
+                    if (Find(w, ControlType.Button, button) is not null)
                     {
                         return w;
                     }
@@ -42,9 +42,25 @@ internal static class Screen
     public static IEnumerable<AutomationElement> Dialogs(Process p) =>
         Windows(p).SelectMany(w => w.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window)).Cast<AutomationElement>().Append(w));
 
-    public static AutomationElement? Find(AutomationElement root, ControlType type, string? name, bool deep = false) =>
-        root.FindAll(deep ? TreeScope.Descendants : TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>()
-            .FirstOrDefault(e => !e.Current.IsOffscreen && (name is null || e.Current.Name.Replace("&", "") == name));
+    public static AutomationElement? Find(AutomationElement root, ControlType type, string? name) =>
+        Walk(root).FirstOrDefault(e => e.Current.ControlType == type && !e.Current.IsOffscreen && (name is null || e.Current.Name.Replace("&", "") == name));
+
+    /// <summary>中の部品を順にたどる。表・ツリー・ほかの窓の中には入らない (確認画面の表に入ると戻らない)。</summary>
+    private static IEnumerable<AutomationElement> Walk(AutomationElement root, int depth = 0)
+    {
+        foreach (var e in root.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>())
+        {
+            yield return e;
+            var type = e.Current.ControlType;
+            if (depth < 12 && type != ControlType.Window && type != ControlType.Table && type != ControlType.DataGrid && type != ControlType.Tree && type != ControlType.List)
+            {
+                foreach (var inner in Walk(e, depth + 1))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
 
     public static void Press(AutomationElement e) => ((InvokePattern)e.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 
@@ -54,7 +70,7 @@ internal static class Screen
 
     public static void Dump(AutomationElement root, int max = 40)
     {
-        foreach (var e in root.FindAll(TreeScope.Element | TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Where(e => !e.Current.IsOffscreen && e.Current.Name.Length > 0).Take(max))
+        foreach (var e in Walk(root).Prepend(root).Where(e => !e.Current.IsOffscreen && e.Current.Name.Length > 0).Take(max))
         {
             Console.WriteLine($"      [{e.Current.ControlType.ProgrammaticName.Replace("ControlType.", "")}] {e.Current.Name.ReplaceLineEndings(" / ")}{(e.Current.IsEnabled ? "" : " (押せない)")}");
         }
