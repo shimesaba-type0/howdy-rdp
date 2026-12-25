@@ -182,6 +182,9 @@ public class SessionWindowTests
                 // パスワード違いのときに、Windows の資格情報の画面 (Hello を通らない) を出さない。NLA を使い、確かめられない相手は警告する
                 Assert.True(Flag(rdp, "AdvancedSettings9", "EnableCredSspSupport"));
                 Assert.Equal(2, Number(rdp, "AdvancedSettings9", "AuthenticationLevel"));
+
+                // 管理用セッションは、頼んだときだけ
+                Assert.False(Flag(rdp, "AdvancedSettings9", "ConnectToAdministerServer"));
             }
         }, repo =>
         {
@@ -208,7 +211,7 @@ public class SessionWindowTests
 
     private static int Number(object target, params string[] path) => Convert.ToInt32(Read(target, path), System.Globalization.CultureInfo.InvariantCulture);
 
-    private static bool Flag(object target, params string[] path) => Read(target, path) is bool flag ? flag : Number(target, path) != 0;
+    internal static bool Flag(object target, params string[] path) => Read(target, path) is bool flag ? flag : Number(target, path) != 0;
 
     [RdpFact]
     public void DetachingAndResizing_KeepTheConnection_AndKeysReachTheTarget()
@@ -368,6 +371,63 @@ public class SessionWindowTests
                 events);
         }, hosts => hosts.Upsert(host));
         RemoteSide.SignOut(host.UserName);
+    }
+
+    /// <summary>
+    /// 右クリックから管理用セッションでつなぐ。タブの「再接続」では管理用のまま、ふつうにつなぎ直すとふつうの接続に戻る。
+    /// 接続先は共用サーバー (RD セッション ホスト) ではないので、ライセンスや振り分けの扱いが変わるところは見ていない。
+    /// </summary>
+    [RdpFact]
+    public void AdminSession_StaysOnReconnect_AndAnOrdinaryConnectGoesBack()
+    {
+        var host = Target.Host(1);
+        RemoteSide.SignOut(host.UserName);
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            var tree = new TreeDriver(await app.OpenEmptyAsync());
+            await tree.RightClickAsync(host);
+            await Task.Delay(500);
+            Desktop.Shot("右クリック-つながっていないとき");
+            await DesktopConnectionTests.ChooseAsync(HostMenuState.AdminText);
+            var session = await app.ConnectedAsync(host);
+            AssertAdmin(session, true, $"{host.Title} (管理用)");
+            Desktop.Shot("管理用セッション");
+
+            // つながっている間は選べない
+            await tree.RightClickAsync(host);
+            await Howdy.Until(() => AppOnlyConnectionTests.OpenMenu(HostMenuState.AdminText) is not null, "メニューが出た状態");
+            Assert.False(AppOnlyConnectionTests.OpenMenu(HostMenuState.AdminText)!.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == HostMenuState.AdminText).Enabled);
+            await Keyboard.PressAsync(Keys.Escape);
+
+            await SignOutAsync(session);
+            Assert.Equal($"{host.Title} (管理用) (切断)", Assert.IsType<TabPage>(session.Parent).Text);
+            await ReconnectAsync(session);
+            Assert.Same(session, await app.ConnectedAsync(host));
+            AssertAdmin(session, true, $"{host.Title} (管理用)");
+
+            await SignOutAsync(session);
+            await tree.DoubleClickAsync(host);
+            Assert.Same(session, await app.ConnectedAsync(host));
+            AssertAdmin(session, false, host.Title);
+
+            var starts = ConnectionLogQuery.ReadDirectory(dir.Paths.LogsDirectory, out _).Select(r => r.Entry).Where(e => e.Event == ConnectionEvents.Connecting);
+            Assert.Equal(["管理用セッション", "管理用セッション", null], starts.Select(e => e.Message));
+        }, hosts => hosts.Upsert(host), new Dictionary<Guid, string> { [host.Id] = Target.Password });
+        RemoteSide.SignOut(host.UserName);
+
+        async Task SignOutAsync(RdpSessionControl session)
+        {
+            RemoteSide.SignOut(host.UserName);
+            await Howdy.Until(() => session is { IsConnected: false, IsActive: false } && session.Get<Button>("_reconnectButton").Visible, "切断の画面が出た状態", 30);
+        }
+
+        static void AssertAdmin(RdpSessionControl session, bool admin, string tab)
+        {
+            Assert.Equal(admin, session.IsAdmin);
+            Assert.Equal(admin, Flag(session.Get<object>("_rdp"), "AdvancedSettings9", "ConnectToAdministerServer"));
+            Assert.Equal(tab, Assert.IsType<TabPage>(session.Parent).Text);
+        }
     }
 
     /// <summary>タブの「再接続」を押して、新しい接続が始まるのを待つ。</summary>

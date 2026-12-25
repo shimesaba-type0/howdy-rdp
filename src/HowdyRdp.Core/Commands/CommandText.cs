@@ -11,12 +11,17 @@ internal sealed record CommandPart(string Text, bool Quoted)
 /// <summary>空白で区切った 1 語。</summary>
 /// <param name="Parts">カンマで区切った中身 (1 つ以上)。</param>
 /// <param name="LastPartStart">最後の区切りの始まりの位置 (補うときに、その前を残すため)。</param>
-internal sealed record CommandToken(IReadOnlyList<CommandPart> Parts, int LastPartStart)
+/// <param name="Start">この語の始まりの位置。</param>
+/// <param name="End">この語の終わり (次の文字) の位置。</param>
+internal sealed record CommandToken(IReadOnlyList<CommandPart> Parts, int LastPartStart, int Start, int End)
 {
     public bool IsEmpty => Parts is [{ Text.Length: 0 }];
 
     /// <summary>複数のホストを選ぶ書き方か (カンマか、* ?)。</summary>
     public bool IsMulti => Parts.Count > 1 || Parts.Any(p => p.IsWildcard);
+
+    /// <summary>/admin のように / で始まる語なら、その文字 (全角の / も半角にする)。引用符で囲んだものは、ただの名前なので null。</summary>
+    public string? Switch => Parts is [{ Quoted: false, Text: ['/' or '／', ..] } part] ? "/" + part.Text[1..] : null;
 }
 
 /// <summary>
@@ -43,7 +48,7 @@ internal static class CommandText
             {
                 if (tokens.Count == 0 || char.IsWhiteSpace(text[^1]))
                 {
-                    tokens.Add(new CommandToken([new CommandPart("", false)], text.Length));
+                    tokens.Add(new CommandToken([new CommandPart("", false)], text.Length, text.Length, text.Length));
                 }
 
                 return tokens;
@@ -57,9 +62,9 @@ internal static class CommandText
         }
     }
 
-    /// <summary>名前を、1 語として打てる形にする (空白や記号があれば囲む。中の " は 2 つ重ねる)。</summary>
+    /// <summary>名前を、1 語として打てる形にする (空白や記号があるか、/ で始まれば囲む。中の " は 2 つ重ねる)。</summary>
     public static string Quote(string name) =>
-        name.Length == 0 || name.Any(c => char.IsWhiteSpace(c) || IsComma(c) || Narrow(c) is '*' or '?' or '"')
+        name.Length == 0 || name[0] is '/' or '／' || name.Any(c => char.IsWhiteSpace(c) || IsComma(c) || Narrow(c) is '*' or '?' or '"')
             ? $"\"{name.Replace("\"", "\"\"", StringComparison.Ordinal)}\""
             : name;
 
@@ -69,6 +74,7 @@ internal static class CommandText
         var current = new StringBuilder();
         var quoted = false;
         var inQuote = false;
+        var start = i;
         var partStart = i;
         for (; i < text.Length; i++)
         {
@@ -124,7 +130,7 @@ internal static class CommandText
         }
 
         parts.Add(new CommandPart(current.ToString(), quoted));
-        return new CommandToken(parts, partStart);
+        return new CommandToken(parts, partStart, start, i);
     }
 
     private static bool IsComma(char c) => c is ',' or '，' or '、';

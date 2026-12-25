@@ -281,13 +281,136 @@ public class CommandEngineTests
         Assert.Equal("connect \"検証用 PC\"", row.Fill);
     }
 
+    /// <summary>/admin は、コマンドかホストの後ならどこに打っても同じ。補うと後ろに付く。</summary>
+    [Theory]
+    [InlineData("connect web01 /admin")]
+    [InlineData("connect web01 /ADMIN ")]
+    [InlineData("connect /admin web01")]
+    [InlineData("connect web01 admin /admin")]
+    [InlineData("connect web01 /admin admin")]
+    [InlineData("connect　web01　／admin")]
+    [InlineData("web01 /admin")]
+    public void Admin_ConnectsToTheAdminSession(string text)
+    {
+        var row = View(text).Rows[0];
+        Assert.Equal(CommandKind.Connect, row.Action!.Kind);
+        Assert.True(row.Action.Admin);
+        Assert.Equal(Id("web01"), Assert.Single(row.Action.Targets).HostId);
+        Assert.StartsWith("connect web01", row.Fill);
+        Assert.EndsWith(" /admin", row.Fill);
+        Assert.Contains("管理用セッション", row.Footer);
+        Assert.Contains("管理用セッション", row.Note);
+    }
+
+    [Fact]
+    public void WithoutAdmin_IsAnOrdinaryConnection()
+    {
+        Assert.False(View("connect web01").Rows[0].Action!.Admin);
+        Assert.False(View("connect branch-*").Action!.Admin);
+    }
+
+    /// <summary>打ちかけのホスト名を補っても、/admin は残る。</summary>
+    [Fact]
+    public void Admin_StaysWhenTheNameIsCompleted()
+    {
+        Assert.Equal("connect branch-fs /admin", View("connect branch /admin").Rows[0].Fill);
+        Assert.Equal(@"connect dc01 EXAMPLE\backup /admin", Assert.Single(View("connect dc01 back /admin").Rows).Fill);
+        Assert.Equal("connect web01,branch-fs /admin", View("connect web01,branch-f /admin").Fill);
+        Assert.Equal(6, View("connect /admin").Rows.Count);
+        Assert.Equal("connect branch-* /admin", Assert.Single(View("branch-* /admin").Rows).Fill);
+
+        Add("検証用 PC", "test", null);
+        Assert.Equal("connect \"検証用 PC\" /admin", Assert.Single(View("connect 検証用 PC /admin").Rows).Fill);
+    }
+
+    [Theory]
+    [InlineData("connect web01 /", "connect web01 /admin")]
+    [InlineData("connect web01 /AD", "connect web01 /admin")]
+    [InlineData("connect web01,dc01 /a", "connect web01,dc01 /admin")]
+    [InlineData("connect /adm", "connect /admin")]
+    [InlineData("web01 /a", "web01 /admin")]
+    public void Admin_IsCompleted(string text, string fill)
+    {
+        var view = View(text);
+        var row = Assert.Single(view.Rows);
+        Assert.False(view.Multi);
+        Assert.Equal("/admin", row.Text);
+        Assert.Equal(fill, row.Fill);
+        Assert.Null(row.Action);
+    }
+
+    [Fact]
+    public void Admin_IsOnlyForConnect()
+    {
+        Open("web01");
+        var view = View("disconnect web01 /admin");
+        Assert.Empty(view.Rows);
+        Assert.Contains("connect だけ", view.Footer);
+        Assert.Empty(View("disconnect web01 /a").Rows);
+        Assert.Empty(View("list session /admin").Rows);
+        Assert.Empty(View("connect web01 /other").Rows);
+        Assert.Empty(View("connect web01 \"/admin\"").Rows);
+    }
+
+    [Fact]
+    public void Admin_Multi()
+    {
+        var view = View("connect branch-* /admin");
+        Assert.True(view.Action!.Admin);
+        Assert.Equal([Id("branch-fs"), Id("branch-pc")], view.Action.Targets.Select(t => t.HostId));
+        Assert.StartsWith("Enter で 2 台の管理用セッションに接続", view.Footer);
+
+        // ふつうにつながっているホストは、つなぎ替えない
+        Open("branch-fs");
+        view = View("connect branch-* /admin");
+        Assert.Equal([Id("branch-pc")], view.Action!.Targets.Select(t => t.HostId));
+        Open("branch-pc", admin: true);
+        view = View("connect branch-* /admin");
+        Assert.Null(view.Action);
+        Assert.Contains("切断してから", view.Footer);
+    }
+
+    /// <summary>ふつうの接続でつながっているときは、黙ってそのタブに切り替えず、わけを出す。</summary>
+    [Fact]
+    public void Admin_WhileConnected()
+    {
+        Open("web01");
+        var row = View("connect web01 /admin").Rows[0];
+        Assert.True(row.Disabled);
+        Assert.Null(row.Action);
+        Assert.Contains("切断してから", row.Footer);
+
+        Open("branch-pc", admin: true);
+        row = Assert.Single(View("connect branch-pc /admin").Rows);
+        Assert.Equal("Enter で そのタブに切り替え", row.Footer);
+        Assert.EndsWith("管理用セッションで接続中", row.Note);
+        Assert.False(row.Disabled);
+        Assert.Equal("Enter で そのタブに切り替え", Assert.Single(View("connect branch-pc").Rows).Footer);
+        Assert.Contains("branch-pc (管理用)", Texts("list session"));
+        Assert.Contains("branch-pc (管理用)", Texts("disconnect "));
+
+        // 切断したまま開いているタブなら、つなぎ直せる
+        Open("branch-fs", active: false);
+        Assert.True(Assert.Single(View("connect branch-fs /admin").Rows).Action!.Admin);
+    }
+
+    /// <summary>/ で始まる名前のホストも、囲めば選べる。</summary>
+    [Fact]
+    public void NameThatLooksLikeASwitch()
+    {
+        Add("/admin", "test", null);
+        var row = Assert.Single(View("connect /adm").Rows);
+        Assert.Equal("connect \"/admin\"", row.Fill);
+        Assert.Equal(Id("/admin"), Assert.Single(Assert.Single(View(row.Fill).Rows).Action!.Targets).HostId);
+    }
+
     private void Add(string name, string user, string? group, string address = "host.example") =>
         _hosts.Add(new CommandHost(new HostEntry { DisplayName = name, HostName = address, UserName = user }, group));
 
     private Guid Id(string name) => _hosts.First(h => h.Host.Title == name).Host.Id;
 
-    private void Open(string name, bool appOnly = false, bool active = true, bool signedIn = true, bool detached = false, bool canPopOut = false) =>
-        _sessions.Add(new CommandSession(new CommandTarget(Id(name), appOnly), _hosts.First(h => h.Host.Title == name).Host, active, signedIn, detached, canPopOut, DateTimeOffset.Now));
+    private void Open(string name, bool appOnly = false, bool active = true, bool signedIn = true, bool detached = false, bool canPopOut = false, bool admin = false) =>
+        _sessions.Add(new CommandSession(new CommandTarget(Id(name), appOnly), _hosts.First(h => h.Host.Title == name).Host, active, signedIn, detached, canPopOut, DateTimeOffset.Now, admin));
 
     private CommandContext Context() => new(_hosts, _sessions, _helloSkip);
 

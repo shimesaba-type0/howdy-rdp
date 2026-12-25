@@ -53,7 +53,7 @@ Tera Term と同じく、`%` で始まる記号は日時、`&` で始まる記�
 | `reason` | RDP コントロールの切断理由のコード。`app_failed` の行では、アプリを開けなかった理由のコード (3: 接続先が受け付けなかった、5: ファイルが見つからない など) |
 | `extendedReason` | RDP コントロールの拡張理由コード (`ExtendedDisconnectReason`)。0 (理由なし) のときは書かない |
 | `logonFailure` | ログオンの失敗の種類 (`WrongCredentials`: パスワードかユーザー名が違う、`LockedOut`: ロック、`PasswordExpired`: 期限切れか変更が必要、`AccountUnusable`: 無効など)。ログオンの失敗でなければ書かない |
-| `message` | 画面に出した説明。アプリだけ接続の `connecting` の行は「アプリだけ接続」、`app_started` / `app_failed` の行は「アプリ: 名前」(パスは書かない) |
+| `message` | 画面に出した説明。アプリだけ接続の `connecting` の行は「アプリだけ接続」、管理用セッションなら「管理用セッション」、`app_started` / `app_failed` の行は「アプリ: 名前」(パスは書かない) |
 | `durationSeconds` | ログオンしてから切断・終了するまでの秒数 |
 | `appVersion` | howdy-rdp のバージョンとビルドしたコミット (`1.0.2+コミット`、開発中のビルドは `1.1.0-dev.90+コミット`) |
 

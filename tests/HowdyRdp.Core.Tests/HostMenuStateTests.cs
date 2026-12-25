@@ -28,6 +28,20 @@ public class HostMenuStateTests
         Assert.Contains("スタート メニュー", state.SignOutNote);
     }
 
+    /// <summary>つながっている接続を、途中で管理用セッションに変えることはできない。</summary>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    public void AdminSession_NeedsNoDesktopConnection(bool desktop, bool app, bool can)
+    {
+        var state = new HostMenuState(desktop, app, AppSignedIn: app);
+
+        Assert.Equal(can, state.CanConnectAdmin);
+        Assert.Contains(can ? "接続先の管理者だけ" : "切断してから", state.AdminNote);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

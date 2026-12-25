@@ -97,6 +97,32 @@ public class CommandBarTests
         }, Seed, new Dictionary<Guid, string> { [_jump.Id] = "not-used" });
     }
 
+    /// <summary>/admin を付けると、管理用セッションでつなぐ設定が RDP コントロールに渡る。</summary>
+    [UiFact]
+    public void TypingAdmin_ConnectsToTheAdminSession()
+    {
+        using var silent = new SilentServer();
+        _jump.HostName = "127.0.0.3";
+        _jump.Port = silent.Port;
+        using var dir = new TempDir();
+        Howdy.Run(dir, async app =>
+        {
+            await app.ClickToolAsync("コマンド");
+            var bar = await app.CommandBarAsync();
+            await Keyboard.TypeAsync("connect jump01 /");
+            Desktop.Shot("コマンド-admin を補う");
+            await Keyboard.PressAsync(Keys.Tab);
+            Assert.Equal("connect jump01 /admin", bar.Get<TextBox>("_input").Text);
+            Desktop.Shot("コマンド-admin");
+            await Keyboard.PressAsync(Keys.Enter);
+            await Howdy.Until(() => app.SessionOf(_jump) is { IsActive: true }, "jump01 への接続を始めた状態");
+            var session = app.SessionOf(_jump)!;
+            Assert.True(session.IsAdmin);
+            Assert.True(SessionWindowTests.Flag(session.Get<object>("_rdp"), "AdvancedSettings9", "ConnectToAdministerServer"));
+            Assert.Equal("jump01 (管理用)", Assert.IsType<TabPage>(session.Parent).Text);
+        }, Seed, new Dictionary<Guid, string> { [_jump.Id] = "not-used" });
+    }
+
     [UiFact]
     public void Wildcard_ListsTargets_AndDeleteLeavesOneOut()
     {
