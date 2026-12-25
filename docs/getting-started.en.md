@@ -57,7 +57,7 @@ Press 「＋ 追加」 (Add) to open 「ホストの追加」 (Add host). Fill i
 | ④ パスワード (Password) | The password for that PC. If you leave it empty, you are asked when you connect |
 | ⑤ 保存 (Save) | Windows Hello asks for you, then the password is encrypted and stored |
 
-The first time you store a password, Windows Hello asks twice, because a key for this PC is created.
+The first time you store a password, a message first explains that a key for this PC will be created. Press 「OK」 and Windows Hello asks twice. If you press 「キャンセル」 (Cancel), the host is added but its password is not stored.
 
 > [!IMPORTANT]
 > Only this PC can take out a stored password. Always keep the original passwords in another password manager as well.
@@ -98,7 +98,7 @@ Use any of these. Each one asks before it disconnects.
 
 ![The right-click menu of a host. 「切断」 can be chosen for a connected host](images/host-menu.svg)
 
-Apps stay open on the remote PC after you disconnect. To end everything, sign out from the Start menu of the remote PC.
+Apps stay open on the remote PC after you disconnect. To end everything, sign out from the Start menu of the remote PC (for an [app-only connection](#open-just-an-app), right-click the host and choose 「サインアウト…」, Sign out).
 
 ## 7. Once you are used to it
 
@@ -136,7 +136,7 @@ You can bring just an app on the remote PC, such as Event Viewer, to your own de
 
 ![The app list, numbered 1 and 2](images/apps-list.svg)
 
-1. Save the setting file with 「接続先に入れる設定…」 (Setting for the remote PC), and import it on the remote PC, once (①).
+1. Press 「接続先に入れる設定…」 (Setting for the remote PC) (①) → 「入れる .reg を保存…」 (Save the .reg to apply) and save the file. Take it to the remote PC and double-click it to import it (Windows asks for administrator approval; once is enough). [More](guide.en.md#put-one-setting-on-the-remote-pc-once)
 2. Add the apps you want with 「追加…」 (Add) (②). You can pick apps that come with Windows from a list.
 3. Press 「OK」, then 「保存」 (Save) in the host editor.
 

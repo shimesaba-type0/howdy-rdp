@@ -10,7 +10,7 @@ TAGS = {"本番": C["赤"], "AD": C["淡い紫"], "開発": C["黄"]}
 
 # (種類, ...) の並び。host: name, user chip, tags, address, port, memo, connected
 ROWS = [
-    ("group", "本社", 0, "3 台", None),
+    ("group", "本社", 0, "4 台", None),
     ("host", "web01", None, ["本番", "AD"], "192.0.2.10", 3389, "社内ポータルの Web サーバー。 …", False),
     ("host", "dc01", "admin", ["本番", "AD"], "192.0.2.11", 3389, "ドメイン コントローラー", False),
     ("host", "dc01", "svc-backup", ["バックアップ"], "192.0.2.11", 3389, "バックアップのジョブ用", False),
@@ -325,15 +325,15 @@ SESSION_TREE = [
     ("group", "本社", "本社", [
         ("host", "dc01", "本番", False, False, "admin"),
         ("host", "dc01", "本番", False, False, "svc-backup"),
-        ("host", "web01", "本番", True, True, "CORP\\tanaka.hiroshi.admin-tokyo-01"),
+        ("host", "web01", "本番", True, True, "EXAMPLE\\admin"),
         ("group", "検証ラボ", "本社", [
-            ("host", "test-win11", "開発", True, False, None),
+            ("host", "test-win11", "開発", True, False, "tester"),
         ]),
     ]),
     ("group", "支店", "支店", [
-        ("host", "branch-fs", "本番", False, False, "branch-admin"),
+        ("host", "branch-fs", "本番", False, False, "EXAMPLE\\branch-fileserver-admin-01"),
         ("host", "branch-pc", None, False, False, None),
-        ("host", "jump01", "本番", False, False, "jumpuser"),
+        ("host", "jump01", "本番", False, False, "EXAMPLE\\ops"),
     ]),
     ("group", "グループなし", None, [
         ("host", "home-pc", None, True, False, "user01"),
@@ -502,7 +502,7 @@ def _session(folded=False, marked=False):
         s.text(cx + tw_ / 2, cy, t, 12, DARK, bold=sel, anchor="middle")
         cx += tw_ + 6
     rx = x0 + W - 9
-    for t in reversed(["別のウィンドウで開く", "メインのウィンドウに戻す"]):
+    for t in ["別のウィンドウで開く"]:
         bw = tw(t) + 16
         rx -= bw
         s.rect(rx + 0.5, cy - 11.5, bw - 1, 23, "#FFFFFF", "#D0D0D0", rx=4)

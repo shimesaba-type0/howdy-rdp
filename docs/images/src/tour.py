@@ -128,8 +128,9 @@ def connect_steps():
         x0, y0 = window(p, 0, 0, 620, 400, "[本社] web01 - howdy-rdp", kind="main", title_back=g, body="#000000", border=blend(g, "#000000", 0.35))
         border = p.els.pop()
         p.rect(x0 + 1, y0, 618, 4, line)
-        remote_desktop(p, x0 + 1, y0 + 4, 618, 400 - 32 - 5)
-        p.rect(x0 + 250, y0 + 4, 120, 7, line, rx=3)
+        tree_pane(p, x0 + 1, y0 + 4, 240, 400 - 32 - 5, tree=APP_TREE)
+        remote_desktop(p, x0 + 241, y0 + 4, 378, 400 - 32 - 5)
+        p.rect(x0 + 241 + 129, y0 + 4, 120, 7, line, rx=3)
         p.add(border)
 
     sx = hx + hw + 62

@@ -84,11 +84,11 @@
 <rect x="439.86" y="884.5" width="74" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
 <line x1="443.36" y1="906.5" x2="510.36" y2="906.5" stroke="#A8A8A8" stroke-width="1"/>
 <text class="t" x="476.86" y="899.7" font-size="12" fill="#202124" text-anchor="middle">コピー</text>
-<rect x="484.94" y="922.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="488.44" y1="944.5" x2="558.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="523.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="390.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="394.44" y1="944.5" x2="474.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="434.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
+<rect x="474.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="478.44" y1="944.5" x2="558.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="518.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">保存</text>
+<rect x="380.94" y="922.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="384.44" y1="944.5" x2="464.44" y2="944.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="424.44" y="937.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
 <rect x="18" y="18" width="552.44" height="935" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

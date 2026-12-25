@@ -52,11 +52,11 @@
 <circle cx="36" cy="314" r="13" fill="#FFFFFF"/>
 <circle cx="36" cy="314" r="11" fill="#C2410C"/>
 <text class="t" x="36" y="318.55" font-size="13" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2</text>
-<rect x="404.5" y="451.5" width="77" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
-<line x1="408" y1="473.5" x2="478" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="443" y="466.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
-<rect x="310.5" y="451.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
-<line x1="314" y1="473.5" x2="394" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
-<text class="t" x="354" y="466.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="394.5" y="451.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#0067C0" stroke-width="1.5"/>
+<line x1="398" y1="473.5" x2="478" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="438" y="466.7" font-size="12" fill="#202124" text-anchor="middle">OK</text>
+<rect x="300.5" y="451.5" width="87" height="22" rx="4" fill="#FDFDFD" stroke="#C9C9C9" stroke-width="1"/>
+<line x1="304" y1="473.5" x2="384" y2="473.5" stroke="#A8A8A8" stroke-width="1"/>
+<text class="t" x="344" y="466.7" font-size="12" fill="#202124" text-anchor="middle">キャンセル</text>
 <rect x="18" y="18" width="472" height="464" rx="8" fill="none" stroke="#A0A0A0" stroke-width="1"/>
 </svg>

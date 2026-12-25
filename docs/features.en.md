@@ -59,7 +59,7 @@ Put a star on the hosts you use often, and they are gathered under 「お気に�
 
 ![The remote PC's Event Viewer as a normal window on your own desktop, with the howdy-rdp window behind it](images/app-only.svg)
 
-You can open just an app on the remote PC as a normal window, without its desktop. In the picture, ① is the remote PC's Event Viewer and ② is the howdy-rdp window. The app window gets a thin frame in the group color.
+You can open just an app on the remote PC as a normal window, without its desktop. In the picture, ① is the remote PC's Event Viewer and ② is the howdy-rdp window. With only one app-only connection, the app window gets a thin frame in the group color (or the host color).
 
 If you disconnect, the app stays open on the remote PC and comes back the next time you connect. The remote PC needs one setting, once. When you reconnect, howdy-rdp may, though rarely, freeze or fail to bring the window back, so please read [these notes](guide.en.md#rare-problems-when-you-reconnect) first.
 

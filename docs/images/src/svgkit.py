@@ -316,22 +316,22 @@ def dialog(name: str, title: str, draw, min_w=0, pad=(16, 12, 16, 4), buttons=("
     content_right = max(f.right, m + min_w)
     y = f.y + pad[3]
     w = content_right + pad[2] - m
-    # ボタン (右から)
+    # ボタン (右から。アプリの Ui.DialogButtons と同じで、「保存」などの決めるボタンがいちばん右)
     btn_h = 0
     if buttons:
         y += 8
         widths = []
-        for i, b in enumerate(reversed(buttons)):
-            widths.append(max(88 if i == len(buttons) - 1 else 75, tw(b) + 18))
+        for b in buttons:
+            widths.append(max(88, tw(b) + 18))
         total = sum(widths) + 6 * (len(widths) - 1)
         w = max(w, total + 16)
         bx = m + w - 8
         btn_els = Svg()
-        for b, bw in zip(reversed(buttons), widths):
+        for b, bw in zip(buttons, widths):
             bx -= bw
             button(btn_els, bx, y, b, bw, default=(b == buttons[0] and len(buttons) > 1))
             if ok_badge and b == buttons[0]:
-                badge(btn_els, bx - 18, y + 11.5, ok_badge)
+                badge(btn_els, bx + bw - 4, y - 3, ok_badge)
             bx -= 6
         btn_h = 23 + 8
     h = (y + btn_h) - m

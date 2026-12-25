@@ -196,7 +196,7 @@ The groups dialog (「グループ…」) and the tag colors dialog (「タグ�
 | 「メモ」 (Notes) | Purpose, owner, cautions. Multiple lines |
 | 「ホスト ID」 (Host ID) | A fixed ID, the same as `hostId` in the connection log. 「コピー」 (Copy) copies it |
 
-**The first time you save a password**, Hello asks twice: once to create this PC's key, and once to save.
+**The first time you save a password**, a message explains the key first. Press 「OK」 and Hello asks twice: once to create this PC's key, and once to save. If you press 「キャンセル」 (Cancel), the password is not stored.
 
 ### Inheriting connection settings
 
@@ -269,6 +269,8 @@ Opens just an app on the remote PC (Event Viewer, Command Prompt and so on) as a
 
 ![An app-only connection: 1 is the remote PC's Event Viewer on your own desktop, 2 is the howdy-rdp window](images/app-only.svg)
 
+In the picture, ① is the remote app's window and ② is the howdy-rdp window (the numbers are not on the real screen).
+
 ### Put one setting on the remote PC, once
 
 Windows only lets registered apps open this way. Instead of registering each app, howdy-rdp turns this registration (the allow list) off with one setting. Anyone who can connect to the whole desktop can already run any app, so this changes nothing about protection.
@@ -296,6 +298,8 @@ In the host editor, open 「アプリの一覧…」 (App list) → 「追加…
 File Explorer (`explorer.exe`) is not recommended: it brings up the whole desktop with the taskbar.
 
 ![The app list: 1 is the setting for the remote PC, 2 adds an app](images/apps-list.svg)
+
+In the picture, ① is the setting for the remote PC and ② adds an app.
 
 ### Open an app
 
