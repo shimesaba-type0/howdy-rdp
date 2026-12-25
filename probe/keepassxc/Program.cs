@@ -168,7 +168,7 @@ return failures == 0 ? 0 : 1;
 // ---- 道具 ----
 string At(string name) => Path.Combine(work, name);
 
-string[] Pipes() => Directory.GetFiles(@"\\.\pipe\").Where(p => p.Contains("keepassxc", StringComparison.OrdinalIgnoreCase)).ToArray();
+string[] Pipes() => Directory.GetFiles(@"\\.\pipe\").Where(p => p.Contains("KeePassXC.BrowserServer", StringComparison.OrdinalIgnoreCase)).ToArray();
 
 string PipeName()
 {
@@ -187,7 +187,7 @@ async Task Section(string title, Func<Task> body)
     Console.WriteLine($"\n== {title}");
     try
     {
-        await body();
+        await Task.Run(body).WaitAsync(TimeSpan.FromSeconds(90));
     }
     catch (Exception ex)
     {
@@ -250,6 +250,7 @@ async Task<Keeper> StartAsync(string name, string database, bool browser = true,
     File.WriteAllText(At(name + ".ini"), $"""
         [General]
         UpdateCheckMessageShown=true
+        SingleInstance=false
         [GUI]
         Language=en_US
         CheckForUpdates=false
@@ -278,14 +279,20 @@ async Task<Keeper> StartAsync(string name, string database, bool browser = true,
 
     process.StandardInput.Close();
     var until = DateTime.UtcNow.AddSeconds(40);
-    while (process.MainWindowHandle == 0 && DateTime.UtcNow < until)
+    // データベースを開き終わる (窓の名前が変わる) まで待つ
+    while (!process.HasExited && DateTime.UtcNow < until
+        && !(process.MainWindowTitle.StartsWith(unlocked ? "probe" : Path.GetFileName(database), StringComparison.Ordinal) && (!browser || Pipes().Length > 0)))
     {
         await Task.Delay(200);
         process.Refresh();
     }
 
-    await Task.Delay(4000); // 開き終わるのを待つ
-    process.Refresh();
+    if (process.HasExited)
+    {
+        throw new InvalidOperationException($"KeePassXC がすぐ終わりました (コード {process.ExitCode})");
+    }
+
+    await Task.Delay(1000);
     Console.WriteLine($"  KeePassXC の窓: {process.MainWindowTitle}");
     return new Keeper(process);
 }

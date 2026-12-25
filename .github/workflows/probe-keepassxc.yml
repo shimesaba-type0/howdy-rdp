@@ -5,6 +5,9 @@ on:
     branches: [claude/project-thread-uu9akc]
 permissions:
   contents: read
+concurrency:
+  group: probe
+  cancel-in-progress: true
 jobs:
   probe:
     strategy:
@@ -42,6 +45,7 @@ jobs:
       - name: Build
         run: dotnet build probe/keepassxc/KeePassXcProbe.csproj -c Release -o out
       - name: Probe
+        timeout-minutes: 8
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
