@@ -25,6 +25,12 @@ public sealed class HostGroup
     /// </summary>
     public RdpOptions? Rdp { get; set; }
 
+    /// <summary>
+    /// このグループのパスワードの保管先。null なら親の設定を使う (親もなければ全体の既定)。
+    /// 中のグループとホストのうち、自分で決めていないものはこれを使う。
+    /// </summary>
+    public CredentialSourceKind? Source { get; set; }
+
     public HostGroup Clone()
     {
         var copy = (HostGroup)MemberwiseClone();

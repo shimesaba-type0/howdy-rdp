@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HowdyRdp.Core.Models;
 
 namespace HowdyRdp.Core.Storage;
@@ -14,6 +15,7 @@ public sealed class HostRepository : IDisposable
     private readonly List<HostEntry> _hosts;
     private readonly List<HostGroup> _groups;
     private readonly List<TagColor> _tagColors;
+    private byte[]? _keePassXcLink;
     private HostListKey? _key;
 
     /// <summary>ホスト一覧を開く。ロックされたファイルなら key が要る (なければ、鍵が違えば <see cref="HostListUnlockException"/>)。</summary>
@@ -25,6 +27,7 @@ public sealed class HostRepository : IDisposable
         _hosts = doc?.Hosts ?? [];
         _groups = doc?.Groups ?? [];
         _tagColors = doc?.TagColors ?? [];
+        _keePassXcLink = doc?.KeePassXcLink;
         Repair();
 
         // 0.1.24 - 0.1.25 の形で暗号化したファイルは、開けたらすぐ今の形で書き直す
@@ -175,6 +178,52 @@ public sealed class HostRepository : IDisposable
         group.Rdp = rdp?.Clone().Normalize();
         Save();
         return true;
+    }
+
+    /// <summary>グループから受け継ぐパスワードの保管先。<paramref name="groupId"/> のグループから親へたどる。どこでも決めていなければ全体の既定。</summary>
+    public CredentialSourceChoice InheritedSourceOf(Guid? groupId, CredentialSourceKind defaults)
+    {
+        var group = FindGroup(groupId);
+        for (var i = 0; group is not null && i <= _groups.Count; i++)
+        {
+            if (group.Source is { } source)
+            {
+                return new CredentialSourceChoice(source, RdpSourceKind.Group, group);
+            }
+
+            group = ParentOf(group);
+        }
+
+        return new CredentialSourceChoice(defaults, RdpSourceKind.Defaults);
+    }
+
+    /// <summary>ホストが実際に使うパスワードの保管先。</summary>
+    public CredentialSourceChoice SourceOf(HostEntry host, CredentialSourceKind defaults) =>
+        host.OwnSource is { } own ? new CredentialSourceChoice(own, RdpSourceKind.Host) : InheritedSourceOf(host.GroupId, defaults);
+
+    /// <summary>グループのパスワードの保管先を決める。null なら親の設定を使う。変えたら true。</summary>
+    public bool SetGroupSource(Guid id, CredentialSourceKind? source)
+    {
+        if (FindGroup(id) is not { } group || group.Source == source)
+        {
+            return false;
+        }
+
+        group.Source = source;
+        Save();
+        return true;
+    }
+
+    /// <summary>
+    /// KeePassXC との関連付け (暗号化済みのデータ)。なければ null。
+    /// ホスト一覧と同じファイルに置くので、起動時のロックがオンなら、ロックを開けるまで読めない。バックアップには入れない。
+    /// </summary>
+    public byte[]? KeePassXcLink => _keePassXcLink;
+
+    public void SetKeePassXcLink(byte[]? link)
+    {
+        _keePassXcLink = link;
+        Save();
     }
 
     /// <summary>ホストの線の色。ホストの色があればそれ、なければ色つきタグの 1 個目の色。どちらもなければ null。</summary>
@@ -419,7 +468,7 @@ public sealed class HostRepository : IDisposable
 
     public void Save()
     {
-        var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts, TagColors = _tagColors };
+        var doc = new HostFileDocument { Groups = _groups, Hosts = _hosts, TagColors = _tagColors, KeePassXcLink = _keePassXcLink };
         if (_key is null)
         {
             JsonFile.Write(_path, doc);
@@ -491,6 +540,11 @@ public sealed class HostRepository : IDisposable
             group.Name = CleanName(group.Name);
             group.Color = HostColors.Normalize(group.Color);
             group.Rdp = group.Rdp?.Normalize();
+            if (group.Source is { } source && !Enum.IsDefined(source))
+            {
+                group.Source = null;
+            }
+
             if (group.ParentId == group.Id || (group.ParentId is not null && FindGroup(group.ParentId) is null))
             {
                 group.ParentId = null;
@@ -550,5 +604,8 @@ public sealed class HostRepository : IDisposable
         public List<HostEntry> Hosts { get; set; } = [];
 
         public List<TagColor> TagColors { get; set; } = [];
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public byte[]? KeePassXcLink { get; set; }
     }
 }

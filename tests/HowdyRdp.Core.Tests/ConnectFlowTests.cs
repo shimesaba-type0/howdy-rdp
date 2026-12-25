@@ -44,7 +44,7 @@ public class ConnectFlowTests
             Log = new ConnectionLog(_dir.Paths);
             Flow = new ConnectFlow(
                 Hosts,
-                new CredentialSourceRegistry([new BuiltInCredentialSource(Vault), new KeePassXcCredentialSource()]),
+                new CredentialSourceRegistry([new BuiltInCredentialSource(Vault), new KeePassXcCredentialSource(new FakeLinks(), new FakeKeePassXc { Running = false }.OpenAsync)]),
                 Vault,
                 Log,
                 () => Now);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HowdyRdp.Core.Models;
 
 /// <summary>パスワードをどこから取り出すか。ホストごとに選ぶ。</summary>
@@ -6,7 +8,7 @@ public enum CredentialSourceKind
     /// <summary>ツール内蔵の保管庫 (Windows Hello の鍵で暗号化)。</summary>
     BuiltIn = 0,
 
-    /// <summary>KeePassXC (ブラウザ統合のプロトコルで rdp://ホスト名 のエントリを探す)。</summary>
+    /// <summary>KeePassXC (ブラウザー統合のプロトコルで rdp://ホスト名 のエントリを探す)。</summary>
     KeePassXc = 1,
 }
 
@@ -26,7 +28,30 @@ public sealed class HostEntry
     /// <summary>"DOMAIN\user" または "user" または "user@domain"。</summary>
     public string UserName { get; set; } = "";
 
+    /// <summary>
+    /// ファイルに書く保管先。<see cref="OwnSource"/> で読み書きする。親の設定を使うときは BuiltIn
+    /// (1.1.0 までの版は、この項目が必ずあるものとして読むので、空にはしない)。
+    /// </summary>
     public CredentialSourceKind Source { get; set; } = CredentialSourceKind.BuiltIn;
+
+    /// <summary>保管先をこのホストだけで決めているか。項目のない 1.1.0 までのファイルでは false (親の設定を使う。全体の既定は内蔵なので、動きは変わらない)。</summary>
+    public bool HasOwnSource { get; set; }
+
+    /// <summary>このホストだけの保管先。null なら親 (入っているグループ) の設定を使う。グループにもなければ全体の既定。</summary>
+    [JsonIgnore]
+    public CredentialSourceKind? OwnSource
+    {
+        get => HasOwnSource || Source != CredentialSourceKind.BuiltIn ? Source : null;
+        set
+        {
+            HasOwnSource = value is not null;
+            Source = value ?? CredentialSourceKind.BuiltIn;
+        }
+    }
+
+    /// <summary>KeePassXC で複数のエントリが当たったときに選んだもの (KeePassXC のエントリの ID)。選んでいなければ null。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? KeePassXcEntry { get; set; }
 
     public DateTimeOffset? LastConnected { get; set; }
 
@@ -54,8 +79,16 @@ public sealed class HostEntry
     /// <summary>お気に入り。接続中のウィンドウのツリーでは、いちばん上にもまとめて出す。</summary>
     public bool Favorite { get; set; }
 
-    /// <summary>KeePassXC で照合するときの URL。</summary>
-    public string KeePassXcUrl => $"rdp://{HostName}";
+    /// <summary>KeePassXC のエントリに入れる URL。</summary>
+    [JsonIgnore]
+    public string KeePassXcUrl => KeePassXcUrlOf(HostName);
+
+    /// <summary>そのホスト名のホストで、KeePassXC のエントリに入れる URL。IPv6 は [ ] で囲む。</summary>
+    public static string KeePassXcUrlOf(string hostName)
+    {
+        var name = hostName.Trim();
+        return name.Contains(':') && !name.StartsWith('[') ? $"rdp://[{name}]" : $"rdp://{name}";
+    }
 
     /// <summary>Id の短い表記 (先頭 8 文字)。ホストの編集画面と、接続先を伏せたログのファイル名で同じものを使う。</summary>
     public static string ShortIdOf(Guid id) => id.ToString("N")[..8];

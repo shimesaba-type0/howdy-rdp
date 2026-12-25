@@ -1,10 +1,9 @@
-using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
 using HowdyRdp.Core.Storage;
 
 namespace HowdyRdp.App.Forms;
 
-/// <summary>ホストの追加・編集。保管先が内蔵ならパスワード欄、KeePassXC なら照合する URL を出す。</summary>
+/// <summary>ホストの追加・編集。使う保管先が内蔵ならパスワード欄、KeePassXC なら照合する URL を出す。</summary>
 internal sealed class HostEditForm : Form
 {
     private readonly TextBox _displayName = new() { Width = 340 };
@@ -13,12 +12,16 @@ internal sealed class HostEditForm : Form
     private readonly ErrorProvider _errors = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
     private readonly Label _hostError = new() { AutoSize = true, MaximumSize = new Size(360, 0), ForeColor = Color.Firebrick, Visible = false, Margin = new Padding(0, 2, 0, 0) };
     private readonly TextBox _userName = new() { Width = 340, PlaceholderText = @"DOMAIN\user または user" };
-    private readonly ComboBox _source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly CredentialSourceBox _source;
     private readonly TextBox _password = new() { Width = 340, UseSystemPasswordChar = true };
     private readonly CheckBox _showPassword = new() { Text = "表示", AutoSize = true };
     private readonly Panel _builtInPanel = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     private readonly Panel _keePassPanel = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
-    private readonly Label _keePassUrl = new() { AutoSize = true };
+    private readonly TextBox _keePassUrl = new() { ReadOnly = true, Width = 290 };
+    private readonly Button _forgetEntry = new() { Text = "選んだエントリを忘れる", AutoSize = true };
+    private readonly Label _builtInRemoved = Ui.Note("「保存」を押すと、内蔵に保存してあるこのホストのパスワードは消えます。");
+    private readonly bool _hasStoredPassword;
+    private readonly CredentialSourceKind _defaultSource;
     private readonly Label _passwordNote;
     private readonly RadioButton _useDefaults = new() { Text = "親の設定を使う", AutoSize = true };
     private readonly RadioButton _useCustom = new() { Text = "このホストだけの設定を使う", AutoSize = true };
@@ -47,8 +50,10 @@ internal sealed class HostEditForm : Form
     private RdpOptions? _custom;
     private string? _color;
 
-    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults, HostRepository? hosts = null, Guid? initialGroup = null)
+    public HostEditForm(HostEntry? existing, bool hasStoredPassword, RdpOptions defaults, HostRepository? hosts = null, Guid? initialGroup = null, CredentialSourceKind defaultSource = CredentialSourceKind.BuiltIn)
     {
+        _hasStoredPassword = hasStoredPassword;
+        _defaultSource = defaultSource;
         Host = existing?.Clone() ?? new HostEntry { GroupId = initialGroup };
         _defaults = defaults;
         _repo = hosts;
@@ -65,21 +70,14 @@ internal sealed class HostEditForm : Form
         {
             UpdateColor();
             UpdateRdpSummary();
+            _source!.SetInherited(InheritedSource());
         };
+        _source = new CredentialSourceBox(Host.OwnSource, InheritedSource());
         _colorButton.Click += (_, _) => PickColor();
         _custom = Host.Rdp?.Clone();
         _apps = [.. Host.Apps.Select(a => a.Clone())];
         IsNew = existing is null;
         Ui.SetupDialog(this, IsNew ? "ホストの追加" : "ホストの編集");
-
-        // KeePassXC 連携は v1 の後に作る。それまでは、すでに KeePassXC にしてあるホストのときだけ選択肢に出す
-        foreach (var kind in Enum.GetValues<CredentialSourceKind>())
-        {
-            if (kind == CredentialSourceKind.BuiltIn || kind == Host.Source)
-            {
-                _source.Items.Add(new SourceItem(kind));
-            }
-        }
 
         _displayName.Text = Host.DisplayName;
         _hostName.Text = Host.HostName;
@@ -88,7 +86,6 @@ internal sealed class HostEditForm : Form
         _notes.Text = Host.Notes ?? "";
         _tags.Text = HostTags.Format(Host.Tags);
         _tags.TextChanged += (_, _) => UpdateColor();
-        _source.SelectedItem = _source.Items.Cast<SourceItem>().First(i => i.Kind == Host.Source);
 
         _password.PlaceholderText = hasStoredPassword ? "保存済み (変えるときだけ入力)" : "";
         _passwordNote = Ui.Note(hasStoredPassword
@@ -104,7 +101,7 @@ internal sealed class HostEditForm : Form
             ShowHostError(_hostName.TextLength == 0 ? null : HostAddress.Parse(_hostName.Text).Error);
         };
         _hostName.Leave += (_, _) => SplitPort();
-        _source.SelectedIndexChanged += (_, _) => UpdateSourcePanels();
+        _source.OwnChanged += (_, _) => UpdateSourcePanels();
 
         var layout = Ui.Stack();
         layout.Controls.Add(Ui.Caption("表示名"));
@@ -151,9 +148,24 @@ internal sealed class HostEditForm : Form
         _builtInPanel.Controls.Add(builtIn);
 
         var keePass = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
-        keePass.Controls.Add(Ui.Caption("KeePassXC のエントリ (URL で照合)"));
-        keePass.Controls.Add(_keePassUrl);
-        keePass.Controls.Add(Ui.Note("KeePassXC 側で、このホストのエントリの URL をこの値にしておきます。KeePassXC との連携は v1 の後に作ります。今は内蔵に切り替えてください。"));
+        keePass.Controls.Add(Ui.Caption("KeePassXC のエントリの「URL」に入れる値"));
+        var urlRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false };
+        var copyUrl = new Button { Text = "コピー", AutoSize = true };
+        copyUrl.Click += (_, _) => Copy(_keePassUrl.Text);
+        urlRow.Controls.Add(_keePassUrl);
+        urlRow.Controls.Add(copyUrl);
+        keePass.Controls.Add(urlRow);
+        keePass.Controls.Add(Ui.Note(
+            "接続するときに、この URL のエントリからパスワードを取り出します。Windows Hello は使わず、KeePassXC のロックと確認の画面で守ります。\n" +
+            "ユーザー名を入れておくと、同じユーザー名のエントリを使います。空欄なら、エントリのユーザー名で接続します。"));
+        _forgetEntry.Visible = Host.KeePassXcEntry is not null;
+        _forgetEntry.Click += (_, _) =>
+        {
+            Host.KeePassXcEntry = null;
+            _forgetEntry.Visible = false;
+        };
+        keePass.Controls.Add(_forgetEntry);
+        keePass.Controls.Add(_builtInRemoved);
         _keePassPanel.Controls.Add(keePass);
 
         layout.Controls.Add(_builtInPanel);
@@ -197,17 +209,7 @@ internal sealed class HostEditForm : Form
         };
         var shortId = new Label { Text = $"短い ID: {HostEntry.ShortIdOf(Host.Id)}", AutoSize = true, Padding = new Padding(0, 7, 8, 0) };
         var copyId = new Button { Text = "コピー", AutoSize = true };
-        copyId.Click += (_, _) =>
-        {
-            try
-            {
-                Clipboard.SetText(Host.Id.ToString("D"));
-            }
-            catch (System.Runtime.InteropServices.ExternalException)
-            {
-                // クリップボードを使えないときは何もしない
-            }
-        };
+        copyId.Click += (_, _) => Copy(Host.Id.ToString("D"));
         var idRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         idRow.Controls.Add(idBox);
         idRow.Controls.Add(shortId);
@@ -262,7 +264,7 @@ internal sealed class HostEditForm : Form
         Host.HostName = host;
         Host.Port = (int)_port.Value;
         Host.UserName = _userName.Text.Trim();
-        Host.Source = ((SourceItem)_source.SelectedItem!).Kind;
+        Host.OwnSource = _source.Own;
         Host.Rdp = _useCustom.Checked ? (_custom ?? Inherited().OptionsOr(_defaults)).Clone() : null;
         Host.GroupId = ((GroupItem?)_group.SelectedItem)?.Group?.Id;
         Host.Color = _color;
@@ -371,22 +373,35 @@ internal sealed class HostEditForm : Form
         _hostError.Visible = error is not null;
     }
 
-    private void UpdateKeePassUrl() => _keePassUrl.Text = $"rdp://{_hostName.Text.Trim()}";
+    private void UpdateKeePassUrl() => _keePassUrl.Text = HostEntry.KeePassXcUrlOf(_hostName.Text);
+
+    /// <summary>選んでいるグループから受け継ぐ保管先。</summary>
+    private CredentialSourceChoice InheritedSource() =>
+        _repo?.InheritedSourceOf((_group.SelectedItem as GroupItem)?.Group?.Id, _defaultSource) ?? new CredentialSourceChoice(_defaultSource, RdpSourceKind.Defaults);
 
     private void UpdateSourcePanels()
     {
-        var kind = ((SourceItem?)_source.SelectedItem)?.Kind ?? CredentialSourceKind.BuiltIn;
-        _builtInPanel.Visible = kind == CredentialSourceKind.BuiltIn;
-        _keePassPanel.Visible = kind == CredentialSourceKind.KeePassXc;
+        _builtInPanel.Visible = _source.Effective == CredentialSourceKind.BuiltIn;
+        _keePassPanel.Visible = _source.Effective == CredentialSourceKind.KeePassXc;
+
+        // 全体やグループの設定で KeePassXC になっただけなら、内蔵のパスワードは残る (HostEditor)
+        _builtInRemoved.Visible = _hasStoredPassword && _source.Own == CredentialSourceKind.KeePassXc;
+    }
+
+    private static void Copy(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // クリップボードを使えないときは何もしない
+        }
     }
 
     private sealed record GroupItem(HostGroup? Group, string Text)
     {
         public override string ToString() => Text;
-    }
-
-    private sealed record SourceItem(CredentialSourceKind Kind)
-    {
-        public override string ToString() => CredentialSourceRegistry.DisplayNameOf(Kind);
     }
 }

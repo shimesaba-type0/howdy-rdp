@@ -30,6 +30,9 @@ public sealed class BackupSettings
     /// <summary>RDP の接続設定の既定値。</summary>
     public RdpOptions DefaultRdp { get; set; } = new();
 
+    /// <summary>パスワードの保管先の既定。項目のない古いバックアップなら null (今のまま)。</summary>
+    public CredentialSourceKind? DefaultSource { get; set; }
+
     /// <summary>接続ログの設定 (取るか・保存先・ファイル名の書式)。</summary>
     public LogSettings Log { get; set; } = new();
 
@@ -57,6 +60,7 @@ public sealed class BackupSettings
     {
         HelloSkipMinutes = settings.HelloSkipMinutes,
         DefaultRdp = settings.DefaultRdp.Clone(),
+        DefaultSource = settings.DefaultSource,
         Log = settings.Log.Clone(),
         PreferHelloAtUnlock = settings.PreferHelloAtUnlock,
         CommandHotKey = settings.CommandKeyInUse,
@@ -96,6 +100,7 @@ public sealed class BackupSettings
 
         target.HelloSkipMinutes = HelloSkipMinutes;
         target.DefaultRdp = (DefaultRdp ?? new RdpOptions()).Clone();
+        target.DefaultSource = DefaultSource ?? target.DefaultSource;
         target.Log = log;
         target.PreferHelloAtUnlock = PreferHelloAtUnlock;
         target.CommandKeyInUse = CommandHotKey ?? HotKey.ChosenInFirstBuild(CommandKey) ?? target.CommandKeyInUse;

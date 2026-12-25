@@ -7,6 +7,11 @@
     <RootNamespace>HowdyRdp.Core</RootNamespace>
   </PropertyGroup>
 
+  <!-- KeePassXC との通信の暗号化 (X25519 と XSalsa20 は .NET にない)。MIT ライセンス。 -->
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="HowdyRdp.Core.Tests" />
   </ItemGroup>

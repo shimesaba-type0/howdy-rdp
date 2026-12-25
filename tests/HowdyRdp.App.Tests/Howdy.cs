@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using HowdyRdp.App.Forms;
+using HowdyRdp.App.KeePassXc;
 using HowdyRdp.App.Rdp;
 using HowdyRdp.Core.Credentials;
 using HowdyRdp.Core.Models;
@@ -16,7 +17,7 @@ namespace HowdyRdp.App.Tests;
 
 /// <summary>
 /// 起動した howdy-rdp。画面は製品と同じ <see cref="MainForm"/> で、違うのは 2 つだけ:
-/// 設定の置き場所が一時フォルダーなのと、Windows Hello の代わりにテスト用の鍵を使うこと。
+/// 設定の置き場所が一時フォルダーなのと、Windows Hello と KeePassXC の代わりを使うこと (KeePassXC は本物も使える)。
 /// </summary>
 internal sealed class Howdy
 {
@@ -24,8 +25,9 @@ internal sealed class Howdy
     private static bool _initialized;
     private static string? _stuck;
 
-    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings, BuiltInVault vault, TestKeys keys)
+    private Howdy(MainForm main, HostRepository hosts, SettingsRepository settings, BuiltInVault vault, TestKeys keys, FakeKeePassXc keePassXc)
     {
+        KeePassXc = keePassXc;
         Vault = vault;
         Keys = keys;
         Main = main;
@@ -47,6 +49,9 @@ internal sealed class Howdy
     /// <summary>Windows Hello の代わり (接続のパスワード用)。</summary>
     public TestKeys Keys { get; }
 
+    /// <summary>KeePassXC の代わり。はじめは動いていない。</summary>
+    public FakeKeePassXc KeePassXc { get; }
+
     /// <summary>Windows Hello の代わり (起動時のロック用。製品でも、パスワードとは別の鍵)。</summary>
     public IVaultKeyProvider LockKeys => Main.Get<IVaultKeyProvider>("_hostLockKeys");
 
@@ -62,6 +67,7 @@ internal sealed class Howdy
         Action<HostRepository>? seed = null,
         IReadOnlyDictionary<Guid, string>? passwords = null,
         int timeoutSeconds = 240,
+        bool realKeePassXc = false,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         if (_stuck is { } stuck)
@@ -83,7 +89,7 @@ internal sealed class Howdy
             {
                 try
                 {
-                    await RunOnUiThreadAsync(dir, test, seed, passwords);
+                    await RunOnUiThreadAsync(dir, test, seed, passwords, realKeePassXc);
                 }
                 catch (Exception ex)
                 {
@@ -194,21 +200,22 @@ internal sealed class Howdy
     }
 
     /// <summary>製品の Main と同じ組み立てで、ホスト一覧を作る (まだ出さない)。</summary>
-    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, (BuiltInVault Vault, TestKeys Keys) stored)
+    private static Howdy Create(TempDir dir, Action<HostRepository>? seed, (BuiltInVault Vault, TestKeys Keys) stored, bool realKeePassXc = false)
     {
         var (vault, keys) = stored;
         var settings = new SettingsRepository(dir.Paths);
         var hosts = new HostRepository(dir.Paths);
         seed?.Invoke(hosts);
-        var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource()]);
+        var keePassXc = new FakeKeePassXc { Running = false };
+        var sources = new CredentialSourceRegistry([new BuiltInCredentialSource(vault), new KeePassXcCredentialSource(new KeePassXcLinks(hosts), realKeePassXc ? KeePassXcPipe.OpenAsync : keePassXc.OpenAsync)]);
         var log = new ConnectionLog(dir.Paths, settings.Current.Log, Ui.BuildVersion);
         var main = new MainForm(hosts, settings, vault, sources, log, new TestKeys());
-        return new Howdy(main, hosts, settings, vault, keys);
+        return new Howdy(main, hosts, settings, vault, keys, keePassXc);
     }
 
-    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords)
+    private static async Task RunOnUiThreadAsync(TempDir dir, Func<Howdy, Task> test, Action<HostRepository>? seed, IReadOnlyDictionary<Guid, string>? passwords, bool realKeePassXc)
     {
-        var app = Create(dir, seed, await CreateVaultAsync(dir, passwords));
+        var app = Create(dir, seed, await CreateVaultAsync(dir, passwords), realKeePassXc);
         var main = app.Main;
         main.Show();
         if (int.TryParse(Environment.GetEnvironmentVariable("HOWDY_RDP_TEST_SCALE"), out var scale))

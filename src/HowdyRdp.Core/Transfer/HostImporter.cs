@@ -177,12 +177,13 @@ public static class HostImporter
             else
             {
                 groupMap[g.Id] = existing.Id;
-                // 上書きのときは、ファイルにある色と接続設定にする (ファイルに無いもの = 古いバックアップは、この PC のまま)
-                if (mode == ImportConflictMode.Overwrite && (g.Color is not null || g.Rdp is not null))
+                // 上書きのときは、ファイルにある色・接続設定・保管先にする (ファイルに無いもの = 古いバックアップは、この PC のまま)
+                if (mode == ImportConflictMode.Overwrite && (g.Color is not null || g.Rdp is not null || g.Source is not null))
                 {
                     var updated = existing.Clone();
                     updated.Color = g.Color ?? updated.Color;
                     updated.Rdp = g.Rdp?.Clone() ?? updated.Rdp;
+                    updated.Source = g.Source ?? updated.Source;
                     repo.UpdateGroup(updated);
                 }
             }
